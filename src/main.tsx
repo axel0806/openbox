@@ -1,0 +1,859 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowUpRight,
+  BookOpen,
+  ChevronDown,
+  Circle,
+  FileVideo,
+  Layers,
+  LoaderCircle,
+  MessageSquare,
+  MessageSquarePlus,
+  Minus,
+  MousePointer2,
+  MoveUpRight,
+  PanelTop,
+  PenLine,
+  Plus,
+  Scan,
+  Settings2,
+  Trash2,
+  Undo2,
+  Upload,
+  X,
+  Copy,
+  Check,
+  Users,
+} from 'lucide-react'
+import {
+  api,
+  clamp,
+  clean,
+  clock,
+  ct,
+  frame,
+  mapName,
+  matches,
+  read,
+  save,
+  tt,
+  type Entry,
+  type Library,
+  type Match,
+  type Moment,
+  type Pin,
+  type Filters,
+  type Vec,
+} from './model'
+import { Radar, type Layers as LayerFlags, type Tool } from './Radar'
+import { Dialog, FilterPanel, LibraryPanel, Logo, MultiPanel, Roster } from './Panels'
+import { Timeline } from './Timeline'
+import Voice from './Voice'
+import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
+import maps from './maps.json'
+import '@fontsource-variable/inter'
+import '@fontsource/barlow-condensed/latin-600.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import './app.css'
+import './layout.css'
+import './interaction.css'
+
+const menus = ['Demo library', 'Import demo', 'Add match']
+const tools = [
+  ['pan', MousePointer2, 'Select & pan (V)'],
+  ['pen', PenLine, 'Freehand (P)'],
+  ['arrow', MoveUpRight, 'Arrow (A)'],
+  ['circle', Circle, 'Circle (O)'],
+  ['pin', MessageSquarePlus, 'Pin comment (C)'],
+] as const
+const initial = { names: true, trails: false, utility: true, pins: true, lower: false }
+const blank: Library = { demos: [], plugin: false, recordings: [], sync: { configured: false, status: '' } }
+async function fetchMatch(id: string) {
+  const data = await api<Match>('demo?id=' + encodeURIComponent(id))
+  if (!Object.hasOwn(maps, data.Map) || data.Map === 'rush_001')
+    throw Error('Radar unavailable for ' + data.Map)
+  return { ...data, id }
+}
+
+function App() {
+  const [imports, setImports] = useState<Entry[]>([])
+  const [lib, setLib] = useState(blank),
+    [games, setGames] = useState<Match[]>([])
+  const [error, warn] = useState(''),
+    [busy, wait] = useState('Opening viewer')
+  const [modal, show] = useState(''),
+    [index, setIndex] = useState(0),
+    [filters, setFilters] = useState<Filters>(clean)
+  const [time, tick] = useState(0),
+    [playing, play] = useState(false),
+    [loop, repeat] = useState(false),
+    [speed, rate] = useState(1)
+  const [selected, pick] = useState(-1),
+    [focus, highlight] = useState<Moment | null>(null)
+  const [layers, layer] = useState<LayerFlags>(() => read('layers', initial)),
+    [zoom, setZoom] = useState(1),
+    [reset, rescan] = useState(0)
+  const [tool, setTool] = useState<Tool>('pan'),
+    [color, ink] = useState('#c0fc61'),
+    [drawings, write] = useState<Record<string, Stroke[]>>(() => read('drawings', {}))
+  const [notes, setNotes] = useState<Record<string, Pin[]>>(() => read('pins', {})),
+    [pin, place] = useState<Vec | null>(null)
+  const [overlay, compare] = useState<string[]>([]),
+    [command, cmd] = useState(''),
+    [copied, copy] = useState(false)
+  const [mobile, roster] = useState(false)
+  const keyboard = useRef(false)
+  const clips = useMemo(
+    () => games.flatMap((game) => game.Rounds.flatMap((r, n) => (matches(r, filters) ? [{ game, n }] : []))),
+    [games, filters],
+  )
+  const clip = clips[index] || clips[0],
+    m = clip?.game,
+    n = clip?.n,
+    r = m?.Rounds[n],
+    key = m?.id + '/' + n
+  const strokes = drawings[key] || [],
+    allNotes = notes[m?.id] || [],
+    pins = allNotes.filter((p) => p.round === n)
+  const compared = useMemo(
+    () =>
+      clips
+        .filter((c) => overlay.includes(c.game.id + '/' + c.n) && c !== clip)
+        .map((c) => c.game.Rounds[c.n]),
+    [clips, overlay, clip],
+  )
+  const ref = useRef(false)
+  function close() {
+    show('')
+    place(null)
+    warn('')
+  }
+  function pause() {
+    play(false)
+  }
+  function open(s: string) {
+    pause()
+    show(s)
+    warn('')
+    roster(false)
+    if (menus.includes(s) || s === 'Voice comms') refresh().catch((e) => warn(e.message))
+  }
+  function resetView() {
+    setZoom(1)
+    rescan((v) => v + 1)
+  }
+  function change(i: number, t = 0) {
+    pause()
+    setIndex(i)
+    tick(t)
+    pick(-1)
+    highlight(null)
+    setTool('pan')
+    roster(false)
+  }
+  function seek(t: number) {
+    pause()
+    tick(clamp(t, r.Duration))
+    highlight(null)
+  }
+  function toggle() {
+    if (time >= r.Duration) tick(0)
+    highlight(null)
+    play(!playing)
+  }
+  function select(i: number) {
+    pause()
+    pick(selected === i ? -1 : i)
+    highlight(null)
+    roster(false)
+  }
+  function inspect(e: Moment) {
+    pause()
+    tick(e.Time)
+    pick(-1)
+    highlight(e)
+  }
+  function update(st: Stroke[], k = key) {
+    const d = { ...drawings, [k]: st }
+    write(d)
+    save('drawings', d)
+  }
+  function notesFor(arr: Pin[]) {
+    const d = { ...notes, [m.id]: arr }
+    setNotes(d)
+    save('pins', d)
+  }
+  function openPin(p: Pin) {
+    seek(p.time)
+    open('Comments')
+    place([p.x, p.y])
+  }
+  function load(game: Match, j = 0, t = 0) {
+    setGames([game])
+    change(j, t)
+    compare([])
+    setFilters(clean)
+    resetView()
+    layer((l) => ({ ...l, lower: false }))
+    save('last', game.id)
+    close()
+  }
+  async function refresh() {
+    const l = await api<Library>('library')
+    setLib(l)
+    return l
+  }
+  async function run(task: () => Promise<void>) {
+    warn('')
+    try {
+      await task()
+    } catch (e) {
+      warn((e as Error).message)
+    } finally {
+      wait('')
+    }
+  }
+  useEffect(() => {
+    if (ref.current) return
+    ref.current = true
+    run(async () => {
+      const l = await refresh()
+      const d =
+        l.demos.find((d) => d.id === read('last', '')) ||
+        l.demos.find((d) => d.cached && d.source !== 'Example') ||
+        l.demos.find((d) => d.name.toLowerCase().includes('mirage')) ||
+        l.demos.at(-1)!
+      try {
+        const game = await fetchMatch(d.id)
+        const position = read<{ round: number; time: number } | null>('position:' + game.id, null)
+        const j = clamp(
+          position?.round ?? (game.id === 'example' ? 5 : game.Map === 'de_mirage' ? 9 : 0),
+          game.Rounds.length - 1,
+        )
+        load(
+          game,
+          j,
+          clamp(
+            position?.time ?? (game.id === 'example' ? 15 : Math.min(game.Rounds[j].Duration * 0.36, 35)),
+            game.Rounds[j].Duration,
+          ),
+        )
+      } catch (err) {
+        load(await fetchMatch('example'), 5, 15)
+        warn((err as Error).message)
+      }
+    })
+  }, [])
+  useEffect(() => {
+    if (!r || playing) return
+    save('position:' + m.id, { round: n, time })
+    save('last', m.id)
+  }, [m, n, time, playing])
+  useEffect(() => {
+    if (!menus.includes(modal)) return
+    const id = setInterval(() => refresh().catch(() => {}), 10000)
+    return () => clearInterval(id)
+  }, [modal])
+  useEffect(() => {
+    if (!playing || !r) return
+    let id = 0,
+      last = performance.now(),
+      t = time
+    function step(now: number) {
+      t += ((now - last) * speed) / 1000
+      last = now
+      if (t >= r.Duration) {
+        if (loop) t %= r.Duration
+        else if (index + 1 < clips.length) {
+          change(index + 1)
+          play(true)
+          return
+        } else {
+          tick(r.Duration)
+          pause()
+          return
+        }
+      }
+      tick(t)
+      id = requestAnimationFrame(step)
+    }
+    id = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(id)
+  }, [r, playing, speed, loop, index])
+  useEffect(() => {
+    function pointer() {
+      keyboard.current = false
+    }
+    function handle(e: KeyboardEvent) {
+      if (e.key === 'Tab') keyboard.current = true
+      if (e.key === 'Escape') {
+        close()
+        pick(-1)
+        highlight(null)
+        setTool('pan')
+        roster(false)
+        return
+      }
+      if (modal || busy || !r || ['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName))
+        return
+      if (e.code === 'Space' && keyboard.current && (e.target as HTMLElement)?.closest('button')) return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        toggle()
+      }
+      if (e.key === 'ArrowRight') seek(time + 5)
+      if (e.key === 'ArrowLeft') seek(time - 5)
+      if (e.key === 'z' && e.ctrlKey) {
+        e.preventDefault()
+        update(strokes.slice(0, -1))
+      }
+      const hot = tools.find((t) => t[2].endsWith('(' + e.key.toUpperCase() + ')'))
+      if (hot && !e.ctrlKey && !e.metaKey) setTool(hot[0])
+      if (/^\d$/.test(e.key) && (+e.key || 10) <= r.Players.length) select((+e.key || 10) - 1)
+    }
+    window.addEventListener('pointerdown', pointer)
+    window.addEventListener('keydown', handle)
+    return () => {
+      window.removeEventListener('keydown', handle)
+      window.removeEventListener('pointerdown', pointer)
+    }
+  })
+  function choose(d: Entry) {
+    run(async () => {
+      wait('Reading ' + d.name)
+      const game = games.find((g) => g.id === d.id) || (await fetchMatch(d.id))
+      if (modal === 'Add match') {
+        if (game.Map !== m.Map) throw Error('Choose a ' + mapName(m.Map) + ' match for this overlay.')
+        if (games.includes(game)) throw Error('This match is already in Multi-view.')
+        if (!game.Rounds.some((r) => matches(r, filters)))
+          throw Error('No matching rounds. Reset filters before adding this demo.')
+        setGames([...games, game])
+        compare([...overlay, game.id + '/' + game.Rounds.findIndex((r) => matches(r, filters))])
+        show('Multi-view')
+      } else load(game)
+    })
+  }
+  function upload(files: File[]) {
+    if (!files.length) return
+    run(async () => {
+      const batch: Entry[] = []
+      const failures: string[] = []
+      for (const [i, file] of files.entries()) {
+        wait(
+          (files.length > 1 ? i + 1 + ' / ' + files.length + ' · ' : '') +
+            (/\.(rar|zst)$/i.test(file.name) ? 'Extracting ' : 'Importing ') +
+            file.name,
+        )
+        try {
+          const result = await api<Entry & { entries: Entry[] }>(
+            'upload?name=' + encodeURIComponent(file.name),
+            file,
+          )
+          batch.push(...(result.entries || [result]))
+        } catch (e) {
+          failures.push(file.name + ' · ' + (e as Error).message)
+        }
+      }
+      await refresh()
+      if (batch.length === 1 && !failures.length) {
+        wait('Parsing ' + batch[0].name)
+        load(await fetchMatch(batch[0].id))
+      } else if (batch.length) {
+        setImports(batch)
+        show('Imported demos')
+      }
+      if (failures.length) warn(failures.join(' · '))
+    })
+  }
+  function restore(s: Snapshot) {
+    run(async () => {
+      wait('Opening strategy')
+      let game = games.find((g) => g.id === s.demo)
+      if (!game && lib.demos.some((d) => d.id === s.demo)) game = await fetchMatch(s.demo)
+      if (!game || game.Map !== s.map) {
+        const same = games.find((g) => g.Map === s.map)
+        if (!same) throw Error('Open a ' + mapName(s.map) + ' demo to use this drawing.')
+        game = same
+      }
+      const j = clamp(s.round - 1, game.Rounds.length - 1)
+      load(game, j, clamp(s.time, game.Rounds[j].Duration))
+      update(s.strokes, game.id + '/' + j)
+      if (game.id !== s.demo) warn('Original demo unavailable. Drawing loaded on the current match.')
+    })
+  }
+  function launch() {
+    open('Open in CS2')
+    cmd('')
+    copy(false)
+    run(async () => {
+      wait('Preparing replay')
+      const result = await api<{ command: string }>(
+        'launch?id=' + m.id + '&tick=' + Math.round((r.Start + time) * 64),
+        '',
+      )
+      cmd(result.command)
+    })
+  }
+  const status = (
+    <>
+      {busy && (
+        <div className="busy" role="status">
+          <LoaderCircle />
+          {busy}
+        </div>
+      )}
+      {error && (
+        <button className="toast" onClick={() => warn('')}>
+          {error}
+          <X size={15} />
+        </button>
+      )}
+    </>
+  )
+  if (!r)
+    return (
+      <main className="loading">
+        <img src="/mark.svg" />
+        {status}
+        {!busy && (
+          <button className="btn" onClick={() => location.reload()}>
+            Retry
+          </button>
+        )}
+      </main>
+    )
+  const f = frame(r, time)
+  const plant = r.Events.find((e) => e.Kind === 'Plant' && e.Time <= time)
+  const left = Math.max(0, plant ? 40 + plant.Time - time : 115 - time)
+  const draft: Snapshot = {
+    demo: m.id,
+    map: m.Map,
+    round: n + 1,
+    time,
+    players: r.Players,
+    teams: r.Teams,
+    strokes,
+  }
+  const showOverlays = overlay.filter((k) => clips.some((c) => k === c.game.id + '/' + c.n))
+  const chosen = selected >= 0 ? f.P[selected] : null
+  return (
+    <main className="app">
+      <nav>
+        <div className="brand">
+          <img src="/mark.svg" />
+          <b>OPENBOX</b>
+        </div>
+        <div className="tabs">
+          <button
+            className="active"
+            onClick={() => {
+              close()
+              setTool('pan')
+              pick(-1)
+              highlight(null)
+              resetView()
+            }}
+          >
+            <PanelTop />
+            2D Viewer
+          </button>
+          <button onClick={() => open('Demo library')}>
+            <FileVideo />
+            Demo library
+          </button>
+          <button onClick={() => open('Stratbook')}>
+            <BookOpen />
+            Stratbook
+          </button>
+        </div>
+        <div className="navright">
+          <button className="icon" title="Viewer settings" onClick={() => open('Viewer settings')}>
+            <Settings2 />
+          </button>
+          <button className="btn primary" title="Import demo" onClick={() => open('Import demo')}>
+            <Upload size={16} /> <span>Import demo</span>
+          </button>
+        </div>
+      </nav>
+      <section className={'workspace ' + (mobile ? 'mobileTeams' : '')}>
+        <Radar
+          {...{
+            r,
+            f,
+            time,
+            zoom,
+            setZoom,
+            tool,
+            layers,
+            selected,
+            select,
+            focus,
+            inspect,
+            compared,
+            strokes,
+            color,
+            pins,
+            openPin,
+            pause,
+            reset,
+          }}
+          map={m.Map}
+          draw={(s) => update([...strokes, s])}
+          comment={(p) => {
+            place(p)
+            open('Add comment')
+          }}
+        />
+        <button className="mapSwitch" onClick={() => open('Demo library')}>
+          <img
+            src={'/thumb/' + m.Map + '.png'}
+            onError={(e) => (e.currentTarget.src = '/radars/' + m.Map + '.png')}
+          />
+          <div>
+            <b>{mapName(m.Map)}</b>
+            <small>
+              {m.id === 'example' ? 'Example · ' : ''}
+              {r.Teams.join(' vs ')}
+            </small>
+          </div>
+          <ChevronDown size={16} />
+        </button>
+        <div className="score">
+          <Logo team={r.Teams[0]} />
+          <b style={{ color: ct }}>{r.Score[0]}</b>
+          <div>
+            <small>ROUND {n + 1}</small>
+            <strong className={plant ? 'planted' : ''}>{clock(Math.ceil(left))}</strong>
+          </div>
+          <b style={{ color: tt }}>{r.Score[1]}</b>
+          <Logo team={r.Teams[1]} />
+        </div>
+        <div className="topActions">
+          <button className="btn" title="Comments" onClick={() => open('Comments')}>
+            <MessageSquare size={16} />
+            <span>Comments{allNotes.length ? ' · ' + allNotes.length : ''}</span>
+          </button>
+          <button className="btn" title="Open in CS2" onClick={launch} disabled={m.id === 'example'}>
+            <span>Open in CS2</span>
+            <ArrowUpRight size={16} />
+          </button>
+          <button className="icon teamToggle" title="Players" onClick={() => roster(!mobile)}>
+            <Users />
+          </button>
+        </div>
+        {[0, 1].map((side) => (
+          <Roster {...{ side, r, f, selected, select }} key={side} />
+        ))}
+        <div className="drawing toolbar">
+          {tools.map(([name, Icon, label]) => (
+            <button
+              key={name}
+              title={label}
+              className={'icon ' + (tool === name ? 'active' : '')}
+              onClick={() => {
+                setTool(name)
+                if (name !== 'pan') pause()
+              }}
+            >
+              <Icon />
+            </button>
+          ))}
+          <em />
+          {tool !== 'pan' && tool !== 'pin' && (
+            <label className="color" style={{ background: color }} title="Drawing color">
+              <input type="color" value={color} onChange={(e) => ink(e.target.value)} />
+            </label>
+          )}
+          <button
+            title="Undo drawing"
+            disabled={!strokes.length}
+            className="icon"
+            onClick={() => update(strokes.slice(0, -1))}
+          >
+            <Undo2 />
+          </button>
+          <button
+            title="Clear drawings"
+            disabled={!strokes.length}
+            className="icon"
+            onClick={() => update([])}
+          >
+            <Trash2 />
+          </button>
+        </div>
+        <div className="viewtools toolbar">
+          <button className="icon" title="Map layers" onClick={() => open('Map layers')}>
+            <Layers />
+          </button>
+          <em />
+          <button title="Zoom out" className="icon" onClick={() => setZoom(clamp(zoom - 0.2, 3, 0.65))}>
+            <Minus />
+          </button>
+          <button title="Reset view" onClick={resetView}>
+            {Math.round(zoom * 100)}%
+          </button>
+          <button title="Zoom in" className="icon" onClick={() => setZoom(clamp(zoom + 0.2, 3, 0.65))}>
+            <Plus />
+          </button>
+          <em />
+          <button className="icon" title="Fit map" onClick={resetView}>
+            <Scan />
+          </button>
+        </div>
+        {(chosen || focus) && (
+          <div className="info">
+            <div>
+              <b>{chosen ? r.Players[selected] : focus?.Player + ' · ' + focus?.Weapon}</b>
+              <p>
+                {chosen
+                  ? [
+                      chosen.Active || chosen.Gun || 'Eliminated',
+                      chosen.HP + ' HP',
+                      chosen.Armor + ' armor',
+                      [chosen.Kills, chosen.Assists, chosen.Deaths].join('/') + ' K/A/D',
+                    ].join(' · ')
+                  : 'Throw ' + clock(focus!.Time) + ' · Landing ' + clock(focus!.Land)}
+              </p>
+            </div>
+            {focus && (
+              <button className="btn" onClick={() => tick(Math.min(r.Duration, focus.Land))}>
+                See landing
+              </button>
+            )}
+            <button
+              className="icon"
+              title="Dismiss"
+              onClick={() => {
+                pick(-1)
+                highlight(null)
+              }}
+            >
+              <X />
+            </button>
+          </div>
+        )}
+      </section>
+      <Timeline
+        {...{ clips, index, time, playing, speed, loop, change, seek, toggle, rate, pins, openPin, inspect }}
+        repeat={() => repeat(!loop)}
+        show={open}
+        filtered={Object.values(filters).some(Boolean)}
+        multi={compared.length}
+      />
+      <div hidden={modal !== 'Voice comms'}>
+        <Dialog title={modal === 'Voice comms' ? 'Voice comms' : ''} close={close}>
+          <Voice
+            id={m.id}
+            demoTime={r.Start + time}
+            open={modal === 'Voice comms'}
+            recordings={lib.recordings}
+            plugin={lib.plugin}
+            {...{ playing, speed, close, pause }}
+          />
+        </Dialog>
+      </div>
+      {modal && modal !== 'Voice comms' && (
+        <Dialog
+          title={modal}
+          close={close}
+          width={modal === 'Stratbook' ? 800 : menus.includes(modal) ? 550 : 460}
+        >
+          {menus.includes(modal) && (
+            <LibraryPanel
+              lib={lib}
+              current={m.id}
+              open={choose}
+              upload={upload}
+              compare={modal === 'Add match'}
+            />
+          )}
+          {modal === 'Imported demos' && (
+            <div className="stack">
+              <p>Added {imports.length} demos to the library. Choose a demo to start reviewing.</p>
+              <div className="list">
+                {imports.map((d) => (
+                  <button key={d.id} onClick={() => choose(d)}>
+                    <FileVideo size={18} />
+                    <span>
+                      {d.name}
+                      <small>{Math.round(d.size / 1e6)} MB</small>
+                    </span>
+                    <ArrowUpRight size={16} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {modal === 'Stratbook' && <Stratbook draft={draft} onLoad={restore} onClose={close} />}
+          {modal === 'Round filters' && (
+            <FilterPanel
+              games={games}
+              initial={filters}
+              apply={(form) => {
+                setFilters(form)
+                change(0)
+                close()
+              }}
+            />
+          )}
+          {modal === 'Multi-view' && (
+            <MultiPanel
+              games={games}
+              filters={filters}
+              active={showOverlays}
+              toggle={(k) => compare(overlay.includes(k) ? overlay.filter((x) => x !== k) : [...overlay, k])}
+              done={close}
+              add={() => open('Add match')}
+              remove={(id) => {
+                setGames(games.filter((g) => g.id !== id))
+                compare(overlay.filter((k) => !k.startsWith(id + '/')))
+                change(0)
+              }}
+            />
+          )}
+          {modal === 'Open in CS2' && command && (
+            <div className="stack">
+              <p>
+                Round {n + 1} · {clock(time)} elapsed. Launch via Steam, or paste this command into the CS2
+                console if the game is already running.
+              </p>
+              <code>{command}</code>
+              <div className="actions">
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(command)
+                    copy(true)
+                  }}
+                >
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                  {copied ? 'Copied' : 'Copy command'}
+                </button>
+                <a
+                  className="btn primary"
+                  href={'steam://run/730//' + encodeURIComponent('+' + command) + '/'}
+                >
+                  Launch CS2 <ArrowUpRight size={16} />
+                </a>
+              </div>
+            </div>
+          )}
+          {modal === 'Comments' && (
+            <div className="stack">
+              <button
+                className="btn primary"
+                onClick={() => {
+                  close()
+                  setTool('pin')
+                }}
+              >
+                <MessageSquarePlus size={16} />
+                Pin a comment on the map
+              </button>
+              {!allNotes.length && (
+                <p>No comments on this demo yet. Choose a position to save a note at the current time.</p>
+              )}
+              {allNotes.map((p) => (
+                <div
+                  className={pin && pin[0] === p.x && pin[1] === p.y ? 'noteRow pinned' : 'noteRow'}
+                  key={p.id}
+                >
+                  <button
+                    onClick={() => {
+                      const i = clips.findIndex((c) => c.game === m && c.n === p.round)
+                      if (i < 0) {
+                        setGames([m])
+                        setFilters(clean)
+                        compare([])
+                      }
+                      change(i < 0 ? p.round : i, p.time)
+                      layer({ ...layers, pins: true })
+                      resetView()
+                      close()
+                    }}
+                  >
+                    <small>
+                      Round {p.round + 1} · {clock(p.time)}
+                    </small>
+                    {p.text}
+                  </button>
+                  <button
+                    title="Delete comment"
+                    className="icon"
+                    onClick={() => notesFor(allNotes.filter((x) => x !== p))}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {modal === 'Add comment' && pin && (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const text = String(new FormData(e.currentTarget).get('note')).trim()
+                if (!text) return
+                notesFor([
+                  ...allNotes,
+                  { round: n, time, text, id: crypto.randomUUID(), x: pin[0], y: pin[1] },
+                ])
+                layer({ ...layers, pins: true })
+                setTool('pan')
+                close()
+              }}
+            >
+              <p>
+                Round {n + 1} · {clock(time)} elapsed
+              </p>
+              <textarea
+                required
+                autoFocus
+                name="note"
+                maxLength={1500}
+                placeholder="What should the team review?"
+              />
+              <button className="btn primary">Save comment</button>
+            </form>
+          )}
+          {['Viewer settings', 'Map layers'].includes(modal) && (
+            <div className="stack">
+              {(Object.keys(layers) as (keyof LayerFlags)[])
+                .filter((k) => k !== 'lower' || /de_nuke|de_vertigo|de_train|ar_baggage/.test(m.Map))
+                .map((k) => (
+                  <label key={k} className="setting">
+                    {
+                      {
+                        names: 'Player names',
+                        utility: 'Utility and trajectories',
+                        pins: 'Comment pins',
+                        trails: 'Full round paths',
+                        lower: 'Lower floor',
+                      }[k]
+                    }
+                    <input
+                      type="checkbox"
+                      checked={layers[k]}
+                      onChange={() => {
+                        const l = { ...layers, [k]: !layers[k] }
+                        layer(l)
+                        save('layers', { ...l, lower: false })
+                      }}
+                    />
+                  </label>
+                ))}
+              <p>
+                Space to play or pause · ← / → skip 5s · 1–0 inspect players · V pan · P pen · A arrow · O
+                circle · C comment · Esc dismiss
+              </p>
+            </div>
+          )}
+        </Dialog>
+      )}
+      {status}
+    </main>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

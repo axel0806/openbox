@@ -1,0 +1,132 @@
+.ob-voice {
+  display: grid;
+  gap: 14px;
+  color: #eef0f2;
+  font:
+    400 13px/1.5 'Inter Variable',
+    Inter,
+    sans-serif;
+}
+
+.ob-voice p {
+  margin: 0;
+  color: #b1b8c0;
+}
+
+.ob-voice__track,
+.ob-voice__sync,
+.ob-voice__sources,
+.ob-voice__help {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ob-voice__track {
+  padding: 12px;
+  background: #191c20;
+  border: 1px solid #34383e;
+  border-radius: 8px;
+}
+
+.ob-voice__sync {
+  border-top: 1px solid #34383e;
+  padding-top: 10px;
+}
+
+.ob-voice__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ob-voice__track-icon,
+.ob-voice__download {
+  color: var(--lime);
+}
+
+.ob-voice__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ob-voice button,
+.ob-voice input[type='number'],
+.ob-voice select {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid #34383e;
+  border-radius: 6px;
+  background: #191c20;
+  color: inherit;
+  font: inherit;
+}
+
+.ob-voice button,
+.ob-voice__download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ob-voice button:disabled,
+.ob-voice select:disabled,
+.ob-voice input:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.ob-voice button:hover:enabled {
+  border-color: var(--lime);
+}
+
+.ob-voice :is(button, input, select, a):focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.ob-voice svg {
+  flex: none;
+}
+
+.ob-voice button.ob-voice__icon {
+  width: 34px;
+  padding: 0;
+  flex: none;
+}
+
+.ob-voice button.ob-voice__accent {
+  color: var(--lime);
+}
+
+.ob-voice input[type='number'],
+.ob-voice select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  color-scheme: dark;
+}
+
+.ob-voice__help {
+  border-top: 1px solid #34383e;
+  padding-top: 12px;
+}
+
+.ob-voice__help code {
+  color: #eef0f2;
+  white-space: nowrap;
+}
+
+.ob-voice p.ob-voice__error {
+  color: #ffaaa5;
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.work/
+.data/
+.taste-skill/
+.env*
+*.dem
+*.wav
+*.dll
+*.exe

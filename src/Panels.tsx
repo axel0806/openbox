@@ -1,0 +1,410 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  ChevronRight,
+  CloudDownload,
+  FileVideo,
+  Search,
+  Shield,
+  Skull,
+  Upload,
+  X,
+  Plus,
+  Users,
+  Filter,
+  Check,
+} from 'lucide-react'
+import {
+  type Round,
+  type Entry,
+  type Library,
+  type Match,
+  type Frame,
+  type Filters,
+  clean,
+  ct,
+  tt,
+  buy,
+  money,
+  item,
+  matches,
+  mapName,
+} from './model'
+
+export function Logo({ team }: { team: string }) {
+  const slug = team.toLowerCase().match(/furia|spirit|vitality|g2/)?.[0]
+  return slug ? (
+    <img className={'logo ' + slug} src={'/teams/' + slug + '.svg'} />
+  ) : (
+    <Shield className="logo" />
+  )
+}
+export function Gear({ name }: { name: string }) {
+  return (
+    <img
+      alt={name}
+      title={name}
+      src={'/icons/' + item(name) + '.svg'}
+      onError={(e) => {
+        e.currentTarget.style.visibility = 'hidden'
+      }}
+      key={name}
+    />
+  )
+}
+export function Roster({
+  r,
+  f,
+  side,
+  selected,
+  select,
+}: {
+  r: Round
+  f: Frame
+  side: number
+  selected: number
+  select: (i: number) => void
+}) {
+  const alive = f.P.filter((p, i) => Number(i >= r.CT) === side && p.HP > 0).length
+  return (
+    <section
+      className={'roster ' + (side ? 'right' : 'left')}
+      style={{ '--team': side ? tt : ct } as React.CSSProperties}
+    >
+      <header>
+        <span>{side ? 'T' : 'CT'}</span>
+        <b>{r.Teams[side]}</b>
+        <small>
+          <Users size={14} />
+          {alive}
+        </small>
+      </header>
+      {f.P.map(
+        (p, i) =>
+          Number(i >= r.CT) === side && (
+            <button
+              key={i}
+              className={'player ' + (selected === i ? 'picked ' : '') + (p.HP ? '' : 'out')}
+              onClick={() => select(i)}
+            >
+              <div className="row">
+                <i>{(i + 1) % 10}</i>
+                <strong>{r.Players[i]}</strong>
+                {f.Carrier === r.Players[i] && <Gear name="C4" />}
+                <small>{money(p.Cash)}</small>
+              </div>
+              <div className="gear">
+                {p.HP ? (
+                  <>
+                    <div className="gun">{p.Gun && <Gear name={p.Gun} />}</div>
+                    <div className="items">
+                      {p.Items?.map((s, k) => (
+                        <Gear name={s} key={k} />
+                      ))}
+                    </div>
+                    {p.Armor > 0 && <Gear name={p.Helmet ? 'helmet' : 'kevlar'} />}
+                    <b>{p.HP}</b>
+                  </>
+                ) : (
+                  <>
+                    <Skull size={15} />
+                    <span>Eliminated</span>
+                  </>
+                )}
+              </div>
+              <div className="health">
+                <div style={{ width: p.HP + '%' }} />
+              </div>
+            </button>
+          ),
+      )}
+      <footer>
+        <span>{buy(r, side)}</span>
+        <b>{money(r.Value[side])}</b>
+      </footer>
+    </section>
+  )
+}
+
+export function Dialog({
+  title,
+  children,
+  close,
+  width = 460,
+}: {
+  title: string
+  children: ReactNode
+  close: () => void
+  width?: number
+}) {
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const node = panel.current!
+    if (!node.getClientRects().length) return
+    const prev = document.activeElement as HTMLElement
+    if (!node.contains(prev)) node.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const items = Array.from(
+        node.querySelectorAll<HTMLElement>(
+          'button:not(:disabled),[href],input:not(:disabled),select,textarea,summary,[tabindex="0"]',
+        ),
+      ).filter((el) => el.getClientRects().length)
+      if (!items.length) return
+      const edge = e.shiftKey ? items[0] : items.at(-1),
+        target = e.shiftKey ? items.at(-1) : items[0]
+      if (edge === document.activeElement || !node.contains(document.activeElement)) {
+        e.preventDefault()
+        target?.focus()
+      }
+    }
+    document.addEventListener('keydown', trap)
+    return () => {
+      document.removeEventListener('keydown', trap)
+      prev?.focus({ preventScroll: true })
+    }
+  }, [title])
+  return (
+    <div
+      className="shade"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <section
+        ref={panel}
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        style={{ width }}
+      >
+        <header>
+          <h2>{title}</h2>
+          <button className="icon" title="Close" onClick={close}>
+            <X size={19} />
+          </button>
+        </header>
+        {children}
+      </section>
+    </div>
+  )
+}
+export function LibraryPanel({
+  lib,
+  current,
+  open,
+  upload,
+  compare,
+}: {
+  lib: Library
+  current: string
+  open: (d: Entry) => void
+  upload: (f: File[]) => void
+  compare: boolean
+}) {
+  const [query, set] = useState('')
+  const demos = lib.demos.filter(
+    (d) =>
+      (d.name + ' ' + d.source).toLowerCase().includes(query.toLowerCase()) && (!compare || d.id !== current),
+  )
+  return (
+    <div className="stack">
+      {!compare && (
+        <label
+          className="drop"
+          tabIndex={0}
+          role="button"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              e.currentTarget.querySelector('input')?.click()
+            }
+          }}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            upload([...e.dataTransfer.files])
+          }}
+        >
+          <Upload />
+          <b>Drop demos here or browse</b>
+          <span>.dem, .dem.gz, .rar or .zst · 2 GB per demo</span>
+          <input
+            type="file"
+            accept=".dem,.gz,.rar,.zst"
+            multiple
+            hidden
+            onChange={(e) => upload([...(e.target.files || [])])}
+          />
+        </label>
+      )}
+      {compare && (
+        <p>Add a match on the same map to compare rounds. Playback aligns at the end of freeze time.</p>
+      )}
+      <label className="search">
+        <Search size={16} />
+        <input
+          placeholder="Search demos, teams or maps"
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
+      </label>
+      <div className="list">
+        {!demos.length && <p>No demos found.</p>}
+        {demos.map((d) => (
+          <button key={d.id} onClick={() => open(d)}>
+            <FileVideo size={18} />
+            <span>
+              {d.name}
+              <small>
+                {d.source}
+                {d.mtimeMs
+                  ? ' · ' +
+                    new Date(d.mtimeMs).toLocaleDateString() +
+                    ' · ' +
+                    Math.round(d.size / 1e6) +
+                    ' MB'
+                  : ''}
+                {d.cached ? ' · Ready' : ''}
+              </small>
+            </span>
+            {d.id === current ? (
+              <Check size={17} />
+            ) : compare ? (
+              <Plus size={17} />
+            ) : (
+              <ChevronRight size={17} />
+            )}
+          </button>
+        ))}
+      </div>
+      {!compare && (
+        <details>
+          <summary>
+            <CloudDownload size={17} />
+            Automatic imports · FACEIT & ESEA
+          </summary>
+          <p>
+            CS2 and its replays folder refresh automatically. Save downloaded demos there or point DEMO_DIR at
+            a folder of extracted demos.
+          </p>
+          <p>
+            {lib.sync.configured
+              ? lib.sync.status
+              : 'For account sync, configure FACEIT_API_KEY, FACEIT_DOWNLOAD_TOKEN and FACEIT_PLAYER_ID on the local server. A Downloads API grant is required.'}
+          </p>
+        </details>
+      )}
+    </div>
+  )
+}
+export function FilterPanel({
+  games,
+  initial,
+  apply,
+}: {
+  games: Match[]
+  initial: Filters
+  apply: (f: Filters) => void
+}) {
+  const [form, set] = useState(initial)
+  const all = games.flatMap((m) => m.Rounds)
+  const options = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort()
+  const buys = ['Pistol', 'Eco', 'Force buy', 'Half buy', 'Full buy']
+  const fields: [keyof Filters, string, string[]][] = [
+    ['team', 'Team', options(all.flatMap((r) => r.Teams))],
+    ['side', 'Side', ['CT', 'T']],
+    ['own', 'Team economy', buys],
+    ['enemy', 'Enemy economy', buys],
+    ['player', 'Player', options(all.flatMap((r) => r.Players))],
+    ['gun', 'Weapon', options(all.flatMap((r) => r.Frames[0].P.map((p) => p.Gun)))],
+    ['result', 'Round result', ['Win', 'Loss']],
+  ]
+  const count = all.filter((r) => matches(r, form)).length
+  return (
+    <div className="stack">
+      <div className="fields">
+        {fields.map(([id, label, values]) => (
+          <label key={id}>
+            {label}
+            <select value={form[id]} onChange={(e) => set({ ...form, [id]: e.target.value })}>
+              <option value="">Any</option>
+              {values.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <p>Equipment at freeze end · Eco under $6k, force under $13k, half under $20k, full from $20k.</p>
+      <div className="actions">
+        <button className="btn" onClick={() => set(clean)}>
+          Reset
+        </button>
+        <button className="btn primary" disabled={!count} onClick={() => apply(form)}>
+          <Filter size={15} />
+          Show {count} rounds
+        </button>
+      </div>
+    </div>
+  )
+}
+export function MultiPanel({
+  games,
+  filters,
+  toggle,
+  active,
+  add,
+  done,
+  remove,
+}: {
+  games: Match[]
+  filters: Filters
+  toggle: (key: string) => void
+  active: string[]
+  add: () => void
+  done: () => void
+  remove: (id: string) => void
+}) {
+  return (
+    <div className="stack">
+      <p>
+        Overlay player positions at the same elapsed time on {mapName(games[0].Map)}. Round filters apply
+        across all selected matches.
+      </p>
+      {games.map((m, i) => (
+        <div key={m.id}>
+          <div className="row">
+            <b>{m.Rounds[0].Teams.join(' vs ')}</b>
+            {i > 0 && (
+              <button title="Remove match" className="icon" onClick={() => remove(m.id)}>
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          <div className="gridrounds">
+            {m.Rounds.map((r, j) => (
+              <button
+                key={j}
+                className={active.includes(m.id + '/' + j) ? 'on' : ''}
+                disabled={!matches(r, filters)}
+                onClick={() => toggle(m.id + '/' + j)}
+              >
+                {j + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="actions">
+        <button className="btn" onClick={add}>
+          <Plus size={16} />
+          Add match
+        </button>
+        <button className="btn primary" onClick={done}>
+          View {active.length} overlays
+        </button>
+      </div>
+    </div>
+  )
+}

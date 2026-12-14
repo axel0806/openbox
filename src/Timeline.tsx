@@ -1,0 +1,338 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AudioLines,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FastForward,
+  Maximize2,
+  MessageSquare,
+  Pause,
+  Play,
+  Repeat,
+  Rewind,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Skull,
+  Bomb,
+  ShieldCheck,
+  Layers3,
+  X,
+} from 'lucide-react'
+import { clock, clamp, ct, tt, type Pin, type Match, type Moment } from './model'
+import { utilityIcon } from './Radar'
+export type Clip = { game: Match; n: number }
+export function Timeline({
+  clips,
+  index,
+  time,
+  playing,
+  speed,
+  loop,
+  change,
+  seek,
+  toggle,
+  rate,
+  repeat,
+  show,
+  pins,
+  openPin,
+  inspect,
+  filtered,
+  multi,
+  hit,
+  exitReview,
+}: {
+  hit?:number
+  exitReview?:()=>void
+  clips: Clip[]
+  index: number
+  time: number
+  playing: boolean
+  speed: number
+  loop: boolean
+  change: (i: number) => void
+  seek: (s: number) => void
+  toggle: () => void
+  rate: (n: number) => void
+  repeat: () => void
+  show: (s: string) => void
+  pins: Pin[]
+  openPin: (p: Pin) => void
+  inspect: (e: Moment) => void
+  filtered: boolean
+  multi: number
+}) {
+  const { game, n } = clips[index],
+    r = game.Rounds[n],
+    total = r.Duration,
+    pos = (s: number) => clamp(s / total, 1) * 100 + '%'
+  const strip = useRef<HTMLDivElement>(null)
+  const [width, resize] = useState(innerWidth - 54)
+  const [group, expand] = useState<Moment[]>([])
+  const pop = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = strip.current!
+    function position() {
+      const now = el.querySelector<HTMLElement>('.now')
+      if (!now) return
+      if (now.offsetLeft < el.scrollLeft || now.offsetLeft + now.offsetWidth > el.scrollLeft + el.clientWidth)
+        el.scrollLeft = now.offsetLeft - el.clientWidth / 2 + now.offsetWidth / 2
+      resize(el.closest('footer')!.querySelector('.track')!.clientWidth)
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(el)
+    expand([])
+    return () => observer.disconnect()
+  }, [r, index, clips])
+  useEffect(() => {
+    if (!group.length) return
+    const dismiss = (e: PointerEvent) => {
+      if (!pop.current?.contains(e.target as Node)) expand([])
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') expand([])
+    }
+    window.addEventListener('pointerdown', dismiss)
+    window.addEventListener('keydown', esc)
+    return () => {
+      window.removeEventListener('pointerdown', dismiss)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [group])
+  const groups = useMemo(() => {
+    const arr: Moment[][] = []
+    for (const event of r.Events) {
+      const prev = arr.at(-1)
+      if (prev && ((event.Time - prev[0].Time) * width) / total < 24) prev.push(event)
+      else arr.push([event])
+    }
+    return arr
+  }, [r, width])
+  const eventLabel = (e: Moment) =>
+    [clock(e.Time), e.Player, e.Weapon || e.Kind, e.Victim].filter(Boolean).join(' · ')
+  const jump = (e: Moment) => {
+    expand([])
+    if (e.Kind === 'Utility') inspect(e)
+    else seek(e.Time + 0.14)
+  }
+  const step = total > 110 ? 15 : total > 55 ? 10 : 5
+  return (
+    <footer className="timeline">
+      <div className="rounds">
+        {hit!==undefined&&<button className="textBtn accent" title="Exit review and show all filtered rounds" onClick={exitReview}>Review {index+1}/{clips.length}<X size={14}/></button>}
+        <button className={'textBtn ' + (filtered ? 'accent' : '')} onClick={() => show('Round filters')}>
+          <SlidersHorizontal size={16} />
+          Filters
+        </button>
+        <button className="arr" title="Previous round" disabled={!index} onClick={() => change(index - 1)}>
+          <ChevronLeft size={17} />
+        </button>
+        <div
+          ref={strip}
+          className="strip"
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
+          }}
+        >
+          {clips.map(({ game: g, n: j }, k) => {
+            const round = g.Rounds[j]
+            return (
+              <button
+                key={g.id + '/' + j + '/' + k}
+                aria-current={index === k ? 'step' : undefined}
+                className={
+                  (index === k ? 'now ' : '') + (j === 12 || (k && clips[k - 1].game !== g) ? 'half' : '')
+                }
+                onClick={() => change(k)}
+                style={{ '--winner': round.Winner ? tt : ct } as React.CSSProperties}
+                title={
+                  round.Teams.join(' vs ') + ' · R' + (j + 1) + ' · ' + round.Teams[round.Winner] + ' won'
+                }
+              >
+                {j + 1}
+              </button>
+            )
+          })}
+        </div>
+        <button
+          className="arr"
+          title="Next round"
+          disabled={index >= clips.length - 1}
+          onClick={() => change(index + 1)}
+        >
+          <ChevronRight size={17} />
+        </button>
+        <button className={'textBtn ' + (multi ? 'accent' : '')} onClick={() => show('Multi-view')}>
+          <Layers3 size={16} />
+          {multi ? 'Multi · ' + multi : 'Multi-view'}
+        </button>
+      </div>
+      <div
+        className="track"
+        tabIndex={0}
+        role="slider"
+        aria-label="Round timeline"
+        aria-valuenow={Math.floor(time)}
+        aria-valuemin={0}
+        aria-valuemax={Math.ceil(total)}
+        aria-valuetext={clock(time)}
+        onKeyDown={(e) => {
+          if (e.key === 'Home' || e.key === 'End') {
+            e.preventDefault()
+            seek(e.key === 'Home' ? 0 : total)
+          }
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          const b = e.currentTarget.getBoundingClientRect()
+          seek(((e.clientX - b.x) / b.width) * total)
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            const b = e.currentTarget.getBoundingClientRect()
+            seek(((e.clientX - b.x) / b.width) * total)
+          }
+        }}
+      >
+        <div className="ticks" />
+        {Array.from({ length: Math.ceil(total / step) }, (_, i) => i * step)
+          .filter((t) => t < total - step * 0.58)
+          .map((t) => (
+            <small key={t} style={{ left: pos(t) }}>
+              {clock(t)}
+            </small>
+          ))}
+        <small className="end">{clock(total)}</small>
+        <div className="progress">
+          <div style={{ width: pos(time) }} />
+        </div>
+        {hit!==undefined&&<button className="reviewHit" style={{left:pos(hit)}} title={'Jump to result · '+clock(hit)} onPointerDown={e=>e.stopPropagation()} onClick={()=>seek(hit)}/>}
+        {groups.map((events, i) => {
+          const e = events.find((e) => e.Kind !== 'Utility') || events[0]
+          const util = e.Kind === 'Utility',
+            Icon = util
+              ? utilityIcon(e.Weapon)
+              : e.Kind === 'Kill'
+                ? Skull
+                : e.Kind === 'Plant'
+                  ? Bomb
+                  : ShieldCheck
+          return (
+            <button
+              className={'event ' + (util ? 'minor' : 'major')}
+              style={{
+                left: pos(events[0].Time),
+                color: util
+                  ? ''
+                  : e.Kind === 'Kill'
+                    ? r.Players.indexOf(e.Player) < r.CT
+                      ? ct
+                      : tt
+                    : '#f3786f',
+              }}
+              title={events.map(eventLabel).join('\n')}
+              aria-label={
+                events.length > 1 ? events.length + ' events at ' + clock(events[0].Time) : eventLabel(e)
+              }
+              key={i}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => (events.length > 1 ? (playing && toggle(), expand(events)) : jump(e))}
+            >
+              <Icon size={util ? 13 : 15} />
+              {events.length > 1 && <sup>{events.length}</sup>}
+            </button>
+          )
+        })}
+        {pins.map((p) => (
+          <button
+            key={p.id}
+            style={{ left: pos(p.time) }}
+            title={p.text}
+            className="event note"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => openPin(p)}
+          >
+            <MessageSquare size={14} />
+          </button>
+        ))}
+        <div className="playhead" style={{ left: pos(time) }} />
+      </div>
+      {group.length > 0 && (
+        <div
+          className="momentList"
+          ref={pop}
+          style={{ left: clamp((group[0].Time / total) * width - 120, width - 266, 12) }}
+        >
+          {group.map((e, i) => (
+            <button key={i} onClick={() => jump(e)}>
+              <small>{clock(e.Time)}</small>
+              <b style={{ color: r.Players.indexOf(e.Player) < r.CT ? ct : tt }}>{e.Player}</b>
+              {e.Weapon || e.Kind} {e.Victim}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="transport">
+        <div className="elapsed">
+          <b>{clock(time)}</b> / {clock(total)}
+          <span />
+          <button title="Loop round" onClick={repeat} className={'icon ' + (loop ? 'accent' : '')}>
+            <Repeat size={17} />
+          </button>
+        </div>
+        <div className="buttons">
+          <button className="icon" title="Previous round" disabled={!index} onClick={() => change(index - 1)}>
+            <SkipBack fill="currentColor" />
+          </button>
+          <button className="icon" title="Back 5s (←)" onClick={() => seek(time - 5)}>
+            <Rewind fill="currentColor" />
+          </button>
+          <button className="play" title={playing ? 'Pause (Space)' : 'Play (Space)'} onClick={toggle}>
+            {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+          </button>
+          <button className="icon" title="Forward 5s (→)" onClick={() => seek(time + 5)}>
+            <FastForward fill="currentColor" />
+          </button>
+          <button
+            className="icon"
+            title="Next round"
+            disabled={index >= clips.length - 1}
+            onClick={() => change(index + 1)}
+          >
+            <SkipForward fill="currentColor" />
+          </button>
+          <label className="rate">
+            {speed}× <ChevronDown size={13} />
+            <select aria-label="Playback speed" value={speed} onChange={(e) => rate(+e.target.value)}>
+              {[0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8].map((n) => (
+                <option key={n} value={n}>
+                  {n}×
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="extras">
+          <button className="textBtn" onClick={() => show('Voice comms')}>
+            <AudioLines size={17} />
+            Voice comms
+          </button>
+          <button
+            className="icon"
+            title="Fullscreen"
+            onClick={() =>
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : document.documentElement.requestFullscreen()
+            }
+          >
+            <Maximize2 size={17} />
+          </button>
+        </div>
+      </div>
+    </footer>
+  )
+}
