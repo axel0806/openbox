@@ -1,0 +1,119 @@
+.seq {
+  display: grid;
+  grid-template-columns: clamp(246px, 36vh, 300px) 1fr;
+  gap: 16px;
+  --zone: var(--lime);
+}
+.seq .seq-map {
+  width: 100%;
+  aspect-ratio: 1;
+  position: relative;
+  background: var(--inset);
+  border-radius: 8px;
+  cursor: crosshair;
+  overflow: hidden;
+}
+.seq .seq-map:enabled:is(:hover, :active) {
+  background: var(--inset);
+}
+.seq .seq-map:disabled {
+  opacity: 1;
+}
+.seq-map img,
+.seq-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.seq-map b,
+.seq-line b {
+  display: grid;
+  place-items: center;
+  background: var(--lime);
+  color: #14200c;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+.seq-map b {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.seq-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.seq-controls {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 8px;
+}
+.seq-line select {
+  flex: 1;
+}
+.seq-line button {
+  height: 31px;
+  border-radius: 5px;
+  padding: 0 10px;
+  background: #292f36;
+}
+.seq-steps {
+  height: clamp(116px, calc(36vh - 118px), 182px);
+  overflow: auto;
+  border-radius: 7px;
+  background: var(--inset);
+  padding: 4px 10px;
+}
+.seq-steps p {
+  margin: 0 auto;
+  max-width: 310px;
+  display: grid;
+  height: 100%;
+  align-items: center;
+  color: var(--dim);
+  line-height: 1.55;
+  text-align: center;
+}
+.seq-steps .seq-line {
+  height: 37px;
+}
+.seq-steps .seq-line + .seq-line {
+  border-top: 1px solid var(--line);
+}
+.seq-steps button {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  background: none;
+  color: var(--dim);
+}
+.seq-steps input,
+.seq-steps strong {
+  margin-right: auto;
+  min-width: 0;
+}
+.seq-steps input {
+  background: #20252b;
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 0;
+  color: white;
+  border-radius: 4px;
+  flex: 1;
+}
+.seq-presets small {
+  margin-right: auto;
+}
+.seq ~ .round-search-results {
+  max-height: clamp(115px, calc(64vh - 275px), 316px);
+}
+.round-search-results button:focus-visible {
+  outline-offset: -3px;
+}

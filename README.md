@@ -35,7 +35,19 @@ Open a demo, then use **Multi-view → Add match** to load another match on the 
 - **Pattern finder** groups throws and maps position, kill and death density. Select a throw on the viewer first to start from that example.
 - **Statistics** summarizes the loaded rounds. Select a player on the radar and open their statistics to investigate individual events.
 
-Use the review queue to step through matches with **J** and **K**. Timed results play from three seconds before the event until five seconds after it, bounded by the round. Results at zero play the whole round. Click the diamond to seek to an exact hit or exit review to restore the full filtered round list. **Q** opens search, **Shift+Q** opens filters, and **Shift+Left/Right** seeks one second.
+Select a player and click **Isolate player** to show only that name across the current round and overlays. Their paths appear together while selected or when **Full round paths** is enabled. Click the name beside the round strip to show everyone again.
+
+Use the review queue to step through matches with **J** and **K**. Timed results play from three seconds before the first event until five seconds after the last, bounded by the round. A result at zero without an end time plays the whole round. Click the diamond to seek to an exact hit or exit review to restore the full filtered round list. **Q** opens search, **Shift+Q** opens filters, and **Shift+Left/Right** seeks one second.
+
+### Find routes and event sequences
+
+Try `flash then death` or `T smoke then kill` in **Search rounds**. Use **Sequence** to combine events with up to eight total steps. Click the radar to add a zone, name it, and choose a player, side or time limit. Every step must match the same player at a later time than the previous step. Zones use sampled horizontal positions on both floors. Each round returns its first completed sequence. **Review all** plays the matching intervals.
+
+### Share a review
+
+Open **Playlists** beside the timeline and create a playlist for the current map. Add a moment, a round or the active review queue. Reorder clips and enter coaching notes to display during playback. Edits save in this browser.
+
+Export a playlist as JSON and send it separately to your teammates. It contains team names, round timings, clip references and notes. Demos, drawings and voice recordings stay local. Teammates should open the same recordings in **Multi-view**, then import the file and click **Review**. The viewer matches recordings by map, opening teams and round start times. Opening a playlist can reset filters to include its rounds.
 
 Analysis runs locally on the current match selection. Match samples are about 125 ms apart. Heatmaps and similarity scores are estimates. Changing the parser format triggers a fresh parse of the original demo on first use.
 

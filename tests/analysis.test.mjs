@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { parseSearch, searchNames, findRounds, similarRounds } from '../src/searchEngine.ts'
+import {
+  parseSearch,
+  searchNames,
+  findRounds,
+  similarRounds,
+  parseSequence,
+  findSequences,
+} from '../src/searchEngine.ts'
+import { encodePlaylist, decodePlaylist, segment, resolvePlaylist } from '../src/playlist.ts'
 import { indexPatterns, findPatterns, buildHeatmap } from '../src/patternEngine.ts'
 import { analyzeClips, scopeRounds, playerTotals, buildReview, reviewQueue } from '../src/statsEngine.ts'
 import maps from '../src/maps.json' with { type: 'json' }
@@ -24,6 +32,69 @@ const filters = {
 const stats = analyzeClips(clips)
 const scope = { team: '', side: '', player: '' }
 const entries = scopeRounds(stats.rounds, scope)
+
+test('ordered searches keep one actor, a strict event order and an elapsed time limit', () => {
+  const { sequence, issue } = parseSequence('flash then death', searchNames(clips))
+  assert.equal(issue, '')
+  const hits = findSequences(clips, sequence)
+  assert.equal(hits.length, 7)
+  assert.deepEqual([hits[0].index, hits[0].time, hits[0].until], [1, 15.047, 23.016])
+  assert.ok(findSequences(clips, { ...sequence, span: 5 }).every((h) => h.until - h.time <= 5))
+  assert.ok(
+    findSequences(clips, { ...sequence, player: 'Echo', side: 1 }).every((h) =>
+      h.reason.startsWith('Echo (T)'),
+    ),
+  )
+  assert.ok(parseSequence('CT flash then T death', searchNames(clips)).issue)
+  const kill = { label: 'Kill', event: { kind: 'kill', count: 1 } }
+  const zone = { label: 'Ramp', area: { center: [50, 10], radius: 10 } }
+  const sample = {
+    Players: ['A', 'B'],
+    CT: 1,
+    Teams: ['CT', 'T'],
+    Duration: 50,
+    Events: [{ Kind: 'Kill', Time: 12, Player: 'A', Victim: 'B', Weapon: 'AWP' }],
+    Frames: [1, 10].map((Time) => ({
+      Time,
+      P: [
+        { X: 50, Y: 10, HP: 100 },
+        { X: 80, Y: 90, HP: 100 },
+      ],
+    })),
+  }
+  const one = [{ game: { Rounds: [sample] }, n: 0 }]
+  assert.equal(findSequences(one, { steps: [kill, kill] }).length, 0)
+  assert.equal(findSequences(one, { steps: [zone, kill], span: 3 })[0].time, 10)
+  assert.equal(findSequences(one, { steps: [kill, zone] }).length, 0)
+  assert.equal(findSequences(one, { steps: [zone, kill], span: 1 }).length, 0)
+  assert.equal(
+    findSequences(one, { steps: [zone, { label: 'Death', event: { kind: 'death', count: 1 } }] }).length,
+    0,
+  )
+})
+
+test('playlist exchange rebinds local demo IDs, preserves duplicate rounds and rejects invalid timing', () => {
+  const source = { ...game, id: 'private-library-id' }
+  const items = [
+    segment({ game: source, n: 1 }, { time: 15, until: 23, note: 'Check spacing' }),
+    segment({ game: source, n: 1 }, { time: 0 }),
+  ]
+  const raw = encodePlaylist({ map: game.Map, title: 'A hits', items })
+  assert.ok(!raw.includes(source.id))
+  const copy = decodePlaylist(raw)
+  assert.deepEqual(resolvePlaylist(copy, [clips[1]]), [
+    { index: 0, time: 15, until: 23, note: 'Check spacing' },
+    { index: 0, time: 0, until: undefined, note: '' },
+  ])
+  assert.throws(() => resolvePlaylist(copy, [clips[0]]), /Multi-view/)
+  for (const time of [-1, 24, null, 'bad']) {
+    const data = JSON.parse(raw)
+    data.items[0].time = time
+    assert.throws(() => decodePlaylist(JSON.stringify(data)), /invalid/)
+  }
+  copy.items[0].until = 50000
+  assert.throws(() => resolvePlaylist(copy, clips), /exceeds/)
+})
 
 test('opening kill searches and player reviews seek to the recorded event', () => {
   const results = search('opening kills')

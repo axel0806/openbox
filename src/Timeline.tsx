@@ -18,6 +18,7 @@ import {
   Bomb,
   ShieldCheck,
   Layers3,
+  ListVideo,
   X,
 } from 'lucide-react'
 import { clock, clamp, ct, tt, type Pin, type Match, type Moment } from './model'
@@ -42,9 +43,15 @@ export function Timeline({
   filtered,
   multi,
   hit,
+  until,
+  solo,
+  showEveryone,
   exitReview,
 }: {
   hit?: number
+  until?: number
+  solo: string
+  showEveryone: () => void
   exitReview?: () => void
   clips: Clip[]
   index: number
@@ -122,6 +129,16 @@ export function Timeline({
   return (
     <footer className="timeline">
       <div className="rounds">
+        {solo && (
+          <button
+            className="textBtn accent soloReset"
+            title={'Show all players · ' + solo}
+            onClick={showEveryone}
+          >
+            <span>{solo}</span>
+            <X size={14} />
+          </button>
+        )}
         {hit !== undefined && (
           <button
             className="textBtn accent"
@@ -174,6 +191,9 @@ export function Timeline({
         >
           <ChevronRight size={17} />
         </button>
+        <button className="textBtn" onClick={() => show('Playlists')} title="Save moments and review queues">
+          <ListVideo size={16} /> Playlists
+        </button>
         <button className={'textBtn ' + (multi ? 'accent' : '')} onClick={() => show('Multi-view')}>
           <Layers3 size={16} />
           {multi ? 'Multi · ' + multi : 'Multi-view'}
@@ -218,6 +238,9 @@ export function Timeline({
         <div className="progress">
           <div style={{ width: pos(time) }} />
         </div>
+        {hit !== undefined && until !== undefined && until > hit && (
+          <span className="reviewRange" style={{ left: pos(hit), width: pos(until - hit) }} />
+        )}
         {hit !== undefined && (
           <button
             className="reviewHit"

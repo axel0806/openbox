@@ -1,0 +1,91 @@
+import type { Match } from './model.ts'
+import type { Clip } from './searchEngine.ts'
+
+export type Hit = { index: number; time: number; until?: number; note?: string }
+export type Segment = {
+  match: string
+  demo?: string
+  teams: string
+  round: number
+  time: number
+  until?: number
+  note: string
+}
+export type Playlist = { title: string; map: string; items: Segment[] }
+export const maxSegments = 1000
+
+// Library IDs include local paths. Match the same recording across computers
+// using the round starts and teams already present in the parsed replay.
+export function matchKey(game: Match) {
+  return JSON.stringify([game.Map, game.Rounds[0].Teams, game.Rounds.map((r) => r.Start)])
+}
+export function segment({ game, n }: Clip, { time, until, note = '' }: Omit<Hit, 'index'>): Segment {
+  return {
+    match: matchKey(game),
+    demo: game.id,
+    teams: game.Rounds[n].Teams.join(' vs '),
+    round: n,
+    time,
+    until,
+    note,
+  }
+}
+export function encodePlaylist(list: Playlist) {
+  return JSON.stringify(
+    { version: 1, title: list.title, map: list.map, items: list.items.map(({ demo, ...rest }) => rest) },
+    null,
+    2,
+  )
+}
+export function decodePlaylist(raw: string): Playlist {
+  const data = JSON.parse(raw)
+  const string = (s: unknown, n: number) => typeof s === 'string' && s.length <= n
+  const seconds = (n: number) => Number.isFinite(n) && n >= 0 && n <= 86400
+  if (
+    data?.version !== 1 ||
+    !string(data.title, 80) ||
+    !data.title.trim() ||
+    !string(data.map, 80) ||
+    !data.map ||
+    !Array.isArray(data.items) ||
+    data.items.length > maxSegments
+  )
+    throw Error('Choose a valid Openbox playlist.')
+  const items = data.items.map((row: Segment) => {
+    if (
+      !row ||
+      !string(row.match, 4096) ||
+      !row.match ||
+      !string(row.teams, 256) ||
+      !Number.isInteger(row.round) ||
+      row.round < 0 ||
+      !seconds(row.time) ||
+      (row.until !== undefined && (!seconds(row.until) || row.until < row.time)) ||
+      !string(row.note, 500)
+    )
+      throw Error('A clip contains invalid match, timing or note data.')
+    const { match, teams, round, time, until, note } = row
+    return { match, teams, round, time, until, note }
+  })
+  return { title: data.title.trim(), map: data.map, items }
+}
+
+export function resolvePlaylist(list: Playlist, clips: Clip[]): Hit[] {
+  const keys = new Map<Match, string>()
+  const byMatch = new Map<string, Map<number, number>>()
+  clips.forEach(({ game, n }, index) => {
+    if (game.Map !== list.map) return
+    if (!keys.has(game)) keys.set(game, matchKey(game))
+    const key = keys.get(game)!
+    if (!byMatch.has(key)) byMatch.set(key, new Map())
+    byMatch.get(key)!.set(n, index)
+  })
+  return list.items.map(({ match, round, time, until, note, teams }) => {
+    const index = byMatch.get(match)?.get(round)
+    if (index === undefined)
+      throw Error('Open ' + teams + ' in the viewer or add it in Multi-view, then try again.')
+    if ((until ?? time) > clips[index].game.Rounds[round].Duration)
+      throw Error('Clip exceeds the length of round ' + (round + 1) + '.')
+    return { index, time, until, note }
+  })
+}

@@ -2,7 +2,7 @@ import { buy, frame, item } from './model.ts'
 import type { Match, Moment, Round, Vec } from './model.ts'
 
 export type Clip = { game: Match; n: number }
-export type SearchResult = { index: number; time: number; reason: string; score?: number }
+export type SearchResult = { index: number; time: number; until?: number; reason: string; score?: number }
 type Side = 0 | 1
 type Buy = ReturnType<typeof buy>
 type EventKind =
@@ -414,6 +414,117 @@ function justAfter(limit: TimeLimit | undefined) {
   return limit ? limit.time + (limit.inclusive ? 0 : 0.000001) : 0
 }
 
+export type Step =
+  { label: string; area: { center: Vec; radius: number } } | { label: string; event: EventQuery }
+export type Sequence = { steps: Step[]; player?: string; team?: string; side?: Side; span?: number }
+
+export function parseSequence(input: string, names: ReturnType<typeof searchNames>) {
+  const sequence: Sequence = { steps: [] }
+  const parts = input.split(/(?:\s+then\b|\s*->|→)/i)
+  let issue = ''
+  if (parts.length > 8) issue = 'Use up to eight steps.'
+  else
+    for (const part of parts) {
+      const q = parseSearch(part.trim(), names)
+      if (
+        q.issue ||
+        q.events.length !== 1 ||
+        q.events[0].count !== 1 ||
+        q.from ||
+        q.to ||
+        q.own ||
+        q.enemy ||
+        q.gun ||
+        q.alive ||
+        q.clutch
+      ) {
+        issue = q.issue || 'Use one event per step, such as flash then death. Set buys in Filters.'
+        break
+      }
+      if (
+        (q.player && sequence.player && q.player !== sequence.player) ||
+        (q.team && sequence.team && q.team !== sequence.team) ||
+        (q.side !== undefined && sequence.side !== undefined && q.side !== sequence.side)
+      ) {
+        issue = 'Choose one player, team and side for the sequence.'
+        break
+      }
+      sequence.player ??= q.player
+      sequence.team ??= q.team
+      sequence.side ??= q.side
+      sequence.steps.push({ label: part.trim(), event: q.events[0] })
+    }
+  return { sequence, criteria: sequence.steps.map((step) => step.label), issue }
+}
+
+// Keep the most recent start of each partial sequence. A later start can still
+// fit the time limit even when an earlier occurrence of the first step cannot.
+export function findSequences(
+  clips: Clip[],
+  { steps, player, team, side, span = Infinity }: Sequence,
+): SearchResult[] {
+  if (!steps.length) return []
+  return clips.flatMap(({ game, n }, index) => {
+    const round = game.Rounds[n]
+    const slots = new Map(round.Players.map((name, i) => [name, i]))
+    const events = roundEvents(round, slots)
+    const results: SearchResult[] = []
+    round.Players.forEach((name, slot) => {
+      const currentSide = sideOf(round, slot)
+      if (
+        !name ||
+        (player && name !== player) ||
+        (team && round.Teams[currentSide] !== team) ||
+        (side !== undefined && currentSide !== side)
+      )
+        return
+      const hits: { step: number; time: number }[] = []
+      steps.forEach((step, i) => {
+        if ('event' in step) {
+          for (const entry of events)
+            if (matchingActor(entry, step.event) === name) hits.push({ step: i, time: entry.moment.Time })
+        } else {
+          const {
+            center: [x, y],
+            radius,
+          } = step.area
+          for (const f of round.Frames) {
+            const p = f.P[slot]
+            if (p?.HP > 0 && (p.X - x) ** 2 + (p.Y - y) ** 2 <= radius ** 2)
+              hits.push({ step: i, time: f.Time })
+          }
+        }
+      })
+      // Reverse step order on ties so one event/frame cannot satisfy two steps.
+      hits.sort((a, b) => a.time - b.time || b.step - a.step)
+      const starts: number[] = []
+      for (const { step, time } of hits) {
+        const start = step === 0 ? time : starts[step - 1]
+        if (start === undefined || time - start > span || time > round.Duration) continue
+        starts[step] = start
+        if (step === steps.length - 1) {
+          const range = formatTime(start) + (time > start ? '–' + formatTime(time) : '')
+          results.push({
+            index,
+            time: start,
+            until: time,
+            reason:
+              name +
+              ' (' +
+              (currentSide ? 'T' : 'CT') +
+              ') · ' +
+              steps.map((s) => s.label).join(' → ') +
+              ' · ' +
+              range,
+          })
+          break
+        }
+      }
+    })
+    return results.sort((a, b) => a.until! - b.until! || a.time - b.time).slice(0, 1)
+  })
+}
+
 /** Find one result per round, in review order, using clip indexes as callback identities. */
 export function findRounds(clips: Clip[], query: SearchQuery): SearchResult[] {
   if (query.issue || !query.criteria.length) return []
@@ -618,6 +729,7 @@ export function similarRounds(clips: Clip[], current: number, from: number, leng
         {
           index,
           time: start,
+          until: end,
           score,
           reason: `Setup ${percent(setup)} · Paths ${percent(movement)} · ${totalUtility ? `Utility ${percent(utility / totalUtility)}` : 'No throws in either round'}`,
         },

@@ -100,6 +100,7 @@ export function Radar({
   zoom,
   setZoom,
   layers,
+  solo,
   selected,
   select,
   focus,
@@ -122,6 +123,7 @@ export function Radar({
   zoom: number
   setZoom: (z: number) => void
   layers: Layers
+  solo: string
   selected: number
   select: (i: number) => void
   focus: Moment | null
@@ -185,9 +187,34 @@ export function Radar({
       ),
     [r, map],
   )
+  const soloPaths = useMemo(
+    () =>
+      !solo || (!layers.trails && selected < 0)
+        ? []
+        : compared.flatMap((round, j) => {
+            const slot = round.Players.indexOf(solo)
+            if (slot < 0) return []
+            const points = round.Frames.filter((snap, k) => k % 4 === 0 && snap.P[slot]?.HP > 0)
+              .map((snap) => xy([snap.P[slot].X, snap.P[slot].Y]))
+              .join(' ')
+            return [
+              <polyline
+                key={'overlay-' + j}
+                points={points}
+                fill="none"
+                stroke={slot < round.CT ? ct : tt}
+                strokeWidth={3}
+                strokeLinejoin="round"
+                opacity={0.38}
+              />,
+            ]
+          }),
+    [solo, compared, selected, layers.trails, map],
+  )
   const throws = r.Events.filter(
     (e) =>
       e.Kind === 'Utility' &&
+      (!solo || e.Player === solo) &&
       e.Path?.length &&
       (e === focus ||
         (layers.utility &&
@@ -226,19 +253,24 @@ export function Radar({
         ))}
         <svg viewBox="0 0 1024 1024" className="vectors">
           {(selected >= 0 || layers.trails) &&
-            paths.map((points, i) => (
-              <polyline
-                key={i}
-                points={points}
-                fill="none"
-                stroke={i < r.CT ? ct : tt}
-                strokeWidth={selected === i ? 5 : 3}
-                opacity={selected === i ? 0.95 : 0.48}
-                strokeLinejoin="round"
-              />
-            ))}
+            paths.map(
+              (points, i) =>
+                (!solo || r.Players[i] === solo) && (
+                  <polyline
+                    key={i}
+                    points={points}
+                    fill="none"
+                    stroke={i < r.CT ? ct : tt}
+                    strokeWidth={selected === i ? 5 : 3}
+                    opacity={selected === i ? 0.95 : 0.48}
+                    strokeLinejoin="round"
+                  />
+                ),
+            )}
+          {soloPaths}
           {compared.map((o, j) =>
             frame(o, Math.min(time, o.Duration)).P.map((p, i) => {
+              if (solo && o.Players[i] !== solo) return null
               const [x, y] = xy([p.X, p.Y])
               return (
                 p.HP > 0 && (
@@ -316,6 +348,7 @@ export function Radar({
           </div>
         )}
         {f.P.map((p, i) => {
+          if (solo && r.Players[i] !== solo) return null
           const alive = p.HP > 0,
             team = i < r.CT ? ct : tt,
             active = selected === i || focus?.Player === r.Players[i]

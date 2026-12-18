@@ -1,8 +1,17 @@
 import { useId, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Layers, ListVideo, Search as SearchIcon, X } from 'lucide-react'
+import { ArrowRight, Layers, ListVideo, Route, Search as SearchIcon, X } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { clock, mapName } from './model'
-import { findRounds, parseSearch, searchNames, similarRounds } from './searchEngine'
+import {
+  findRounds,
+  parseSearch,
+  searchNames,
+  similarRounds,
+  parseSequence,
+  findSequences,
+  type Sequence,
+} from './searchEngine'
+import SequenceBuilder from './Sequence'
 import type { Clip } from './searchEngine'
 import './search.css'
 
@@ -11,7 +20,7 @@ type Props = {
   current: number
   time: number
   onJump: (index: number, time: number) => void
-  onQueue: (items: { index: number; time: number }[]) => void
+  onQueue: (items: { index: number; time: number; until?: number }[]) => void
   onOverlay: (indexes: number[]) => void
 }
 
@@ -20,11 +29,13 @@ const examples = [
   'T smoke and plant B before 0:45',
   'Entry kill with AWP before 20s',
   '1v2 clutch',
+  'Flash then death',
 ]
 const pageSize = 50
 
 export default function Search({ clips, current, time, onJump, onQueue, onOverlay }: Props) {
-  const [mode, setMode] = useState<'search' | 'similar'>('search')
+  const [mode, setMode] = useState<'search' | 'similar' | 'sequence'>('search')
+  const [sequence, setSequence] = useState<Sequence>({ steps: [] })
   const [text, setText] = useState('')
   const [length, setLength] = useState(20)
   const [anchor, setAnchor] = useState<number | null>(null)
@@ -37,13 +48,30 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
   const start = anchor ?? 0
   const end = Math.min(start + length, reference?.Duration ?? start)
   const names = useMemo(() => searchNames(clips), [clips])
-  const query = useMemo(() => parseSearch(text, names), [text, names])
-  const found = useMemo(() => findRounds(clips, query), [clips, query])
+  const query = useMemo(
+    () => (/\s+then\b|->|→/i.test(text) ? parseSequence(text, names) : parseSearch(text, names)),
+    [text, names],
+  )
+  const found = useMemo(
+    () =>
+      query.issue
+        ? []
+        : 'sequence' in query
+          ? findSequences(clips, query.sequence)
+          : findRounds(clips, query),
+    [clips, query],
+  )
+  const ordered = useMemo(
+    () => (mode === 'sequence' ? findSequences(clips, sequence) : []),
+    [mode, clips, sequence],
+  )
   const similar = useMemo(
     () => (mode === 'similar' ? similarRounds(clips, current, start, length) : []),
     [clips, current, start, length, mode],
   )
-  const results = mode === 'similar' ? similar : found
+  const results = mode === 'similar' ? similar : mode === 'sequence' ? ordered : found
+  const active =
+    mode === 'search' ? !query.issue && !!text.trim() : mode === 'sequence' ? sequence.steps.length > 0 : true
   const overlay = results.flatMap(({ index }) =>
     index !== current && clips[index].game.Map === source?.game.Map ? [index] : [],
   )
@@ -78,6 +106,9 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
           </button>
           <button type="button" aria-pressed={mode === 'similar'} onClick={() => selectMode('similar')}>
             <Layers size={15} aria-hidden="true" /> Similar rounds
+          </button>
+          <button type="button" aria-pressed={mode === 'sequence'} onClick={() => selectMode('sequence')}>
+            <Route size={15} /> Sequence
           </button>
         </div>
         <small>
@@ -146,7 +177,7 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
           </div>
           {query.criteria.length > 0 && (
             <div className="round-search-criteria" aria-label="Parsed criteria">
-              <small>Match all</small>
+              <small>{'sequence' in query ? 'Same player, in order' : 'Match all'}</small>
               {query.criteria.map((criterion, index) => (
                 <span key={index}>{criterion}</span>
               ))}
@@ -158,6 +189,16 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
             </p>
           )}
         </>
+      ) : mode === 'sequence' ? (
+        <SequenceBuilder
+          map={source.game.Map}
+          players={names.players}
+          value={sequence}
+          onChange={(s) => {
+            setSequence(s)
+            setLimit(pageSize)
+          }}
+        />
       ) : (
         <>
           <div className="round-search-window">
@@ -203,7 +244,7 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
         </>
       )}
 
-      {(!query.issue || mode === 'similar') && (text.trim() || mode === 'similar') && (
+      {active && (
         <div className="round-search-resultbar">
           <b role="status">
             {results.length} {results.length === 1 ? 'result' : 'results'}
@@ -212,7 +253,7 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
             <button
               type="button"
               disabled={!results.length}
-              onClick={() => onQueue(results.map(({ index, time }) => ({ index, time })))}
+              onClick={() => onQueue(results.map(({ index, time, until }) => ({ index, time, until })))}
             >
               <ListVideo size={15} aria-hidden="true" /> Review all
             </button>
@@ -274,7 +315,7 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
             ? 'Choose a round and a window before it ends.'
             : 'No other filtered rounds on this map cover the window.'}
         </p>
-      ) : !query.issue && text.trim() ? (
+      ) : active ? (
         <p className="round-search-empty">No filtered rounds match all criteria.</p>
       ) : null}
     </div>

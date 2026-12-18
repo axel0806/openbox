@@ -25,6 +25,7 @@ import {
   Copy,
   Check,
   Users,
+  ScanEye,
   Search as SearchIcon,
   ChartNoAxesColumn,
   Radar as PatternIcon,
@@ -57,6 +58,8 @@ import { Dialog, FilterPanel, LibraryPanel, Logo, MultiPanel, Roster } from './P
 import { Timeline } from './Timeline'
 import Voice from './Voice'
 import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
+import Playlists from './Playlists'
+import { matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
 import maps from './maps.json'
 import '@fontsource-variable/inter'
 import '@fontsource/barlow-condensed/latin-600.css'
@@ -66,8 +69,8 @@ import './layout.css'
 import './interaction.css'
 import './review.css'
 
-type Hit = { index: number; time: number }
 const panelWidths: Record<string, number> = {
+  Playlists: 860,
   'Search rounds': 820,
   'Pattern finder': 1020,
   Statistics: 960,
@@ -124,6 +127,7 @@ function App() {
   const [mobile, roster] = useState(false)
   const [queue, setQueue] = useState<Hit[]>([])
   const [cursor, setCursor] = useState(0)
+  const [solo, isolate] = useState('')
   const keyboard = useRef(false)
   const clips = useMemo(
     () => games.flatMap((game) => game.Rounds.flatMap((r, n) => (matches(r, filters) ? [{ game, n }] : []))),
@@ -138,7 +142,10 @@ function App() {
   const currentHit = queue[cursor]
   const reviewIndex = currentHit ? cursor : index
   const startOfHit = currentHit ? Math.max(0, currentHit.time - 3) : 0
-  const endOfHit = currentHit?.time ? Math.min(r.Duration, currentHit.time + 5) : r?.Duration
+  const endOfHit =
+    currentHit && (currentHit.time || currentHit.until !== undefined)
+      ? Math.min(r.Duration, (currentHit.until ?? currentHit.time) + 5)
+      : r?.Duration
   const strokes = drawings[key] || [],
     allNotes = notes[m?.id] || [],
     pins = allNotes.filter((p) => p.round === n)
@@ -190,13 +197,47 @@ function App() {
     if (queue.length) jumpToHit(i)
     else change(i)
   }
+  async function reviewPlaylist(list: Playlist, signal: AbortSignal) {
+    const sources = games.filter((game) => game.Map === list.map)
+    const known = new Set(sources.map(matchKey))
+    for (const row of list.items) {
+      if (known.has(row.match) || !row.demo || !lib.demos.some((d) => d.id === row.demo)) continue
+      const game = await fetchMatch(row.demo)
+      if (signal.aborted) return
+      if (game.Map !== list.map || matchKey(game) !== row.match)
+        throw Error('The saved match has changed. Open the original demo and try again.')
+      known.add(row.match)
+      sources.push(game)
+    }
+    const all = sources.flatMap((game) => game.Rounds.map((_, n) => ({ game, n })))
+    const hits = resolvePlaylist(list, all)
+    if (signal.aborted || !hits.length) return
+    const preserve =
+      sources.length === games.length &&
+      sources[0] === games[0] &&
+      hits.every((hit) => {
+        const { game, n } = all[hit.index]
+        return matches(game.Rounds[n], filters)
+      })
+    if (!preserve) {
+      setGames(sources)
+      isolate('')
+      setFilters(clean)
+      resetView()
+      layer((l) => ({ ...l, lower: false }))
+    }
+    analysis.onQueue(preserve ? resolvePlaylist(list, clips) : hits)
+  }
   const analysis = {
     clips,
     current: index,
     onJump: (i: number, t: number, event?: Moment) => {
       change(i, clamp(t, clips[i].game.Rounds[clips[i].n].Duration))
       compare([])
-      if (event?.Kind === 'Utility') highlight(event)
+      if (event?.Kind === 'Utility') {
+        if (solo && solo !== event.Player) isolate('')
+        highlight(event)
+      }
       close()
     },
     onQueue: (items: Hit[]) => {
@@ -228,12 +269,14 @@ function App() {
   }
   function select(i: number) {
     pause()
+    if (solo && r.Players[i] !== solo) isolate(r.Players[i])
     pick(selected === i ? -1 : i)
     highlight(null)
     roster(false)
   }
   function inspect(e: Moment) {
     pause()
+    if (solo && solo !== e.Player) isolate('')
     tick(e.Time)
     pick(-1)
     highlight(e)
@@ -254,6 +297,7 @@ function App() {
     place([p.x, p.y])
   }
   function load(game: Match, j = 0, t = 0) {
+    isolate('')
     setGames([game])
     change(j, t)
     compare([])
@@ -580,6 +624,7 @@ function App() {
             reset,
           }}
           map={m.Map}
+          solo={solo}
           draw={(s) => update([...strokes, s])}
           comment={(p) => {
             place(p)
@@ -682,6 +727,12 @@ function App() {
             <Scan />
           </button>
         </div>
+        {!chosen && !focus && currentHit?.note && (
+          <div className="info pl-caption" title={currentHit.note}>
+            <b>Coach</b>
+            <span>{currentHit.note}</span>
+          </div>
+        )}
         {(chosen || focus) && (
           <div className="info">
             <div>
@@ -700,6 +751,16 @@ function App() {
             {focus && (
               <button className="btn" onClick={() => tick(Math.min(r.Duration, focus.Land))}>
                 See landing
+              </button>
+            )}
+            {chosen && (
+              <button
+                className={'icon ' + (solo ? 'accent' : '')}
+                title={solo ? 'Show all players' : 'Isolate player'}
+                aria-pressed={!!solo}
+                onClick={() => isolate(solo ? '' : r.Players[selected])}
+              >
+                <ScanEye />
               </button>
             )}
             <button
@@ -728,6 +789,9 @@ function App() {
         index={reviewIndex}
         change={nextClip}
         hit={currentHit?.time}
+        until={currentHit?.until}
+        solo={solo}
+        showEveryone={() => isolate('')}
         exitReview={() => {
           pause()
           setQueue([])
@@ -751,6 +815,9 @@ function App() {
       </div>
       {modal && modal !== 'Voice comms' && (
         <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 550 : 460)}>
+          {modal === 'Playlists' && (
+            <Playlists clips={clips} current={index} time={time} queue={queue} onReview={reviewPlaylist} />
+          )}
           {menus.includes(modal) && (
             <LibraryPanel
               lib={lib}

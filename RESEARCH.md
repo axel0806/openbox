@@ -29,9 +29,7 @@ Times are approximate and come from the local automatic transcripts. Each link o
 
 - Round search, pattern finder, and statistics share the same filtered matches. Search for events, compare similar movement, or select grenade origins and landings over a time window. Jump to the matching moment, queue results for replay, or overlay rounds on the radar.
 
-## Ideas for the same viewer
-
-- Save and share a review queue with the team. Support searches for ordered routes through named callouts.
+- Search for a sequence of events or user-defined radar zones completed by one player. Isolate that player across overlays, or save a review queue with coaching notes. Playlist sharing uses JSON and requires access to the same demos.
 
 ## Credits
 
