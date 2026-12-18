@@ -319,11 +319,19 @@ export function FilterPanel({
     ['player', 'Player', options(all.flatMap((r) => r.Players))],
     ['gun', 'Weapon', options(all.flatMap((r) => r.Frames[0].P.map((p) => p.Gun)))],
     ['result', 'Round result', ['Win', 'Loss']],
+    ['opening', 'Opening duel', ['Won', 'Lost']],
+    ['awps', 'Team AWPs', ['0', '1', '2+']],
+    ['enemyAwps', 'Enemy AWPs', ['0', '1', '2+']],
+    ['site', 'Bomb plant', ['A', 'B', 'No plant']],
+    ['checkpoint', 'Count players at', ['First duel', 'Plant', '15s', '30s', '45s', '60s', '90s']],
+    ['alive', 'Team alive', ['1', '2', '3', '4', '5']],
+    ['against', 'Enemy alive', ['1', '2', '3', '4', '5']],
+    ['advantage', 'Player advantage', ['Ahead', 'Even', 'Behind']],
   ]
   const count = all.filter((r) => matches(r, form)).length
   return (
     <div className="stack">
-      <div className="fields">
+      <div className="fields advancedFilters">
         {fields.map(([id, label, values]) => (
           <label key={id}>
             {label}

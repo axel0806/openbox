@@ -12,6 +12,7 @@ import {
   type Sequence,
 } from './searchEngine'
 import SequenceBuilder from './Sequence'
+import { callouts, lookupPlace } from './callouts'
 import type { Clip } from './searchEngine'
 import './search.css'
 
@@ -48,9 +49,21 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
   const start = anchor ?? 0
   const end = Math.min(start + length, reference?.Duration ?? start)
   const names = useMemo(() => searchNames(clips), [clips])
+  const locations = useMemo(
+    () =>
+      callouts(
+        source.game.Map,
+        clips.map((c) => c.game.Rounds[c.n]),
+      ),
+    [clips, source.game.Map],
+  )
+  const places = useMemo(() => locations.map((l) => l.name), [locations])
   const query = useMemo(
-    () => (/\s+then\b|->|→/i.test(text) ? parseSequence(text, names) : parseSearch(text, names)),
-    [text, names],
+    () =>
+      /\s+then\b|->|→/i.test(text) || lookupPlace(text, places)
+        ? parseSequence(text, names, places)
+        : parseSearch(text, names),
+    [text, names, places],
   )
   const found = useMemo(
     () =>
@@ -77,6 +90,7 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
   )
   const dynamicExample = names.players.find((name) => !name.includes('"'))
   const queries = dynamicExample ? [...examples, `player:"${dynamicExample}" 2 kills`] : examples
+  if (places.includes('Mid') && places.includes('Connector')) queries.push('Mid then Connector')
   const selectMode = (next: typeof mode) => {
     setMode(next)
     setLimit(pageSize)
@@ -191,6 +205,7 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
         </>
       ) : mode === 'sequence' ? (
         <SequenceBuilder
+          locations={locations}
           map={source.game.Map}
           players={names.players}
           value={sequence}

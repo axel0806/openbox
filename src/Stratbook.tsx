@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { clock } from './model'
 import './stratbook.css'
+import Builder from './Builder'
+import { isPlan, position, type Plan } from './animation'
 
 export type Stroke = {
   kind: 'pen' | 'arrow' | 'circle'
@@ -21,6 +23,7 @@ export type Stroke = {
 }
 
 export type Snapshot = {
+  plan?: Plan
   demo: string
   map: string
   round: number
@@ -97,6 +100,7 @@ function isSnapshot(value: unknown): value is Snapshot {
     value.time >= 0 &&
     Array.isArray(value.players) &&
     value.players.every((player) => isText(player, 256)) &&
+    (value.plan === undefined || isPlan(value.plan, value.players.length)) &&
     Array.isArray(value.teams) &&
     value.teams.every((team) => isText(team, 256)) &&
     Array.isArray(value.strokes) &&
@@ -159,8 +163,9 @@ function writeBook(entries: Strat[]): void {
   localStorage.setItem(storageKey, source)
 }
 
-function copySnapshot({ demo, map, round, time, players, teams, strokes }: Snapshot): Snapshot {
+function copySnapshot({ demo, map, round, time, players, teams, strokes, plan }: Snapshot): Snapshot {
   return {
+    ...(plan ? { plan: structuredClone(plan) } : {}),
     demo,
     map,
     round,
@@ -269,6 +274,7 @@ export default function Stratbook({ draft, onLoad, onClose }: Props) {
   const [entries, setEntries] = useState<Strat[]>(initial.entries)
   const [selectedId, setSelectedId] = useState<string>()
   const [editor, setEditor] = useState<Strat | null>(null)
+  const [building, build] = useState(false)
   const [deletePending, setDeletePending] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(initial.notice)
   const [importing, setImporting] = useState(false)
@@ -392,6 +398,38 @@ export default function Stratbook({ draft, onLoad, onClose }: Props) {
       ]
     : []
 
+  const active = editor ?? selected
+  if (building && active)
+    return (
+      <div className="stratbook">
+        <Builder
+          snapshot={active.snapshot}
+          title={active.title}
+          side={active.side}
+          roles={active.roles}
+          editable={!!editor}
+          lineups={entries.flatMap(({ snapshot: s, title }) => {
+            const p = s.plan
+            return p && s.map === active.snapshot.map
+              ? p.cues
+                  .filter((c) => c.kind !== 'Move')
+                  .map((cue) => ({
+                    name: title + ' · ' + s.players[cue.slot] + ' · ' + cue.kind + ' ' + cue.at + 's',
+                    origin: position(p, cue.slot, cue.at),
+                    cue,
+                  }))
+              : []
+          })}
+          drawing={active.snapshot.strokes.map((stroke, i) => (
+            <RadarStroke key={i} stroke={stroke} />
+          ))}
+          done={(plan) => {
+            if (editor && plan) setEditor({ ...editor, snapshot: { ...editor.snapshot, plan } })
+            build(false)
+          }}
+        />
+      </div>
+    )
   return (
     <div className="stratbook">
       <div className="sb-toolbar">
@@ -465,6 +503,15 @@ export default function Stratbook({ draft, onLoad, onClose }: Props) {
         {editor ? (
           <form className="sb-detail" onSubmit={saveStrat}>
             <h3>{entries.some(({ id }) => id === editor.id) ? 'Edit strat' : 'New strat'}</h3>
+            <button
+              type="button"
+              className="sb-button"
+              disabled={!editor.snapshot.players.length}
+              onClick={() => build(true)}
+            >
+              Build animation
+              {editor.snapshot.plan?.cues.length ? ' · ' + editor.snapshot.plan.cues.length + ' cues' : ''}
+            </button>
             <div className="sb-detail-grid">
               <div className="sb-fields">
                 <div className="sb-field-row">
@@ -530,7 +577,14 @@ export default function Stratbook({ draft, onLoad, onClose }: Props) {
                 snapshot={editor.snapshot}
                 replace={
                   draft.demo && draft.round >= 1
-                    ? () => setEditor({ ...editor, snapshot: copySnapshot(draft) })
+                    ? () => {
+                        if (
+                          editor.snapshot.plan?.cues.length &&
+                          !window.confirm('Replace this snapshot and clear its animation?')
+                        )
+                          return
+                        setEditor({ ...editor, snapshot: copySnapshot(draft) })
+                      }
                     : undefined
                 }
               />
@@ -556,6 +610,11 @@ export default function Stratbook({ draft, onLoad, onClose }: Props) {
             <div className="sb-detail-title">
               <SideLabel side={selected.side} />
               <h3>{selected.title}</h3>
+              {!!selected.snapshot.plan?.cues.length && (
+                <button type="button" className="sb-button" onClick={() => build(true)}>
+                  View animation
+                </button>
+              )}
             </div>
             <div className="sb-detail-grid">
               <div className="sb-fields">

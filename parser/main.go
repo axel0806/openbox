@@ -33,6 +33,7 @@ type Frame struct {
 	Carrier string
 }
 type State struct {
+	Place                                                 string `json:",omitempty"`
 	X, Y, Z, Yaw, HP, Armor, Cash, Kills, Deaths, Assists int
 	Gun, Active                                           string
 	Items                                                 []string
@@ -72,6 +73,7 @@ func state(p *c.Player) State {
 		s.HP = 0
 		return s
 	}
+	s.Place = p.LastPlaceName()
 	if w := p.ActiveWeapon(); w != nil {
 		s.Active = w.String()
 	}

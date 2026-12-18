@@ -20,7 +20,7 @@ const inbox = resolve('.data/demos')
 const comms = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'Recordings')
 for (const d of [inbox, '.data/cache']) fs.mkdirSync(d, { recursive: true })
 const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 20)
-const cache = (id) => '.data/cache/v3-' + id + '.json.gz'
+const cache = (id) => '.data/cache/v4-' + id + '.json.gz'
 const files = new Map()
 function list(dir, pattern) {
   if (!fs.existsSync(dir)) return []

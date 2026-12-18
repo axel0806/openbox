@@ -5,7 +5,14 @@ import type { Stroke } from './Stratbook'
 import { ct, tt, frame, clamp, type Vec, type Moment, type Round, type Frame, type Pin } from './model'
 
 export type Tool = 'pan' | 'pin' | Stroke['kind']
-export type Layers = { names: boolean; utility: boolean; trails: boolean; pins: boolean; lower: boolean }
+export type Layers = {
+  names: boolean
+  utility: boolean
+  trails: boolean
+  pins: boolean
+  lower: boolean
+  callouts: boolean
+}
 export function utilityIcon(weapon: string) {
   return weapon.includes('Smoke')
     ? Cloud
@@ -100,6 +107,7 @@ export function Radar({
   zoom,
   setZoom,
   layers,
+  locations,
   solo,
   selected,
   select,
@@ -123,6 +131,7 @@ export function Radar({
   zoom: number
   setZoom: (z: number) => void
   layers: Layers
+  locations: { name: string; center: Vec }[]
   solo: string
   selected: number
   select: (i: number) => void
@@ -246,11 +255,17 @@ export function Radar({
         style={{ transform: `translate(-50%,-50%) translate(${pan[0]}px,${pan[1]}px) scale(${zoom})` }}
       >
         <Base map={map} lower={layers.lower} />
-        {sites[map]?.map((p, i) => (
-          <b className="site" key={i} style={style(p)}>
-            {i ? 'B' : 'A'}
-          </b>
+        {locations.map(({ name, center }) => (
+          <span className="map-callout" key={name} style={style(xy(center))}>
+            {name}
+          </span>
         ))}
+        {!locations.length &&
+          sites[map]?.map((p, i) => (
+            <b className="site" key={i} style={style(p)}>
+              {i ? 'B' : 'A'}
+            </b>
+          ))}
         <svg viewBox="0 0 1024 1024" className="vectors">
           {(selected >= 0 || layers.trails) &&
             paths.map(

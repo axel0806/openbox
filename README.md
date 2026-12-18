@@ -41,6 +41,8 @@ Use the review queue to step through matches with **J** and **K**. Timed results
 
 ### Find routes and event sequences
 
+Enable **Map layers → Map callouts** to see names from the match. The parser reads CS2's last reported place for each living player. Labels are positioned from observed player locations, so unvisited areas may be missing. Search for `Mid then Connector`, `Window then kill` or choose **Sequence → + Callout**. Available callouts depend on the filtered demos. Reopen older demos once to rebuild their local cache.
+
 Try `flash then death` or `T smoke then kill` in **Search rounds**. Use **Sequence** to combine events with up to eight total steps. Click the radar to add a zone, name it, and choose a player, side or time limit. Every step must match the same player at a later time than the previous step. Zones use sampled horizontal positions on both floors. Each round returns its first completed sequence. **Review all** plays the matching intervals.
 
 ### Share a review
@@ -48,6 +50,18 @@ Try `flash then death` or `T smoke then kill` in **Search rounds**. Use **Sequen
 Open **Playlists** beside the timeline and create a playlist for the current map. Add a moment, a round or the active review queue. Reorder clips and enter coaching notes to display during playback. Edits save in this browser.
 
 Export a playlist as JSON and send it separately to your teammates. It contains team names, round timings, clip references and notes. Demos, drawings and voice recordings stay local. Teammates should open the same recordings in **Multi-view**, then import the file and click **Review**. The viewer matches recordings by map, opening teams and round start times. Opening a playlist can reset filters to include its rounds.
+
+### Scout an opponent
+
+In **Filters**, combine starting AWP counts, plant site, opening duel and numbers alive. Counts are checked together at the first sample on or after the selected time, opening duel or plant. Leave the time at **Any** to look throughout the round. All conditions apply from the same side's perspective.
+
+In **Statistics → Tendencies**, select the opponent and side. The report counts opening positions at 12 seconds, site choices by buy and early Mid visits, responses to the first death, and throws before plants. Each observation shows its denominator and links to the matching rounds. Turn off **Repeated findings only** to see single occurrences. These summaries describe the selected demos and can be unreliable with small samples.
+
+### Animate a strat
+
+Open **Stratbook → New strat → Build animation**. The first positions come from the current frame. Select a player, set a time and click the radar to add a waypoint or a throw. Movement advances the clock five seconds. Scrub back to coordinate multiple players. Reusing a saved throw copies its origin and destination to the selected player at the current time. Use **Apply animation**, then **Save strat**. Open **View animation** to replay it. Stratbook exports include animations.
+
+The board interpolates between waypoints and illustrates utility with a one-second flight. Add waypoints around walls. Validate grenade physics and movement timings in CS2.
 
 Analysis runs locally on the current match selection. Match samples are about 125 ms apart. Heatmaps and similarity scores are estimates. Changing the parser format triggers a fresh parse of the original demo on first use.
 

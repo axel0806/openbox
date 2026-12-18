@@ -1,4 +1,5 @@
 import { buy, frame, item } from './model.ts'
+import { lookupPlace, placeName } from './callouts.ts'
 import type { Match, Moment, Round, Vec } from './model.ts'
 
 export type Clip = { game: Match; n: number }
@@ -415,16 +416,23 @@ function justAfter(limit: TimeLimit | undefined) {
 }
 
 export type Step =
-  { label: string; area: { center: Vec; radius: number } } | { label: string; event: EventQuery }
+  | { label: string; area: { center: Vec; radius: number } }
+  | { label: string; event: EventQuery }
+  | { label: string; place: string }
 export type Sequence = { steps: Step[]; player?: string; team?: string; side?: Side; span?: number }
 
-export function parseSequence(input: string, names: ReturnType<typeof searchNames>) {
+export function parseSequence(input: string, names: ReturnType<typeof searchNames>, places: string[] = []) {
   const sequence: Sequence = { steps: [] }
   const parts = input.split(/(?:\s+then\b|\s*->|→)/i)
   let issue = ''
   if (parts.length > 8) issue = 'Use up to eight steps.'
   else
     for (const part of parts) {
+      const location = lookupPlace(part, places)
+      if (location) {
+        sequence.steps.push({ label: location, place: location })
+        continue
+      }
       const q = parseSearch(part.trim(), names)
       if (
         q.issue ||
@@ -483,6 +491,11 @@ export function findSequences(
         if ('event' in step) {
           for (const entry of events)
             if (matchingActor(entry, step.event) === name) hits.push({ step: i, time: entry.moment.Time })
+        } else if ('place' in step) {
+          for (const f of round.Frames) {
+            const p = f.P[slot]
+            if (p?.HP > 0 && placeName(p.Place, game.Map) === step.place) hits.push({ step: i, time: f.Time })
+          }
         } else {
           const {
             center: [x, y],

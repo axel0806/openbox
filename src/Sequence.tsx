@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import maps from './maps.json'
 import { mapName, type Vec } from './model'
@@ -25,12 +25,14 @@ const eventStep = (label: string) => parseSequence(label, { players: [], teams: 
 const pct = (n: number) => n / 10.24 + '%'
 
 export default function SequenceBuilder({
+  locations,
   map,
   players,
   value,
   onChange,
 }: {
   map: string
+  locations: { name: string; center: Vec }[]
   players: string[]
   value: Sequence
   onChange: (s: Sequence) => void
@@ -48,7 +50,11 @@ export default function SequenceBuilder({
     update(next)
   }
   const points = steps.flatMap((step, i) =>
-    'area' in step ? [{ i, pt: toRadar(step.area.center, meta), r: step.area.radius / meta.scale }] : [],
+    'area' in step
+      ? [{ i, pt: toRadar(step.area.center, meta), r: step.area.radius / meta.scale }]
+      : 'place' in step
+        ? [{ i, pt: toRadar(locations.find((l) => l.name === step.place)!.center, meta), r: 28 }]
+        : [],
   )
   const addPoint = (pt: Vec) => {
     if (!full)
@@ -158,6 +164,22 @@ export default function SequenceBuilder({
           </select>
         </div>
         <div className="seq-line">
+          {!!locations.length && (
+            <select
+              aria-label="Add named callout"
+              value=""
+              disabled={full}
+              onChange={(e) => {
+                const place = e.target.value
+                if (place) update([...steps, { label: place, place }])
+              }}
+            >
+              <option value="">+ Callout</option>
+              {locations.map(({ name }) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="Checkpoint radius"
             value={radius}

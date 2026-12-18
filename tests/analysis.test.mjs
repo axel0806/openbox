@@ -14,6 +14,10 @@ import { encodePlaylist, decodePlaylist, segment, resolvePlaylist } from '../src
 import { indexPatterns, findPatterns, buildHeatmap } from '../src/patternEngine.ts'
 import { analyzeClips, scopeRounds, playerTotals, buildReview, reviewQueue } from '../src/statsEngine.ts'
 import maps from '../src/maps.json' with { type: 'json' }
+import { tendencies } from '../src/tendencyEngine.ts'
+import { callouts } from '../src/callouts.ts'
+import { matches, clean } from '../src/model.ts'
+import { putCue, position, isPlan } from '../src/animation.ts'
 const game = JSON.parse(gunzipSync(readFileSync(new URL('../server/example.json.gz', import.meta.url))))
 const clips = game.Rounds.map((_, n) => ({ game, n }))
 const search = (text) => findRounds(clips, parseSearch(text, searchNames(clips)))
@@ -32,6 +36,70 @@ const filters = {
 const stats = analyzeClips(clips)
 const scope = { team: '', side: '', player: '' }
 const entries = scopeRounds(stats.rounds, scope)
+
+test('named routes match living players at ordered samples', () => {
+  const names = callouts(game.Map, game.Rounds).map((l) => l.name)
+  assert.ok(names.includes('Window'))
+  const q = parseSequence('Mid then Connector', searchNames(clips), names)
+  const hits = findSequences(clips, q.sequence)
+  assert.equal(hits.length, 8)
+  for (const hit of hits) {
+    const r = game.Rounds[hit.index]
+    const start = r.Frames.find((f) => f.Time === hit.time),
+      end = r.Frames.find((f) => f.Time === hit.until)
+    assert.ok(hit.until > hit.time)
+    assert.ok(
+      start.P.some(
+        (p, i) => p.HP > 0 && p.Place === 'Middle' && end.P[i].HP > 0 && end.P[i].Place === 'Connector',
+      ),
+    )
+  }
+})
+
+test('advanced filters require a common team and simultaneous player counts', () => {
+  const count = (fields) => game.Rounds.filter((r) => matches(r, { ...clean, ...fields })).length
+  assert.equal(count({ side: 'CT', opening: 'Won' }), 1)
+  assert.equal(count({ side: 'CT', awps: '1' }), 1)
+  assert.equal(count({ side: 'T', enemyAwps: '1' }), 1)
+  assert.equal(count({ site: 'A' }), 3)
+  assert.equal(count({ site: 'No plant', checkpoint: 'Plant' }), 0)
+  assert.equal(count({ checkpoint: 'First duel', alive: '4', against: '5', advantage: 'Behind' }), 9)
+  assert.equal(count({ alive: '4', against: '5', advantage: 'Ahead' }), 0)
+})
+
+test('tendency evidence and denominators match the recorded player slots and rounds', () => {
+  const reports = tendencies(scopeRounds(stats.rounds, { ...scope, team: 'name:North' }))
+  const row = reports.find((r) => r.condition.includes('Finn at 12s') && r.label === 'B Site')
+  assert.equal(row.total, 9)
+  assert.equal(row.hits.length, 7)
+  for (const h of row.hits) {
+    const r = game.Rounds[h.index]
+    assert.equal(r.Frames.find((f) => f.Time === h.time).P[r.Players.indexOf('Finn')].Place, 'BombsiteB')
+  }
+  assert.equal(reports.find((r) => r.condition.includes('Round outcome') && r.label === 'Lost').total, 8)
+  assert.ok(reports.every((r) => new Set(r.hits.map((h) => h.index)).size === r.hits.length && r.rate <= 1))
+})
+
+test('animated plans interpolate independent tracks, replace cues and reject malformed imports', () => {
+  let plan = {
+    starts: [
+      [0, 0],
+      [400, 400],
+    ],
+    ct: 1,
+    cues: [],
+  }
+  plan = putCue(plan, { slot: 0, at: 5, kind: 'Move', point: [100, 200] })
+  plan = putCue(plan, { slot: 0, at: 2, kind: 'Smoke', point: [320, 200] })
+  assert.deepEqual(position(plan, 0, 2), [40, 80])
+  assert.deepEqual(position(plan, 1, 2), [400, 400])
+  plan = putCue(plan, { slot: 0, at: 5, kind: 'Move', point: [200, 200] })
+  assert.equal(plan.cues.length, 2)
+  assert.deepEqual(position(plan, 0, 8), [200, 200])
+  assert.ok(isPlan(JSON.parse(JSON.stringify(plan)), 2))
+  for (const bad of [{ at: 121 }, { point: [1, -1] }, { slot: 2 }, { kind: 'Other' }])
+    assert.ok(!isPlan({ ...plan, cues: [{ ...plan.cues[0], ...bad }] }, 2))
+})
 
 test('ordered searches keep one actor, a strict event order and an elapsed time limit', () => {
   const { sequence, issue } = parseSequence('flash then death', searchNames(clips))

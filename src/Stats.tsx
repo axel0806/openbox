@@ -28,6 +28,7 @@ import {
 } from './statsEngine'
 import type { Clip, ReviewFilter, ReviewItem, Scope, Side, TeamRound } from './statsEngine'
 import './stats.css'
+import Tendencies from './Tendencies'
 
 type Props = {
   clips: Clip[]
@@ -38,14 +39,14 @@ type Props = {
   onOverlay: (indexes: number[]) => void
 }
 
-type Section = 'Overview' | 'Players' | 'Review'
+type Section = 'Overview' | 'Players' | 'Review' | 'Tendencies'
 type Drill = (filter: ReviewFilter) => void
 type Totals = ReturnType<typeof playerTotals>
 
 const missing = '—'
 const sides: Side[] = ['CT', 'T']
 const sideName = { CT: 'Counter-Terrorist', T: 'Terrorist' }
-const sections = { Overview: BarChart3, Players: Users, Review: ListVideo }
+const sections = { Overview: BarChart3, Players: Users, Tendencies: Crosshair, Review: ListVideo }
 const ratio = (value: number, total: number) => (total ? value / total : 0)
 const percent = (value: number, total: number) => (total ? `${Math.round((100 * value) / total)}%` : missing)
 const average = (value: number, total: number) => (total ? (value / total).toFixed(1) : missing)
@@ -815,6 +816,12 @@ export default function Stats({ clips, current, player, onJump, onQueue, onOverl
         />
       ) : !entries.length ? (
         <p className="st-empty">No rounds for this team, player and side.</p>
+      ) : section === 'Tendencies' ? (
+        selectedTeam ? (
+          <Tendencies key={JSON.stringify(scope)} {...{ entries, current, onQueue, onOverlay, onJump }} />
+        ) : (
+          <p className="st-empty">Choose a team to see its tendencies.</p>
+        )
       ) : section === 'Players' ? (
         <PlayerTable
           entries={entries}

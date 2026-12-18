@@ -61,6 +61,7 @@ import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
 import Playlists from './Playlists'
 import { matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
 import maps from './maps.json'
+import { callouts, placeName } from './callouts'
 import '@fontsource-variable/inter'
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -70,11 +71,12 @@ import './interaction.css'
 import './review.css'
 
 const panelWidths: Record<string, number> = {
+  'Round filters': 680,
   Playlists: 860,
   'Search rounds': 820,
   'Pattern finder': 1020,
   Statistics: 960,
-  Stratbook: 800,
+  Stratbook: 940,
 }
 const analysisTools = [
   ['Search rounds', SearchIcon],
@@ -89,7 +91,7 @@ const tools = [
   ['circle', Circle, 'Circle (O)'],
   ['pin', MessageSquarePlus, 'Pin comment (C)'],
 ] as const
-const initial = { names: true, trails: false, utility: true, pins: true, lower: false }
+const initial = { names: true, trails: false, utility: true, pins: true, lower: false, callouts: false }
 const blank: Library = { demos: [], plugin: false, recordings: [], sync: { configured: false, status: '' } }
 async function fetchMatch(id: string) {
   const data = await api<Match>('demo?id=' + encodeURIComponent(id))
@@ -113,7 +115,7 @@ function App() {
     [speed, rate] = useState(1)
   const [selected, pick] = useState(-1),
     [focus, highlight] = useState<Moment | null>(null)
-  const [layers, layer] = useState<LayerFlags>(() => read('layers', initial)),
+  const [layers, layer] = useState<LayerFlags>(() => ({ ...initial, ...read('layers', initial) })),
     [zoom, setZoom] = useState(1),
     [reset, rescan] = useState(0)
   const [tool, setTool] = useState<Tool>('pan'),
@@ -140,6 +142,10 @@ function App() {
     key = m?.id + '/' + n
   const reviewClips = useMemo(() => (queue.length ? queue.map((h) => clips[h.index]) : clips), [clips, queue])
   const currentHit = queue[cursor]
+  const locations = useMemo(
+    () => (layers.callouts && m ? callouts(m.Map, m.Rounds) : []),
+    [m, layers.callouts],
+  )
   const reviewIndex = currentHit ? cursor : index
   const startOfHit = currentHit ? Math.max(0, currentHit.time - 3) : 0
   const endOfHit =
@@ -544,6 +550,14 @@ function App() {
   const plant = r.Events.find((e) => e.Kind === 'Plant' && e.Time <= time)
   const left = Math.max(0, plant ? 40 + plant.Time - time : 115 - time)
   const draft: Snapshot = {
+    plan: {
+      ct: r.CT,
+      starts: f.P.map((p) => {
+        const meta = maps[m.Map as keyof typeof maps]
+        return [clamp((p.X - meta.pos_x) / meta.scale, 1024), clamp((meta.pos_y - p.Y) / meta.scale, 1024)]
+      }),
+      cues: [],
+    },
     demo: m.id,
     map: m.Map,
     round: n + 1,
@@ -625,6 +639,7 @@ function App() {
           }}
           map={m.Map}
           solo={solo}
+          locations={locations}
           draw={(s) => update([...strokes, s])}
           comment={(p) => {
             place(p)
@@ -741,6 +756,7 @@ function App() {
                 {chosen
                   ? [
                       chosen.Active || chosen.Gun || 'Eliminated',
+                      placeName(chosen.Place, m.Map) || 'Location unknown',
                       chosen.HP + ' HP',
                       chosen.Armor + ' armor',
                       [chosen.Kills, chosen.Assists, chosen.Deaths].join('/') + ' K/A/D',
@@ -989,6 +1005,7 @@ function App() {
                     {
                       {
                         names: 'Player names',
+                        callouts: 'Map callouts',
                         utility: 'Utility and trajectories',
                         pins: 'Comment pins',
                         trails: 'Full round paths',

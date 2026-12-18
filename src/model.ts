@@ -1,5 +1,6 @@
 export type Vec = [number, number]
 export type Player = {
+  Place?: string
   X: number
   Y: number
   Z: number
@@ -133,18 +134,81 @@ export const buy = (r: Round, i: number) =>
         : r.Value[i] < 20000
           ? 'Half buy'
           : 'Full buy'
-export const clean = { team: '', side: '', own: '', enemy: '', player: '', gun: '', result: '' }
+export const clean = {
+  team: '',
+  side: '',
+  own: '',
+  enemy: '',
+  player: '',
+  gun: '',
+  result: '',
+  awps: '',
+  enemyAwps: '',
+  site: '',
+  opening: '',
+  alive: '',
+  against: '',
+  advantage: '',
+  checkpoint: '',
+}
 export type Filters = typeof clean
+export function awpCount(r: Round, i: number) {
+  return r.Frames[0].P.filter((p, j) => Number(j >= r.CT) === i && p.Gun.toUpperCase() === 'AWP').length
+}
+export function firstDuel(r: Round) {
+  return r.Events.find((e) => {
+    if (e.Kind !== 'Kill') return false
+    const a = r.Players.indexOf(e.Player),
+      b = r.Players.indexOf(e.Victim)
+    return a >= 0 && b >= 0 && Number(a >= r.CT) !== Number(b >= r.CT)
+  })
+}
 export function matches(r: Round, f: Filters) {
+  const plant = r.Events.find((e) => e.Kind === 'Plant')
+  if (f.site && (f.site === 'No plant' ? !!plant : plant?.Site !== f.site)) return false
+  const duel = f.opening || f.checkpoint === 'First duel' ? firstDuel(r) : undefined
+  const target =
+    f.checkpoint === 'Plant'
+      ? plant?.Time
+      : f.checkpoint === 'First duel'
+        ? duel?.Time
+        : parseInt(f.checkpoint)
+  const snapshot = f.checkpoint && f.checkpoint !== 'Any time'
+  if (snapshot && (target === undefined || target > r.Duration)) return false
   return r.Teams.some((team, i) => {
     if (
       (f.team && team !== f.team) ||
       (f.side && f.side !== ['CT', 'T'][i]) ||
       (f.own && buy(r, i) !== f.own) ||
       (f.enemy && buy(r, 1 - i) !== f.enemy) ||
-      (f.result && (r.Winner === i ? 'Win' : 'Loss') !== f.result)
+      (f.awps && String(Math.min(2, awpCount(r, i))) !== f.awps[0]) ||
+      (f.enemyAwps && String(Math.min(2, awpCount(r, 1 - i))) !== f.enemyAwps[0]) ||
+      (f.opening &&
+        (!duel || (Number(r.Players.indexOf(duel.Player) >= r.CT) === i ? 'Won' : 'Lost') !== f.opening)) ||
+      (f.result && (r.Winner < 0 || (r.Winner === i ? 'Win' : 'Loss') !== f.result))
     )
       return false
+    if (f.alive || f.against || f.advantage || snapshot) {
+      const state = (frame: Frame) => {
+        let own = 0,
+          enemy = 0
+        frame.P.forEach((p, j) => {
+          if (p.HP > 0) {
+            if (Number(j >= r.CT) === i) own++
+            else enemy++
+          }
+        })
+        return (
+          (!f.alive || own === Number(f.alive)) &&
+          (!f.against || enemy === Number(f.against)) &&
+          (!f.advantage || (own === enemy ? 'Even' : own > enemy ? 'Ahead' : 'Behind') === f.advantage)
+        )
+      }
+      if (snapshot) {
+        const at = r.Frames.find((frame) => frame.Time >= target!) ?? r.Frames.at(-1)!
+        if (!state(at)) return false
+      } else if (!r.Frames.some(state)) return false
+    }
     return r.Frames[0].P.some(
       (p, j) =>
         Number(j >= r.CT) === i && (!f.gun || f.gun === p.Gun) && (!f.player || r.Players[j] === f.player),

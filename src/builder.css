@@ -1,0 +1,150 @@
+.builder {
+  display: grid;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.build-line,
+.build-tools,
+.build-cues > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.build-line strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.build-grid {
+  display: grid;
+  grid-template-columns: 1.28fr 1fr;
+  gap: 16px;
+}
+.build-board {
+  width: 100%;
+  max-width: clamp(325px, calc(100dvh - 260px), 495px);
+  margin: auto;
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: #101419;
+  overflow: hidden;
+}
+.build-board img,
+.build-board svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.build-board svg {
+  user-select: none;
+  touch-action: none;
+}
+.build-board svg text {
+  font-size: 22px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #14181a;
+  stroke-width: 4px;
+}
+.build-board .build-player text:first-of-type {
+  stroke: none;
+}
+.build-player {
+  cursor: pointer;
+}
+.build-player:hover circle {
+  stroke: white;
+}
+.build-grid aside {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.build-grid aside p,
+.builder small {
+  color: var(--sb-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.builder select {
+  color: var(--sb-text);
+  background: #121519;
+  border: 1px solid var(--sb-border);
+  border-radius: 6px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+}
+.build-grid select,
+.builder input {
+  flex: 1;
+}
+.builder input {
+  accent-color: var(--lime);
+}
+.build-line time {
+  min-width: 46px;
+}
+.build-tools {
+  border-radius: 7px;
+  background: #111417;
+  padding: 3px;
+  gap: 1px;
+}
+.build-tools button {
+  height: 30px;
+  border-radius: 5px;
+  font-size: 12px;
+  flex: 1;
+  color: #afb9c5;
+}
+.build-tools button[aria-pressed='true'] {
+  color: var(--lime);
+  background: #2a3238;
+}
+.build-tools button:hover,
+.build-cues button:hover {
+  background: #ffffff0b;
+}
+.build-cues {
+  background: #13161a;
+  border-radius: 8px;
+  overflow: auto;
+  flex: 1;
+  height: 0;
+  min-height: 110px;
+}
+.build-cues p {
+  padding: 16px;
+}
+.build-cues > div + div {
+  border-top: 1px solid var(--line);
+}
+.build-cues button {
+  padding: 0 10px;
+  height: 36px;
+  font-size: 12px;
+}
+.build-cues button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.build-cues b {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.build-cues .picked b {
+  color: var(--lime);
+}
+.build-cues time {
+  width: 45px;
+  text-align: left;
+  color: var(--sb-muted);
+}
