@@ -25,7 +25,13 @@ import {
   Copy,
   Check,
   Users,
+  Search as SearchIcon,
+  ChartNoAxesColumn,
+  Radar as PatternIcon,
 } from 'lucide-react'
+import Search from './Search'
+import Patterns from './Patterns'
+import Stats from './Stats'
 import {
   api,
   clamp,
@@ -58,7 +64,20 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import './app.css'
 import './layout.css'
 import './interaction.css'
+import './review.css'
 
+type Hit = { index: number; time: number }
+const panelWidths: Record<string, number> = {
+  'Search rounds': 820,
+  'Pattern finder': 1020,
+  Statistics: 960,
+  Stratbook: 800,
+}
+const analysisTools = [
+  ['Search rounds', SearchIcon],
+  ['Pattern finder', PatternIcon],
+  ['Statistics', ChartNoAxesColumn],
+] as const
 const menus = ['Demo library', 'Import demo', 'Add match']
 const tools = [
   ['pan', MousePointer2, 'Select & pan (V)'],
@@ -103,6 +122,8 @@ function App() {
     [command, cmd] = useState(''),
     [copied, copy] = useState(false)
   const [mobile, roster] = useState(false)
+  const [queue, setQueue] = useState<Hit[]>([])
+  const [cursor, setCursor] = useState(0)
   const keyboard = useRef(false)
   const clips = useMemo(
     () => games.flatMap((game) => game.Rounds.flatMap((r, n) => (matches(r, filters) ? [{ game, n }] : []))),
@@ -113,6 +134,11 @@ function App() {
     n = clip?.n,
     r = m?.Rounds[n],
     key = m?.id + '/' + n
+  const reviewClips = useMemo(() => (queue.length ? queue.map((h) => clips[h.index]) : clips), [clips, queue])
+  const currentHit = queue[cursor]
+  const reviewIndex = currentHit ? cursor : index
+  const startOfHit = currentHit ? Math.max(0, currentHit.time - 3) : 0
+  const endOfHit = currentHit?.time ? Math.min(r.Duration, currentHit.time + 5) : r?.Duration
   const strokes = drawings[key] || [],
     allNotes = notes[m?.id] || [],
     pins = allNotes.filter((p) => p.round === n)
@@ -143,7 +169,8 @@ function App() {
     setZoom(1)
     rescan((v) => v + 1)
   }
-  function change(i: number, t = 0) {
+  function change(i: number, t = 0, keepQueue = false) {
+    if (!keepQueue) setQueue([])
     pause()
     setIndex(i)
     tick(t)
@@ -152,13 +179,50 @@ function App() {
     setTool('pan')
     roster(false)
   }
+  function jumpToHit(at: number, items = queue) {
+    const hit = items[at]
+    if (!hit) return
+    change(hit.index, Math.max(0, hit.time - 3), true)
+    setCursor(at)
+  }
+  function nextClip(i: number) {
+    if (i < 0 || i >= reviewClips.length) return
+    if (queue.length) jumpToHit(i)
+    else change(i)
+  }
+  const analysis = {
+    clips,
+    current: index,
+    onJump: (i: number, t: number, event?: Moment) => {
+      change(i, clamp(t, clips[i].game.Rounds[clips[i].n].Duration))
+      compare([])
+      if (event?.Kind === 'Utility') highlight(event)
+      close()
+    },
+    onQueue: (items: Hit[]) => {
+      if (!items.length) return
+      compare([])
+      setQueue(items)
+      jumpToHit(0, items)
+      repeat(false)
+      close()
+    },
+    onOverlay: (indexes: number[]) => {
+      if (!indexes.length) return
+      setQueue([])
+      compare([
+        ...new Set(indexes.filter((i) => i !== index).map((i) => clips[i].game.id + '/' + clips[i].n)),
+      ])
+      close()
+    },
+  }
   function seek(t: number) {
     pause()
     tick(clamp(t, r.Duration))
     highlight(null)
   }
   function toggle() {
-    if (time >= r.Duration) tick(0)
+    if (time >= endOfHit) tick(startOfHit)
     highlight(null)
     play(!playing)
   }
@@ -263,14 +327,14 @@ function App() {
     function step(now: number) {
       t += ((now - last) * speed) / 1000
       last = now
-      if (t >= r.Duration) {
-        if (loop) t %= r.Duration
-        else if (index + 1 < clips.length) {
-          change(index + 1)
+      if (t >= endOfHit) {
+        if (loop) t = startOfHit
+        else if (reviewIndex + 1 < reviewClips.length) {
+          nextClip(reviewIndex + 1)
           play(true)
           return
         } else {
-          tick(r.Duration)
+          tick(endOfHit)
           pause()
           return
         }
@@ -280,7 +344,7 @@ function App() {
     }
     id = requestAnimationFrame(step)
     return () => cancelAnimationFrame(id)
-  }, [r, playing, speed, loop, index])
+  }, [r, playing, speed, loop, index, cursor, queue])
   useEffect(() => {
     function pointer() {
       keyboard.current = false
@@ -288,6 +352,10 @@ function App() {
     function handle(e: KeyboardEvent) {
       if (e.key === 'Tab') keyboard.current = true
       if (e.key === 'Escape') {
+        if (modal) {
+          close()
+          return
+        }
         close()
         pick(-1)
         highlight(null)
@@ -302,8 +370,13 @@ function App() {
         e.preventDefault()
         toggle()
       }
-      if (e.key === 'ArrowRight') seek(time + 5)
-      if (e.key === 'ArrowLeft') seek(time - 5)
+      if (e.key === 'ArrowRight') seek(time + (e.shiftKey ? 1 : 5))
+      if (e.key === 'ArrowLeft') seek(time - (e.shiftKey ? 1 : 5))
+      if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === 'j') nextClip(reviewIndex - 1)
+        if (e.key === 'k') nextClip(reviewIndex + 1)
+        if (e.key === 'q' || e.key === 'Q') open(e.shiftKey ? 'Round filters' : 'Search rounds')
+      }
       if (e.key === 'z' && e.ctrlKey) {
         e.preventDefault()
         update(strokes.slice(0, -1))
@@ -468,6 +541,14 @@ function App() {
           </button>
         </div>
         <div className="navright">
+          <div className="analysisTools">
+            {analysisTools.map(([title, Icon]) => (
+              <button key={title} title={title} aria-label={title} onClick={() => open(title)}>
+                <Icon size={16} />
+                <span>{title}</span>
+              </button>
+            ))}
+          </div>
           <button className="icon" title="Viewer settings" onClick={() => open('Viewer settings')}>
             <Settings2 />
           </button>
@@ -623,6 +704,13 @@ function App() {
             )}
             <button
               className="icon"
+              title={focus ? 'Find similar throws' : 'Player statistics'}
+              onClick={() => open(focus ? 'Pattern finder' : 'Statistics')}
+            >
+              {focus ? <PatternIcon /> : <ChartNoAxesColumn />}
+            </button>
+            <button
+              className="icon"
               title="Dismiss"
               onClick={() => {
                 pick(-1)
@@ -635,7 +723,15 @@ function App() {
         )}
       </section>
       <Timeline
-        {...{ clips, index, time, playing, speed, loop, change, seek, toggle, rate, pins, openPin, inspect }}
+        {...{ time, playing, speed, loop, seek, toggle, rate, pins, openPin, inspect }}
+        clips={reviewClips}
+        index={reviewIndex}
+        change={nextClip}
+        hit={currentHit?.time}
+        exitReview={() => {
+          pause()
+          setQueue([])
+        }}
         repeat={() => repeat(!loop)}
         show={open}
         filtered={Object.values(filters).some(Boolean)}
@@ -654,11 +750,7 @@ function App() {
         </Dialog>
       </div>
       {modal && modal !== 'Voice comms' && (
-        <Dialog
-          title={modal}
-          close={close}
-          width={modal === 'Stratbook' ? 800 : menus.includes(modal) ? 550 : 460}
-        >
+        <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 550 : 460)}>
           {menus.includes(modal) && (
             <LibraryPanel
               lib={lib}
@@ -686,6 +778,9 @@ function App() {
             </div>
           )}
           {modal === 'Stratbook' && <Stratbook draft={draft} onLoad={restore} onClose={close} />}
+          {modal === 'Search rounds' && <Search {...analysis} time={time} />}
+          {modal === 'Pattern finder' && <Patterns {...analysis} time={time} focus={focus} />}
+          {modal === 'Statistics' && <Stats {...analysis} player={r.Players[selected]} />}
           {modal === 'Round filters' && (
             <FilterPanel
               games={games}
@@ -845,8 +940,9 @@ function App() {
                   </label>
                 ))}
               <p>
-                Space to play or pause · ← / → skip 5s · 1–0 inspect players · V pan · P pen · A arrow · O
-                circle · C comment · Esc dismiss
+                Q search · Shift+Q filters · J/K previous or next round · Space play/pause · ← / → skip 5s
+                (Shift 1s) · 1–0 inspect players · V pan · P pen · A arrow · O circle · C comment · Esc
+                dismiss
               </p>
             </div>
           )}

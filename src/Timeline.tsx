@@ -44,8 +44,8 @@ export function Timeline({
   hit,
   exitReview,
 }: {
-  hit?:number
-  exitReview?:()=>void
+  hit?: number
+  exitReview?: () => void
   clips: Clip[]
   index: number
   time: number
@@ -122,7 +122,16 @@ export function Timeline({
   return (
     <footer className="timeline">
       <div className="rounds">
-        {hit!==undefined&&<button className="textBtn accent" title="Exit review and show all filtered rounds" onClick={exitReview}>Review {index+1}/{clips.length}<X size={14}/></button>}
+        {hit !== undefined && (
+          <button
+            className="textBtn accent"
+            title="Exit review and show all filtered rounds"
+            onClick={exitReview}
+          >
+            Review {index + 1}/{clips.length}
+            <X size={14} />
+          </button>
+        )}
         <button className={'textBtn ' + (filtered ? 'accent' : '')} onClick={() => show('Round filters')}>
           <SlidersHorizontal size={16} />
           Filters
@@ -209,7 +218,15 @@ export function Timeline({
         <div className="progress">
           <div style={{ width: pos(time) }} />
         </div>
-        {hit!==undefined&&<button className="reviewHit" style={{left:pos(hit)}} title={'Jump to result · '+clock(hit)} onPointerDown={e=>e.stopPropagation()} onClick={()=>seek(hit)}/>}
+        {hit !== undefined && (
+          <button
+            className="reviewHit"
+            style={{ left: pos(hit) }}
+            title={'Jump to result · ' + clock(hit)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => seek(hit)}
+          />
+        )}
         {groups.map((events, i) => {
           const e = events.find((e) => e.Kind !== 'Utility') || events[0]
           const util = e.Kind === 'Utility',

@@ -27,6 +27,18 @@ npm run dev
 
 Drop `.dem`, `.dem.gz`, `.rar`, `.zst`, `.dem.zst` or `.tar.zst` files into **Import demo**. A Zstandard file may contain a demo directly or a TAR with multiple demos. Single-volume, unencrypted RAR files can contain nested folders. Openbox imports regular `.dem` entries, ignoring other files and flattening folder paths. Each archive supports up to 64 demos and 4 GiB expanded. After a batch import, select a demo to parse it. Openbox checks the CS2 file header and stores an uncompressed copy in `.data/demos`, with a 2 GiB limit after decompression. Opening a recording parses it on demand and caches the result in `.data/cache`. The parser requires a complete CS2 recording with finished rounds. The viewer uses sampled match data. To see the in-game replay, copy the generated `playdemo` command into the CS2 console. For that command, Openbox may place a hard link or copy in the game's `replays` directory.
 
+## Review a team across matches
+
+Open a demo, then use **Multi-view → Add match** to load another match on the same map. Use **Filters** to narrow the rounds for all three analysis tools.
+
+- **Search rounds** recognizes combinations of player names, equipment, events and timing. Check the interpreted criteria before reviewing results. Similar rounds uses recorded movement and utility.
+- **Pattern finder** groups throws and maps position, kill and death density. Select a throw on the viewer first to start from that example.
+- **Statistics** summarizes the loaded rounds. Select a player on the radar and open their statistics to investigate individual events.
+
+Use the review queue to step through matches with **J** and **K**. Timed results play from three seconds before the event until five seconds after it, bounded by the round. Results at zero play the whole round. Click the diamond to seek to an exact hit or exit review to restore the full filtered round list. **Q** opens search, **Shift+Q** opens filters, and **Shift+Left/Right** seeks one second.
+
+Analysis runs locally on the current match selection. Match samples are about 125 ms apart. Heatmaps and similarity scores are estimates. Changing the parser format triggers a fresh parse of the original demo on first use.
+
 ## Local API
 
 The server binds to `127.0.0.1` and uses port `5274` by default. Set `PORT` to change it. Requests must use the `127.0.0.1` or `localhost` host with that port. If you send an `Origin` header, it must match the request origin exactly. Include `X-Openbox: 1` for POST requests.

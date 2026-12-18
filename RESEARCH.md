@@ -27,10 +27,11 @@ Times are approximate and come from the local automatic transcripts. Each link o
 - Drawings and notes can be saved as local stratbook entries with JSON import and export. The viewer can align attached audio or WAVs recorded by the optional TeamSpeak 3 plugin. Open in CS2 hands the current demo and tick to the game.
 - Local demo folders are scanned automatically. FACEIT/ESEA account sync uses recent FACEIT match history and requires approved Downloads API access to get signed demo URLs. [FACEIT Downloads API guide](https://docs.faceit.com/getting-started/Guides/download-api/)
 
+- Round search, pattern finder, and statistics share the same filtered matches. Search for events, compare similar movement, or select grenade origins and landings over a time window. Jump to the matching moment, queue results for replay, or overlay rounds on the radar.
+
 ## Ideas for the same viewer
 
-- Add an event search over loaded demos with keyboard navigation and a direct jump to each matching moment. Use the same result set for sequential replay and overlays.
-- Save a list of round segments for a team review. Add region and time-window filters for grenade paths, with the number of matching rounds visible alongside the overlay.
+- Save and share a review queue with the team. Support searches for ordered routes through named callouts.
 
 ## Credits
 
