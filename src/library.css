@@ -1,0 +1,234 @@
+.collection,
+.recovery {
+  --dim: #a1aab5;
+  --inset: #121519;
+  font-size: 12px;
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+}
+.collection {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 16px;
+}
+.collection aside {
+  padding: 5px;
+  background: var(--inset);
+  border-radius: 8px;
+  max-height: clamp(258px, 45vh, 505px);
+  overflow: auto;
+}
+.collection aside button {
+  display: flex;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  justify-content: start;
+  gap: 8px;
+  color: #c0c8d1;
+  border-radius: 5px;
+  font-weight: 550;
+}
+.collection aside button:hover,
+.lib-row:hover,
+.recovery-history button:hover {
+  background: #ffffff08;
+}
+.collection aside button[aria-pressed='true'] {
+  color: var(--lime);
+  background: #bafb6212;
+}
+.collection aside button span,
+.lib-open :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.collection aside small,
+.lib-open > svg:last-child {
+  margin-left: auto;
+}
+.collection aside .lib-backup {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  border-radius: 0;
+  padding-top: 5px;
+}
+.collection small {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.lib-content {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lib-tools,
+.lib-row,
+.lib-open,
+.lib-tools label,
+.recovery-row,
+.recovery h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lib-tools label {
+  flex: 1;
+  background: var(--inset);
+  border: 1px solid #353b43;
+  border-radius: 6px;
+  padding: 0 10px;
+  color: var(--dim);
+  min-width: 0;
+}
+.collection .lib-tools label input {
+  font-size: 12px;
+  background: none;
+  border: 0;
+  outline: none;
+  padding: 0;
+  height: 34px;
+  min-width: 0;
+  flex: 1;
+  width: auto;
+}
+.lib-tools label:focus-within {
+  border-color: var(--lime);
+}
+.collection .lib-tools select,
+.collection .lib-edit input {
+  font-size: 12px;
+  background: var(--inset);
+  color: var(--text);
+  border: 1px solid #353b43;
+  height: 36px;
+  padding: 0 9px;
+  width: auto;
+  min-width: 0;
+  border-radius: 6px;
+}
+.lib-rows,
+.recovery-history {
+  border-radius: 8px;
+  background: var(--inset);
+  overflow: auto;
+  max-height: clamp(200px, 36vh, 460px);
+  min-height: 180px;
+}
+.lib-row {
+  padding: 5px 7px;
+  gap: 4px;
+}
+.lib-row .icon {
+  width: 30px;
+  height: 30px;
+  color: var(--dim);
+}
+.lib-row .icon[aria-pressed='true'],
+.lib-row .icon[aria-expanded='true'],
+.lib-row .lib-tags,
+.lib-open:hover strong,
+.lib-open > svg:last-child {
+  color: var(--lime);
+}
+.lib-open {
+  min-width: 0;
+  flex: 1;
+  justify-content: start;
+  text-align: left;
+  padding: 5px 6px;
+  gap: 12px;
+}
+.lib-open div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.lib-open img {
+  width: 65px;
+  height: 43px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.lib-item + .lib-item,
+.recovery-row + .recovery-row {
+  border-top: 1px solid var(--line);
+}
+.lib-edit {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr auto;
+  gap: 7px;
+  padding: 8px 13px 13px;
+}
+.lib-edit small {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+.lib-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 36px;
+}
+.stack:has(.collection) .drop {
+  padding: 14px;
+  min-height: 86px;
+}
+.recovery {
+  display: grid;
+  gap: 14px;
+}
+.recovery p {
+  line-height: 1.55;
+  color: var(--dim);
+  margin: 0;
+}
+.recovery p[role='alert'] {
+  color: #ffb689;
+}
+.recovery h3 {
+  font-size: 13px;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.recovery-row {
+  width: 100%;
+  height: 39px;
+  padding: 0 10px;
+  color: var(--dim);
+  accent-color: var(--lime);
+}
+.recovery-row strong,
+.recovery .lib-tools strong {
+  margin-right: auto;
+  color: var(--text);
+  white-space: normal;
+}
+.recovery-history {
+  max-height: 220px;
+  min-height: 48px;
+}
+.recovery-history p {
+  padding: 14px;
+}
+.recovery-counts {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.recovery-counts div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 9px;
+  border-radius: 6px;
+  background: var(--inset);
+  color: var(--dim);
+  font-size: 11px;
+}
+.recovery-counts strong {
+  font-size: 21px;
+  color: var(--text);
+}

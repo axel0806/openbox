@@ -101,7 +101,20 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
     const controller = new AbortController()
     lifetime.current = controller
     const { signal } = controller
-    void trackStore<Track | undefined>('readonly', (store) => store.get(id))
+    async function readAudio() {
+      const options = { signal, headers: { 'X-Openbox': '1' } }
+      const response = await fetch('/api/voice?id=' + encodeURIComponent(id), options)
+      if (!response.ok) throw Error()
+      const meta = await response.json()
+      if (meta.removed) return undefined
+      if (!meta.name) return trackStore<Track | undefined>('readonly', (store) => store.get(id))
+      const audio = await fetch('/api/voice?media=1&id=' + encodeURIComponent(id), options)
+      if (!audio.ok) throw Error()
+      const blob = await audio.blob()
+      disk.current = blob.slice(0, blob.size, meta.type)
+      return { ...meta, blob: disk.current } as Track
+    }
+    void readAudio()
       .then((saved) => {
         if (!signal.aborted) setTrack(saved)
       })
@@ -182,6 +195,7 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
     }
   }, [audioTime, playing, readyBlob, speed, track])
 
+  const disk = useRef<Blob | undefined>(undefined)
   async function saveTrack(
     nextTrack: (signal: AbortSignal) => Track | undefined | Promise<Track>,
     resetAlignment = true,
@@ -193,8 +207,25 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
     try {
       const next = await nextTrack(signal)
       signal.throwIfAborted()
-      if (next) await trackStore('readwrite', (store) => store.put(next, id))
-      else await trackStore('readwrite', (store) => store.delete(id))
+      const action = !next ? 'remove' : next.blob === disk.current ? 'align' : 'attach'
+      const metadata = next
+        ? {
+            name: next.name,
+            duration: next.duration,
+            offset: next.offset,
+            muted: next.muted,
+            type: next.blob.type,
+          }
+        : null
+      const response = await fetch('/api/voice?id=' + encodeURIComponent(id) + '&action=' + action, {
+        method: 'POST',
+        headers: { 'X-Openbox': '1', 'X-Track': encodeURIComponent(JSON.stringify(metadata)) },
+        body: action === 'attach' ? next?.blob : undefined,
+        signal,
+      })
+      if (!response.ok) throw Error((await response.json()).error || 'Audio could not be saved.')
+      disk.current = next?.blob
+      if (!next) await trackStore('readwrite', (store) => store.delete(id))
       if (!signal.aborted) {
         setTrack(next)
         if (resetAlignment) setAlignment(undefined)
@@ -299,6 +330,12 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
       )}
 
       <div className="ob-voice__sources">
+        <p>Audio stays on this PC and is excluded from workspace exports.</p>
+        {track && disk.current !== track.blob && (
+          <button type="button" disabled={busy} onClick={() => void saveTrack(() => track)}>
+            Save browser recording to this PC
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"

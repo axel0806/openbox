@@ -9,6 +9,7 @@ import { createGunzip, createGzip, createZstdDecompress } from 'node:zlib'
 import { homedir } from 'node:os'
 import { binary } from './build.mjs'
 import { sync, autoSync } from './faceit.mjs'
+import { openWorkspace } from './workspace.mjs'
 
 const dev = process.argv.includes('--dev')
 const port = Number(process.env.PORT || 5274)
@@ -21,7 +22,16 @@ const comms = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'Recordings
 for (const d of [inbox, '.data/cache']) fs.mkdirSync(d, { recursive: true })
 const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 20)
 const cache = (id) => '.data/cache/v4-' + id + '.json.gz'
-const files = new Map()
+const workspace = openWorkspace('.data/workspace.sqlite')
+const voiceDir = resolve('.data/voice')
+fs.mkdirSync(voiceDir, { recursive: true })
+let files = new Map()
+let scanning = Promise.resolve()
+function library(uploads = []) {
+  const task = scanning.then(() => scan(uploads))
+  scanning = task.catch(() => {})
+  return task
+}
 function list(dir, pattern) {
   if (!fs.existsSync(dir)) return []
   return fs
@@ -29,19 +39,38 @@ function list(dir, pattern) {
     .filter((x) => x.isFile() && pattern.test(x.name))
     .map((x) => join(dir, x.name))
 }
-function library() {
-  files.clear()
+async function scan(uploads) {
+  const next = new Map()
+  const byPath = new Map()
   const demos = []
   for (const dir of new Set(
-    [cs, join(cs, 'replays'), inbox, process.env.DEMO_DIR && resolve(process.env.DEMO_DIR)].filter(Boolean),
+    [inbox, cs, join(cs, 'replays'), process.env.DEMO_DIR && resolve(process.env.DEMO_DIR)].filter(Boolean),
   )) {
-    for (const file of list(dir, /\.dem$/i)) {
-      const { mtimeMs, size } = fs.statSync(file)
-      const id = hash(file + ':' + mtimeMs + ':' + size)
+    for (const file of list(dir, /\.dem$/i).sort(
+      (a, b) => Number(uploads.includes(a)) - Number(uploads.includes(b)),
+    )) {
+      if (byPath.has(file)) continue
       const name = basename(file).replace(/^[\da-f]{8}--/, '')
       if (dir === join(cs, 'replays') && /^openbox-[a-f0-9]{20}\.dem$/i.test(name)) continue
-      files.set(id, file)
-      demos.push({
+      const stat = fs.statSync(file, { throwIfNoEntry: false })
+      if (!stat) continue
+      const { mtimeMs, size } = stat
+      let id
+      const legacy = hash(file + ':' + mtimeMs + ':' + size)
+      try {
+        id = await workspace.identify(
+          file,
+          stat,
+          legacy,
+          !['v1', 'v2', 'v3', 'v4'].some((v) =>
+            fs.existsSync('.data/cache/' + v + '-' + legacy + '.json.gz'),
+          ),
+        )
+      } catch (err) {
+        if (uploads.includes(file) || !['ENOENT', 'EBUSY', 'EACCES', 'CHANGING'].includes(err.code)) throw err
+        continue
+      }
+      const entry = {
         id,
         name,
         mtimeMs,
@@ -54,12 +83,21 @@ function library() {
               ? 'Imported'
               : 'Local',
         cached: fs.existsSync(cache(id)),
-      })
+      }
+      byPath.set(file, entry)
+      if (next.has(id)) {
+        entry.duplicate = true
+        if (uploads.includes(file)) await fs.promises.rm(file, { force: true })
+        continue
+      }
+      next.set(id, file)
+      demos.push(entry)
     }
   }
   demos.sort((a, b) => b.mtimeMs - a.mtimeMs)
   demos.push({ id: 'example', name: 'North vs Apex · Mirage', source: 'Example', cached: true })
-  return demos
+  files = next
+  return { demos, byPath }
 }
 const pending = new Map()
 async function parse(id) {
@@ -237,9 +275,73 @@ const server = createServer(async (req, res) => {
     )
       return send({ error: 'Invalid origin' }, 403)
     const id = url.searchParams.get('id')
+    if (path === '/api/voice') {
+      if (req.headers['x-openbox'] !== '1' || !id || !/^(example|[a-f0-9]{20})$/.test(id))
+        return send({ error: 'Invalid recording request' }, 403)
+      const old = workspace.voice(id)
+      if (req.method === 'GET') {
+        if (!old?.file) return send({ removed: !!old })
+        if (url.searchParams.has('media'))
+          return stream(join(voiceDir, old.file), 'application/octet-stream', {
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          })
+        return send(JSON.parse(old.meta))
+      }
+      if (req.method !== 'POST') return send({ error: 'Unsupported method' }, 405)
+      const action = url.searchParams.get('action')
+      if (action === 'remove') workspace.setVoice(id, null, null)
+      else {
+        const { name, duration, offset, muted, type } = JSON.parse(
+          decodeURIComponent(req.headers['x-track'] || ''),
+        )
+        if (
+          typeof name !== 'string' ||
+          name.length > 512 ||
+          !Number.isFinite(duration) ||
+          duration <= 0 ||
+          !Number.isFinite(offset) ||
+          typeof muted !== 'boolean' ||
+          typeof type !== 'string' ||
+          type.length > 128
+        )
+          throw Error('Invalid audio metadata.')
+        const meta = { name, duration, offset, muted, type }
+        if (action === 'align' && old?.file) {
+          workspace.setVoice(id, old.file, meta)
+          return send({ saved: true })
+        }
+        if (action !== 'attach') throw Error('Reattach this recording first.')
+        const file = randomUUID()
+        try {
+          let bytes = 0
+          await pipeline(
+            req,
+            async function* (chunks) {
+              for await (const chunk of chunks) {
+                bytes += chunk.length
+                if (bytes > 2 * 1024 ** 3) throw Error('Recording exceeds 2 GB.')
+                yield chunk
+              }
+            },
+            fs.createWriteStream(join(voiceDir, file), { flags: 'wx' }),
+          )
+          if (!bytes) throw Error('Empty recording.')
+          if (workspace.voice(id)?.file !== old?.file) throw Error('The recording changed. Reload first.')
+          workspace.setVoice(id, file, meta)
+        } catch (e) {
+          await fs.promises.rm(join(voiceDir, file), { force: true })
+          throw e
+        }
+      }
+      if (old?.file) await fs.promises.rm(join(voiceDir, old.file), { force: true })
+      return send({ saved: true })
+    }
+    if (path === '/api/workspace' && req.method === 'GET') return send(workspace.read(id ? Number(id) : 0))
+    if (path === '/api/workspace' && req.method === 'POST') return send(await workspace.save(req))
     if (path === '/api/library')
       return send({
-        demos: library(),
+        demos: (await library()).demos,
         sync,
         recordings: list(comms, /\.wav$/i)
           .map((f) => basename(f))
@@ -259,16 +361,18 @@ const server = createServer(async (req, res) => {
     if (path === '/api/upload' && req.method === 'POST') {
       const name = (url.searchParams.get('name') || '').replace(/[^a-z0-9_.-]/gi, '_').slice(-150)
       let paths
-      if (/\.(rar|zst)$/i.test(name)) {
+      if (/\.(rar|zst|zip|bz2)$/i.test(name)) {
         paths = await importArchive(req, name)
       } else {
-        if (!/\.dem(\.gz)?$/i.test(name)) throw Error('Choose a .dem, .dem.gz, .rar or .zst file.')
+        if (!/\.dem(\.gz)?$/i.test(name))
+          throw Error('Choose a .dem, .dem.gz, .rar, .zip, .bz2 or .zst file.')
         const file = join(inbox, randomUUID().slice(0, 8) + '--' + name.replace(/\.gz$/i, ''))
         await store(req, file, name)
         paths = [file]
       }
-      const items = library()
-      const entries = paths.map((path) => items.find((d) => files.get(d.id) === path))
+      const { byPath } = await library(paths)
+      const entries = paths.map((path) => byPath.get(path))
+      if (entries.some((d) => !d)) throw Error('An imported file disappeared. Refresh the library.')
       return send({ ...entries[0], entries })
     }
     if (path === '/api/launch' && req.method === 'POST') {
@@ -298,4 +402,14 @@ const server = createServer(async (req, res) => {
     if (!res.headersSent) send({ error: err.message }, 400)
   }
 })
-server.listen(port, '127.0.0.1', () => console.log('Openbox  http://127.0.0.1:' + port))
+server.on('error', (err) => {
+  if (err.code !== 'EADDRINUSE') throw err
+  console.error('Port ' + port + ' is in use. Close the other viewer or set PORT before starting Openbox.')
+  process.exit(1)
+})
+server.listen(port, '127.0.0.1', () => {
+  const address = 'http://127.0.0.1:' + port
+  console.log('Openbox  ' + address)
+  if (process.platform === 'win32' && process.argv.includes('--open'))
+    execFile('explorer.exe', [address], { windowsHide: true }, () => {})
+})

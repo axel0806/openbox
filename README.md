@@ -4,7 +4,13 @@
 
 Openbox is a local Counter-Strike 2 demo viewer for reviewing rounds, player positions, utility, and team communications.
 
-## Setup
+## Windows preview
+
+Extract the entire Windows x64 ZIP to a writable folder and double-click **Openbox.cmd**. Keep the console open during review. The portable build includes Node and the parser. Use one copy at a time on port 5274. This is an unsigned local test build.
+
+To upgrade, stop Openbox and back up your existing `.data` folder before replacing application files. A separate extraction starts with a separate database. Carry over the entire `.data` folder if moving an existing installation. Keep your original demos and external recordings separately.
+
+## Setup from source
 
 Install Node.js 24 or newer and Go 1.26.7 or newer. Run these commands from the repository root.
 
@@ -16,6 +22,20 @@ npm run dev
 Open [http://127.0.0.1:5274](http://127.0.0.1:5274). The bundled Mirage example works without a CS2 installation or a FACEIT account. For a production build, run `npm run build` followed by `npm start`. The server builds the Go parser into `.data` when the binary is missing or its source has changed.
 
 ## Demo library
+
+Star favorites, use the sliders on a demo to assign a folder and comma-separated tags, and filter by source or recently opened matches. Folders are virtual. Open a match once to index its teams, map and round count. The first library scan fingerprints recording contents and can take longer on large folders. Matching copies share one entry. Renames retain the same associations after indexing. Keep previously reviewed files in place for the first scan so old cached IDs can be recognized.
+
+ZIP archives with nested demos and single `.bz2` or `.dem.bz2` recordings are supported alongside the formats below. Encrypted archives are unsupported.
+
+### Backup and recovery
+
+On the first launch with an empty database, use your original browser profile and URL. Openbox copies valid existing notes, drawings, playlists and strats into `.data/workspace.sqlite` without deleting browser originals. If needed, choose **Demo library → Backup & restore → Recover legacy browser data** from that profile. Browser preferences and resume positions remain local to the profile.
+
+**Backup & restore** exports review data and catalog organization as JSON. Preview the counts before restoring. Selected categories replace the current records. Openbox retains up to 25 prior workspace revisions on this PC. This history is separate from media. If another tab saves newer changes, export your pending edits before reloading. The database is shared by browsers using this local server.
+
+New audio attachments and their alignment are saved locally in `.data/voice` and the database. For older tracks, open **Voice comms** and select **Save browser recording to this PC**. JSON exports exclude audio and demos. To make a full offline backup, stop the server, copy the complete `.data` directory and include any referenced files from watched folders. Anyone with access to the local workspace can read its review material.
+
+### Watched folders
 
 Openbox scans the CS2 `game\csgo` directory, its `replays` subdirectory, and `.data/demos`. Set `CS2_DIR` if Steam uses a different library, or set `DEMO_DIR` to add another demo folder. The scan reads `.dem` files directly inside those folders.
 
@@ -101,6 +121,8 @@ The script fetches the pinned TeamSpeak SDK on its first run and writes `.data/o
 Openbox lists the local WAV files in `%LOCALAPPDATA%\Openbox\Recordings`. The plugin uses TeamSpeak’s built-in recorder and needs permission to record on the connected server. In the viewer, choose a TeamSpeak recording or attach an existing audio file. Pause on a recognizable moment in the demo, enter the corresponding time in the recording, and click **Sync here** to align them.
 
 ## Tests
+
+On Windows x64, `npm run package:windows` builds `release/Openbox-Windows-x64.zip` from an explicit list of application files. With Playwright Chromium installed, `node tests/portable.mjs` verifies the extracted package in a temporary directory, including browser migration and voice recovery. Set `OPENBOX_TEST_DEMO` to a complete demo to exercise the packaged parser.
 
 Run `npm test` for the local API integration suite. To include an upload and parse of a complete CS2 demo, set `OPENBOX_TEST_DEMO` to the path of a local `.dem`, `.dem.gz`, or `.dem.zst` before running the suite. Tests import a copy into a temporary library and read the supplied file in place.
 

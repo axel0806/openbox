@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, rm, rename } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -199,6 +199,7 @@ test('imports raw and individually compressed demos', async () => {
     ['zstd.dem.zst', zstdCompressSync(demo), 'zstd.dem'],
     ['single.zst', zstdCompressSync(demo), 'single.dem'],
   ]
+  const ids = new Set()
   for (const [name, body, demoName] of cases) {
     const uploaded = json(
       await request(`/api/upload?name=${name}`, {
@@ -208,11 +209,83 @@ test('imports raw and individually compressed demos', async () => {
       }),
     )
     assert.ok(uploaded.id, name)
+    ids.add(uploaded.id)
     assert.deepEqual(
       uploaded.entries.map(({ id, name, size }) => ({ id, name, size })),
       [{ id: uploaded.id, name: demoName, size: demo.length }],
     )
   }
+  assert.equal(ids.size, 1)
+  const inbox = join(workspace, '.data/demos')
+  const [original] = await readdir(inbox)
+  assert.equal((await readdir(inbox)).length, 1)
+  await rename(join(inbox, original), join(inbox, 'moved.dem'))
+  assert.ok(ids.has(json(await request('/api/library')).demos.find((d) => d.name === 'moved.dem').id))
+})
+
+test('ZIP and BZ2 imports validate payloads and flatten archive paths', async () => {
+  const zip = Buffer.from(
+    'UEsDBBQAAAAIANcFll0UpWhaFQAAABMAAAAMAAAAZm9sZGVyL2EuZGVtC3BycfUNNmKoyiwoSE1RSEnNzQcAUEsDBBQAAAAIANcFll3esVb+GwAAABkAAAAIAAAALi4vYi5kZW0LcHJx9Q02YsgvyUgtUqjKLChITVFISc3NBwBQSwECFAAUAAAACADXBZZdFKVoWhUAAAATAAAADAAAAAAAAAAAAAAAgAEAAAAAZm9sZGVyL2EuZGVtUEsBAhQAFAAAAAgA1wWWXd6xVv4bAAAAGQAAAAgAAAAAAAAAAAAAAIABPwAAAC4uL2IuZGVtUEsFBgAAAAACAAIAcAAAAIAAAAAAAA==',
+    'base64',
+  )
+  const bz2 = Buffer.from(
+    'QlpoOTFBWSZTWQtR8IEAAAPfgEAAQAAQABYCSAAWIsAQIAAxQ00wAFGmmT0Q2okAM+/QOTUlSpPxdyRThQkAtR8IEA==',
+    'base64',
+  )
+  const upload = (name, body) =>
+    request('/api/upload?name=' + name, { method: 'POST', headers: uploadHeaders, body })
+  assert.deepEqual(
+    json(await upload('maps.zip', zip)).entries.map((d) => d.name),
+    ['a.dem', 'b.dem'],
+  )
+  assert.equal(json(await upload('match.dem.bz2', bz2)).name, 'match.dem')
+  for (const [name, data] of [
+    ['broken.zip', zip],
+    ['broken.bz2', bz2],
+  ])
+    json(await upload(name, data.subarray(0, 20)), 400)
+})
+
+test('workspace keeps recovery points and refuses stale writes', async () => {
+  const save = (rev, data) =>
+    request('/api/workspace', {
+      method: 'POST',
+      headers: uploadHeaders,
+      body: Buffer.from(JSON.stringify({ rev, data })),
+    })
+  const first = { pins: { example: [{ text: 'A hit' }] } }
+  const { rev } = json(await save(0, first))
+  json(await save(rev, { pins: {} }))
+  assert.match(json(await save(rev, first), 400).error, /Another tab/)
+  assert.deepEqual(json(await request('/api/workspace?id=' + rev)).data, first)
+  const active = json(await request('/api/workspace'))
+  assert.deepEqual(active.data, { pins: {} })
+  assert.equal(active.history.length, 2)
+  json(await save(active.rev, { other: [] }), 400)
+})
+
+test('local audio round trip keeps alignment private and supports removal', async () => {
+  const base = '/api/voice?id=example'
+  const body = Buffer.from('local audio fixture')
+  const post = (action, offset, bytes) =>
+    request(base + '&action=' + action, {
+      method: 'POST',
+      body: bytes,
+      headers: {
+        ...uploadHeaders,
+        'X-Track': encodeURIComponent(
+          JSON.stringify({ name: 'Comms.wav', duration: 27, offset, type: 'audio/wav', muted: false }),
+        ),
+      },
+    })
+  json(await post('attach', 0, body))
+  json(await post('align', -12))
+  assert.equal(json(await request(base, { headers: uploadHeaders })).offset, -12)
+  assert.equal((await request(base + '&media=1')).status, 403)
+  assert.deepEqual((await request(base + '&media=1', { headers: uploadHeaders })).body, body)
+  json(await post('remove', 0))
+  assert.equal(json(await request(base, { headers: uploadHeaders })).removed, true)
+  assert.equal((await readdir(join(workspace, '.data/voice'))).length, 0)
 })
 
 test('imports all demos from a compressed tar archive', async () => {

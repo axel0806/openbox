@@ -1,18 +1,6 @@
+import { Collection } from './Library'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  ChevronRight,
-  CloudDownload,
-  FileVideo,
-  Search,
-  Shield,
-  Skull,
-  Upload,
-  X,
-  Plus,
-  Users,
-  Filter,
-  Check,
-} from 'lucide-react'
+import { CloudDownload, Shield, Skull, Upload, X, Plus, Users, Filter } from 'lucide-react'
 import {
   type Round,
   type Entry,
@@ -190,23 +178,20 @@ export function Dialog({
   )
 }
 export function LibraryPanel({
+  recovery,
   lib,
   current,
   open,
   upload,
   compare,
 }: {
+  recovery: () => void
   lib: Library
   current: string
   open: (d: Entry) => void
   upload: (f: File[]) => void
   compare: boolean
 }) {
-  const [query, set] = useState('')
-  const demos = lib.demos.filter(
-    (d) =>
-      (d.name + ' ' + d.source).toLowerCase().includes(query.toLowerCase()) && (!compare || d.id !== current),
-  )
   return (
     <div className="stack">
       {!compare && (
@@ -228,10 +213,10 @@ export function LibraryPanel({
         >
           <Upload />
           <b>Drop demos here or browse</b>
-          <span>.dem, .dem.gz, .rar or .zst · 2 GB per demo</span>
+          <span>DEM, GZ, RAR, ZIP, BZ2 or ZST · 2 GB per demo</span>
           <input
             type="file"
-            accept=".dem,.gz,.rar,.zst"
+            accept=".dem,.gz,.rar,.zst,.zip,.bz2"
             multiple
             hidden
             onChange={(e) => upload([...(e.target.files || [])])}
@@ -241,43 +226,7 @@ export function LibraryPanel({
       {compare && (
         <p>Add a match on the same map to compare rounds. Playback aligns at the end of freeze time.</p>
       )}
-      <label className="search">
-        <Search size={16} />
-        <input
-          placeholder="Search demos, teams or maps"
-          value={query}
-          onChange={(e) => set(e.target.value)}
-        />
-      </label>
-      <div className="list">
-        {!demos.length && <p>No demos found.</p>}
-        {demos.map((d) => (
-          <button key={d.id} onClick={() => open(d)}>
-            <FileVideo size={18} />
-            <span>
-              {d.name}
-              <small>
-                {d.source}
-                {d.mtimeMs
-                  ? ' · ' +
-                    new Date(d.mtimeMs).toLocaleDateString() +
-                    ' · ' +
-                    Math.round(d.size / 1e6) +
-                    ' MB'
-                  : ''}
-                {d.cached ? ' · Ready' : ''}
-              </small>
-            </span>
-            {d.id === current ? (
-              <Check size={17} />
-            ) : compare ? (
-              <Plus size={17} />
-            ) : (
-              <ChevronRight size={17} />
-            )}
-          </button>
-        ))}
-      </div>
+      <Collection {...{ lib, current, open, compare, recovery }} />
       {!compare && (
         <details>
           <summary>

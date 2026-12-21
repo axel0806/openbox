@@ -1,3 +1,4 @@
+import { stored, snapshot, persist } from './workspace.ts'
 export type Vec = [number, number]
 export type Player = {
   Place?: string
@@ -225,10 +226,12 @@ export async function api<T>(url: string, body?: BodyInit): Promise<T> {
   return data
 }
 export function read<T>(key: string, fallback: T): T {
+  if (stored(key)) return (snapshot()[key] as T) ?? fallback
   try {
     return JSON.parse(localStorage.getItem('ob:' + key) || 'null') ?? fallback
   } catch {
     return fallback
   }
 }
-export const save = (key: string, value: unknown) => localStorage.setItem('ob:' + key, JSON.stringify(value))
+export const save = (key: string, value: unknown) =>
+  stored(key) ? persist(key, value) : localStorage.setItem('ob:' + key, JSON.stringify(value))

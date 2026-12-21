@@ -11,7 +11,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { clock } from './model'
+import { clock, read, save } from './model'
 import './stratbook.css'
 import Builder from './Builder'
 import { isPlan, position, type Plan } from './animation'
@@ -47,7 +47,6 @@ type Strat = {
 type Notice = { text: string; error?: boolean }
 type Props = { draft: Snapshot; onLoad: (snapshot: Snapshot) => void; onClose: () => void }
 
-const storageKey = 'openbox.stratbook.v1'
 const maxBookBytes = 4 * 1024 * 1024
 const mapPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/i
 const colorPattern =
@@ -61,7 +60,7 @@ function isText(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length <= max
 }
 
-function isStroke(value: unknown): value is Stroke {
+export function isStroke(value: unknown): value is Stroke {
   return (
     isRecord(value) &&
     (value.kind === 'pen' || value.kind === 'arrow' || value.kind === 'circle') &&
@@ -134,7 +133,7 @@ function isStrat(value: unknown): value is Strat {
   )
 }
 
-function parseBook(source: string): Strat[] {
+export function parseBook(source: string): Strat[] {
   const book: unknown = JSON.parse(source)
   if (!isRecord(book) || book.version !== 1 || !Array.isArray(book.entries) || !book.entries.every(isStrat)) {
     throw new Error('Invalid stratbook')
@@ -153,14 +152,14 @@ function parseBook(source: string): Strat[] {
 }
 
 function readBook(): Strat[] {
-  const source = localStorage.getItem(storageKey)
-  return source === null ? [] : parseBook(source)
+  const source = JSON.stringify(read('strats', null))
+  return source === 'null' ? [] : parseBook(source)
 }
 
 function writeBook(entries: Strat[]): void {
   const source = JSON.stringify({ version: 1, entries })
   if (new Blob([source]).size > maxBookBytes) throw new Error('Stratbook is too large')
-  localStorage.setItem(storageKey, source)
+  save('strats', JSON.parse(source))
 }
 
 function copySnapshot({ demo, map, round, time, players, teams, strokes, plan }: Snapshot): Snapshot {

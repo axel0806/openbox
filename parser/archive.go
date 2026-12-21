@@ -2,6 +2,8 @@ package main
 
 import (
 	"archive/tar"
+	"archive/zip"
+	"compress/bzip2"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,7 +68,63 @@ func extract(file, dir, name string) error {
 	}
 	defer f.Close()
 	a := extraction{dir: dir}
-	if strings.HasSuffix(strings.ToLower(name), ".rar") {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".zip":
+		stat, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		z, err := zip.NewReader(f, stat.Size())
+		if err != nil {
+			return err
+		}
+		for _, entry := range z.File {
+			if !entry.Mode().IsRegular() {
+				continue
+			}
+			if entry.Flags&1 != 0 {
+				return errors.New("Password-protected ZIP files are unsupported")
+			}
+			if !strings.HasSuffix(strings.ToLower(entry.Name), ".dem") {
+				continue
+			}
+			src, err := entry.Open()
+			if err != nil {
+				return err
+			}
+			err = a.read(entry.Name, int64(entry.UncompressedSize64), src)
+			src.Close()
+			if err != nil {
+				return err
+			}
+		}
+	case ".bz2":
+		src := bzip2.NewReader(f)
+		var head [8]byte
+		if _, err = io.ReadFull(src, head[:]); err != nil || string(head[:]) != "PBDEMS2\x00" {
+			return errors.New("This is not a CS2 .dem recording.")
+		}
+		dst, err := os.OpenFile(filepath.Join(dir, "0"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+		if err != nil {
+			return err
+		}
+		defer dst.Close()
+		if _, err = dst.Write(head[:]); err != nil {
+			return err
+		}
+		n, err := io.Copy(dst, io.LimitReader(src, maxDemo-7))
+		if err != nil {
+			return err
+		}
+		if n+8 > maxDemo {
+			return errors.New("Demo exceeds 2 GB")
+		}
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+		if !strings.HasSuffix(strings.ToLower(name), ".dem") {
+			name += ".dem"
+		}
+		a.names = append(a.names, name)
+	case ".rar":
 		rr, err := rar.NewReader(f, rar.MaxDictionarySize(256<<20))
 		if err != nil {
 			return err
@@ -89,7 +147,7 @@ func extract(file, dir, name string) error {
 				return err
 			}
 		}
-	} else {
+	default:
 		var head [8]byte
 		if _, err = io.ReadFull(f, head[:]); err != nil {
 			return errors.New("This is not a CS2 .dem recording.")

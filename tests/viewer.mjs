@@ -18,10 +18,17 @@ try {
   })
 
   // The library response on a local server can contain personal demos and recordings.
+  let saved = { rev: 0, data: {}, history: [] }
   await page.route(/\/api\//, async (route) => {
     const request = route.request()
     const { pathname, searchParams } = new URL(request.url())
-    if (request.method() === 'GET' && pathname === '/api/library') {
+    if (pathname === '/api/workspace') {
+      if (request.method() === 'POST')
+        saved = { ...saved, rev: saved.rev + 1, data: request.postDataJSON().data }
+      await route.fulfill({ json: saved })
+    } else if (pathname === '/api/voice') {
+      await route.fulfill({ json: { removed: false } })
+    } else if (request.method() === 'GET' && pathname === '/api/library') {
       await route.fulfill({
         json: {
           demos: [{ id: 'example', name: 'North vs Apex · Mirage', source: 'Example', cached: true }],
@@ -276,6 +283,33 @@ try {
   await filters.getByLabel('Bomb plant').selectOption('A')
   await action('Show 3 rounds').click()
   assert.equal(await page.locator('.strip button').count(), 3)
+  await action('Demo library').click()
+  await page.getByTitle('Add favorite').click()
+  await page.getByTitle('Organize demo').click()
+  await page.getByLabel('Folder', { exact: true }).fill('Practice')
+  await page.getByLabel('Tags', { exact: true }).fill('mid, review')
+  await page.locator('.lib-edit .btn').click()
+  await page.getByLabel('Search library').fill('mid North')
+  assert.equal(await page.locator('.lib-open').count(), 1)
+  await action('Backup & restore').click()
+  const backup = page.waitForEvent('download')
+  await action('Export backup').click()
+  const archive = await backup
+  await page
+    .getByLabel('Workspace backup file')
+    .setInputFiles({
+      name: 'invalid.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"openbox":1,"data":{"pins":{"example":42}}}'),
+    })
+  await page.getByText('This backup is empty or invalid. Nothing changed.').waitFor()
+  await page.getByLabel('Workspace backup file').setInputFiles(await archive.path())
+  await action('Restore and reload').click()
+  await page.waitForLoadState('domcontentloaded')
+  await action('Demo library').click()
+  await page.getByTitle('Remove favorite').waitFor()
+  await page.locator('.lib-tags').filter({ hasText: 'Practice' }).waitFor()
+  await page.keyboard.press('Escape')
   await page.locator('.toast').waitFor({ state: 'hidden' })
 } catch (error) {
   if (errors.length) console.error('Browser errors:', errors)

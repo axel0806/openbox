@@ -2,13 +2,18 @@ import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 
-export const binary = join('.data', process.platform === 'win32' ? 'parser.exe' : 'parser')
+const portable = process.platform === 'win32' && fs.existsSync('runtime/parser.exe')
+export const binary = join(
+  portable ? 'runtime' : '.data',
+  process.platform === 'win32' ? 'parser.exe' : 'parser',
+)
 fs.mkdirSync('.data', { recursive: true })
 if (
-  !fs.existsSync(binary) ||
-  ['parser/main.go', 'parser/archive.go', 'go.mod', 'go.sum'].some(
-    (f) => fs.statSync(f).mtimeMs > fs.statSync(binary).mtimeMs,
-  )
+  !portable &&
+  (!fs.existsSync(binary) ||
+    ['parser/main.go', 'parser/archive.go', 'go.mod', 'go.sum'].some(
+      (f) => fs.statSync(f).mtimeMs > fs.statSync(binary).mtimeMs,
+    ))
 ) {
   execFileSync('go', ['build', '-o', binary, './parser'], { stdio: 'inherit' })
 }

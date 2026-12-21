@@ -56,6 +56,9 @@ import {
 import { Radar, type Layers as LayerFlags, type Tool } from './Radar'
 import { Dialog, FilterPanel, LibraryPanel, Logo, MultiPanel, Roster } from './Panels'
 import { Timeline } from './Timeline'
+import { indexMatch } from './Library'
+import { Recovery, SaveWarning, migrate } from './Recovery'
+import { init, seed } from './workspace'
 import Voice from './Voice'
 import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
 import Playlists from './Playlists'
@@ -71,6 +74,7 @@ import './interaction.css'
 import './review.css'
 
 const panelWidths: Record<string, number> = {
+  'Backup & restore': 650,
   'Round filters': 680,
   Playlists: 860,
   'Search rounds': 820,
@@ -97,7 +101,9 @@ async function fetchMatch(id: string) {
   const data = await api<Match>('demo?id=' + encodeURIComponent(id))
   if (!Object.hasOwn(maps, data.Map) || data.Map === 'rush_001')
     throw Error('Radar unavailable for ' + data.Map)
-  return { ...data, id }
+  const game = { ...data, id }
+  indexMatch(game)
+  return game
 }
 
 function App() {
@@ -465,7 +471,7 @@ function App() {
       for (const [i, file] of files.entries()) {
         wait(
           (files.length > 1 ? i + 1 + ' / ' + files.length + ' · ' : '') +
-            (/\.(rar|zst)$/i.test(file.name) ? 'Extracting ' : 'Importing ') +
+            (/\.(rar|zst|zip|bz2)$/i.test(file.name) ? 'Extracting ' : 'Importing ') +
             file.name,
         )
         try {
@@ -473,7 +479,8 @@ function App() {
             'upload?name=' + encodeURIComponent(file.name),
             file,
           )
-          batch.push(...(result.entries || [result]))
+          for (const item of result.entries || [result])
+            if (!batch.some((d) => d.id === item.id)) batch.push(item)
         } catch (e) {
           failures.push(file.name + ' · ' + (e as Error).message)
         }
@@ -830,12 +837,14 @@ function App() {
         </Dialog>
       </div>
       {modal && modal !== 'Voice comms' && (
-        <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 550 : 460)}>
+        <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 880 : 460)}>
+          {modal === 'Backup & restore' && <Recovery />}
           {modal === 'Playlists' && (
             <Playlists clips={clips} current={index} time={time} queue={queue} onReview={reviewPlaylist} />
           )}
           {menus.includes(modal) && (
             <LibraryPanel
+              recovery={() => open('Backup & restore')}
               lib={lib}
               current={m.id}
               open={choose}
@@ -998,6 +1007,11 @@ function App() {
           )}
           {['Viewer settings', 'Map layers'].includes(modal) && (
             <div className="stack">
+              {modal === 'Viewer settings' && (
+                <button className="btn" onClick={() => open('Backup & restore')}>
+                  Backup & restore
+                </button>
+              )}
               {(Object.keys(layers) as (keyof LayerFlags)[])
                 .filter((k) => k !== 'lower' || /de_nuke|de_vertigo|de_train|ar_baggage/.test(m.Map))
                 .map((k) => (
@@ -1033,7 +1047,40 @@ function App() {
         </Dialog>
       )}
       {status}
+      {modal !== 'Backup & restore' && <SaveWarning open={() => open('Backup & restore')} />}
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+async function start() {
+  try {
+    await init()
+    try {
+      const old = await migrate()
+      if (old) await seed(old)
+    } catch (e) {
+      root.render(
+        <main className="loading">
+          <h2>Browser import paused</h2>
+          <p>{(e as Error).message}</p>
+          <button className="btn" onClick={() => root.render(<App />)}>
+            Continue without importing
+          </button>
+        </main>,
+      )
+      return
+    }
+    root.render(<App />)
+  } catch (e) {
+    root.render(
+      <main className="loading">
+        <h2>Could not open your workspace</h2>
+        <p>{(e as Error).message}</p>
+        <button className="btn" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </main>,
+    )
+  }
+}
+void start()
