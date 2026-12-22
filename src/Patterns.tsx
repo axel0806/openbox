@@ -50,6 +50,7 @@ import Analyst from './Analyst'
 import { modes, type Mode } from './habits'
 
 export type PatternsProps = {
+  brief?: boolean
   clips: PatternClip[]
   current: number
   time: number
@@ -583,6 +584,7 @@ function HeatDetails({ heat, mode }: { heat: Heatmap | null; mode: HeatMode }) {
 }
 
 function MapPatterns({
+  brief,
   clips,
   current,
   time,
@@ -601,7 +603,7 @@ function MapPatterns({
   const meta = maps[map as keyof typeof maps]
   const index = useMemo(() => indexPatterns(clips, map), [clips, map])
   const reference = focus?.Kind === 'Utility' && clips[current]?.game.Map === map ? focus : null
-  const [tab, setTab] = useState<'grenades' | 'heat' | 'analyst' | Mode>('grenades')
+  const [tab, setTab] = useState<'grenades' | 'heat' | 'analyst' | Mode>(brief ? 'analyst' : 'grenades')
   const [reset, clear] = useState(0)
   const [heatMode, setHeatMode] = useState<HeatMode>('positions')
   const [weapon, setWeapon] = useState(reference?.Weapon ?? '')
@@ -621,7 +623,7 @@ function MapPatterns({
   useEffect(() => {
     if (previousReference.current === reference) return
     previousReference.current = reference
-    if (!reference) return
+    if (!reference || brief) return
     setTab('grenades')
     setWeapon(reference.Weapon)
     setAreas(seedAreas(reference, meta))
@@ -694,24 +696,26 @@ function MapPatterns({
   }
 
   return (
-    <div className="pf">
+    <div className={brief ? 'pf pf-brief' : 'pf'}>
       <div className="pf-top">
-        <div className="pf-tabs" role="group" aria-label="Analysis mode">
-          <button type="button" aria-pressed={tab === 'grenades'} onClick={() => setTab('grenades')}>
-            <Route size={16} /> Grenades
-          </button>
-          <button type="button" aria-pressed={tab === 'heat'} onClick={() => setTab('heat')}>
-            <Flame size={16} /> Heatmaps
-          </button>
-          {modes.map((mode) => (
-            <button type="button" key={mode} aria-pressed={tab === mode} onClick={() => setTab(mode)}>
-              {mode}
+        {!brief && (
+          <div className="pf-tabs" role="group" aria-label="Analysis mode">
+            <button type="button" aria-pressed={tab === 'grenades'} onClick={() => setTab('grenades')}>
+              <Route size={16} /> Grenades
             </button>
-          ))}
-          <button type="button" aria-pressed={tab === 'analyst'} onClick={() => setTab('analyst')}>
-            Analyst
-          </button>
-        </div>
+            <button type="button" aria-pressed={tab === 'heat'} onClick={() => setTab('heat')}>
+              <Flame size={16} /> Heatmaps
+            </button>
+            {modes.map((mode) => (
+              <button type="button" key={mode} aria-pressed={tab === mode} onClick={() => setTab(mode)}>
+                {mode}
+              </button>
+            ))}
+            <button type="button" aria-pressed={tab === 'analyst'} onClick={() => setTab('analyst')}>
+              Analyst
+            </button>
+          </div>
+        )}
         <div className="pf-top-right">
           <label className="pf-map-select">
             <MapPin size={14} />

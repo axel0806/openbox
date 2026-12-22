@@ -325,9 +325,9 @@
   gap: 5px;
 }
 .clip-tools {
-  background: var(--raised);
-  border: 1px solid var(--input-line);
-  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
   gap: 0;
   overflow: hidden;
   font-variant-numeric: tabular-nums;

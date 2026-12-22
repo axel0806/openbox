@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, clock } from './model'
+import { ChevronRight, Play } from 'lucide-react'
+import { api, clock, ct, tt } from './model'
 import { agentFacts, scout } from './scouting'
 import type { PatternsProps } from './Patterns'
 import type { Filters, PatternIndex } from './patternEngine'
@@ -25,6 +26,7 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
   const [busy, wait] = useState('')
   const [error, warn] = useState('')
   const [focus, setFocus] = useState('')
+  const [summary, overview] = useState(true)
   const [selection, select] = useState<number>()
   const [version, redraw] = useState(0)
   const job = useRef<AbortController | null>(null)
@@ -75,6 +77,7 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
         }
         redraw((n) => n + 1)
         select(data.picks[0].id)
+        overview(true)
       }
     } catch (e) {
       if (!c.signal.aborted) warn((e as Error).message)
@@ -107,6 +110,7 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
           onChange={(e) => {
             setFocus(e.target.value)
             select(undefined)
+            overview(true)
             warn('')
           }}
         >
@@ -118,7 +122,7 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
         <button className="btn" disabled={!facts.length} onClick={download}>
           Export evidence
         </button>
-        <small>
+        <small data-connected={!busy && account?.state === 'connected'}>
           {busy ||
             (account?.state === 'connected'
               ? 'ChatGPT connected'
@@ -133,7 +137,12 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
             Cancel
           </button>
         ) : account?.state === 'connected' ? (
-          <button className="btn primary" disabled={!facts.length} onClick={() => request()}>
+          <button
+            className="btn primary"
+            title="Sends anonymized patterns, timings and counts to OpenAI using your Codex allowance. Names, demos and audio stay local."
+            disabled={!facts.length}
+            onClick={() => request()}
+          >
             {picks.length ? 'Regenerate brief' : 'Generate brief'}
           </button>
         ) : account?.state === 'disconnected' ? (
@@ -151,34 +160,79 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
           {error}
         </p>
       )}
-      {picks.length > 0 && (
-        <details className="brief-summary">
-          <summary>Coaching brief · {picks.length} findings</summary>
-          {picks.map(({ id, advice }) => {
-            const f = facts[id]
+      {row && (
+        <div className="brief-switch">
+          <button aria-pressed={summary} onClick={() => overview(true)}>
+            Summary
+          </button>
+          <button aria-pressed={!summary} onClick={() => overview(false)}>
+            All findings ({facts.length})
+          </button>
+          <small>{picks.length ? 'AI coaching brief' : 'Local analysis'}</small>
+        </div>
+      )}
+      {row && summary ? (
+        <div className="brief-summary" aria-label="Scouting summary">
+          {order.slice(0, picks.length || 5).map((id, i) => {
+            const r = sample[id],
+              f = facts[id],
+              advice = picks.find((p) => p.id === id)?.advice ?? r.plan
+            const color = r.side === 'CT' ? ct : tt
+            const metric = (title: string, hits: number, total: number, fill: string) => (
+              <div className="brief-metric">
+                <div>
+                  <span>{title}</span>
+                  <b>
+                    {hits}/{total}
+                  </b>
+                </div>
+                <div className="brief-track">
+                  <i style={{ width: (hits * 100) / total + '%', background: fill }} />
+                </div>
+              </div>
+            )
             return (
-              <button
-                key={id}
-                onClick={(e) => {
-                  select(id)
-                  e.currentTarget.closest('details')!.open = false
-                }}
-              >
-                <b>
-                  {sample[id].team} · {f.side} · {f.scenario} · {sample[id].actor && sample[id].actor + ' · '}
-                  {f.label} ({f.hits}/{f.total})
-                </b>
-                <span>{advice}</span>
-              </button>
+              <article key={id}>
+                <span className="brief-number">{String(i + 1).padStart(2, '0')}</span>
+                <div>
+                  <div className="brief-meta">
+                    <strong style={{ color }}>{r.side}</strong>
+                    <b>{r.team}</b>
+                    {r.actor && <span>{r.actor}</span>}
+                    <span>{r.scenario}</span>
+                  </div>
+                  <h3>{f.label}</h3>
+                  <p>{advice}</p>
+                  <div className="brief-links">
+                    <button onClick={() => onQueue(r.yes)}>
+                      <Play size={13} />
+                      Review rounds
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.currentTarget.closest('.dialog')?.scrollTo(0, 0)
+                        select(id)
+                        overview(false)
+                      }}
+                    >
+                      View evidence
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div className="brief-counts">
+                  {metric(f.baseline ? 'With throw' : 'Matching rounds', f.hits, f.total, color)}
+                  {f.baseline && metric('Without throw', f.baseline.hits, f.baseline.total, '#909090')}
+                  <small>
+                    {f.matches} {f.matches === 1 ? 'match' : 'matches'}
+                    {f.total < 5 && <span> / Small sample</span>}
+                  </small>
+                </div>
+              </article>
             )
           })}
-        </details>
-      )}
-      <p className="habit-help">
-        Generate brief sends {facts.length} anonymized patterns, timings and counts to OpenAI using your Codex
-        allowance. Names, demos and audio stay local. {filters.team ? '' : 'Teams are counted separately.'}
-      </p>
-      {row ? (
+        </div>
+      ) : row ? (
         <div className="habit-body">
           <div className="habit-list" aria-label="Scouting findings">
             {order.map((i) => {
@@ -255,6 +309,10 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
       ) : (
         <p>No pattern repeated in this sample. Add rounds or expand the time range.</p>
       )}
+      <p className="habit-help">
+        Generate brief sends {facts.length} anonymized patterns, timings and counts to OpenAI using your Codex
+        allowance. Names, demos and audio stay local.
+      </p>
       <details>
         <summary>How to interpret these reads</summary>
         <p className="habit-help">

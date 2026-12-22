@@ -14,6 +14,9 @@ import {
   MousePointer2,
   MoveUpRight,
   PanelTop,
+  PanelLeftClose,
+  PanelLeftOpen,
+  NotebookText,
   PenLine,
   Plus,
   Scan,
@@ -84,6 +87,7 @@ import './app.css'
 import './layout.css'
 import './interaction.css'
 import './review.css'
+import './sidebar.css'
 
 const panelWidths: Record<string, number> = {
   'Match prep': 1100,
@@ -97,7 +101,14 @@ const panelWidths: Record<string, number> = {
   Statistics: 960,
   Stratbook: 940,
 }
+const viewerTabs = [
+  ['2D Viewer', PanelTop],
+  ['Demo library', FileVideo],
+  ['Stratbook', BookOpen],
+  ['Match prep', Users],
+] as const
 const analysisTools = [
+  ['Scouting brief', NotebookText],
   ['Search rounds', SearchIcon],
   ['Pattern finder', PatternIcon],
   ['Statistics', ChartNoAxesColumn],
@@ -143,6 +154,7 @@ function App() {
     const timer = setTimeout(() => notify(''), 2600)
     return () => clearTimeout(timer)
   }, [notice])
+  const [compact, collapse] = useState(() => read('sidebarCompact', false))
   const [modal, show] = useState(''),
     [index, setIndex] = useState(0),
     [filters, setFilters] = useState<Filters>(clean)
@@ -795,58 +807,89 @@ function App() {
       notes: ['Release ' + clock(e.Time) + ' · Landing ' + clock(e.Land), command].filter(Boolean).join('\n'),
     }
   }
+  const docked =
+    !present && [...viewerTabs, ...analysisTools, ['Player report']].some(([name]) => name === modal)
   const showOverlays = overlay.filter((k) => clips.some((c) => k === c.game.id + '/' + c.n))
   const chosen = selected >= 0 ? f.P[selected] : null
   const practice =
     chosen && chosen.HP > 0 ? [chosen.X, chosen.Y, chosen.Z, chosen.Pitch, chosen.Yaw] : focus?.ThrowView
   return (
-    <main className={present ? 'app presenting' : 'app'}>
-      <nav>
-        <div className="brand">
+    <main className={'app' + (present ? ' presenting' : '') + (compact ? ' compact-sidebar' : '')}>
+      <nav className="sidebar" aria-label="Workspace">
+        <header>
           <img src="/mark.svg?v=2" alt="" />
-          <b>Openbox</b>
-        </div>
-        <div className="tabs">
+          <strong>Openbox</strong>
           <button
-            className="active"
+            title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => {
-              close()
-              setTool('pan')
-              pick(-1)
-              highlight(null)
-              resetView()
+              collapse(!compact)
+              save('sidebarCompact', !compact)
             }}
           >
-            <PanelTop />
-            2D Viewer
+            {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
-          <button onClick={() => open('Demo library')}>
-            <FileVideo />
-            Demo library
-          </button>
-          <button onClick={() => open('Stratbook')}>
-            <BookOpen />
-            Stratbook
-          </button>
-          <button onClick={() => open('Match prep')}>
-            <Users />
-            Match prep
-          </button>
-        </div>
-        <div className="navright">
-          <div className="analysisTools">
-            {analysisTools.map(([title, Icon]) => (
-              <button key={title} title={title} aria-label={title} onClick={() => open(title)}>
-                <Icon size={16} />
-                <span>{title}</span>
-              </button>
-            ))}
+        </header>
+        {(
+          [
+            ['Workspace', viewerTabs],
+            ['Analysis', analysisTools],
+          ] as const
+        ).map(([section, items]) => (
+          <div className="side-group" key={section}>
+            <small>{section}</small>
+            {items.map(([name, Icon]) => {
+              const active =
+                name === (modal === 'Player report' ? 'Statistics' : docked ? modal : '2D Viewer')
+              return (
+                <button
+                  key={name}
+                  title={name}
+                  aria-label={name}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => {
+                    if (name === '2D Viewer') {
+                      if (modal) close()
+                      else {
+                        setTool('pan')
+                        pick(-1)
+                        highlight(null)
+                        resetView()
+                      }
+                    } else if (name !== modal) {
+                      close()
+                      open(name)
+                    }
+                  }}
+                >
+                  <Icon />
+                  <span>{name}</span>
+                </button>
+              )
+            })}
           </div>
-          <button className="icon" title="Viewer settings" onClick={() => open('Viewer settings')}>
-            <Settings2 />
+        ))}
+        <div className="side-group side-bottom">
+          <button
+            aria-label="Import demo"
+            title="Import demo"
+            onClick={() => {
+              close()
+              open('Import demo')
+            }}
+          >
+            <Upload />
+            <span>Import demo</span>
           </button>
-          <button className="btn primary" title="Import demo" onClick={() => open('Import demo')}>
-            <Upload size={16} /> <span>Import demo</span>
+          <button
+            aria-label="Viewer settings"
+            title="Viewer settings"
+            onClick={() => {
+              close()
+              open('Viewer settings')
+            }}
+          >
+            <Settings2 />
+            <span>Settings</span>
           </button>
         </div>
       </nav>
@@ -1272,7 +1315,12 @@ function App() {
         </Dialog>
       </div>
       {modal && modal !== 'Voice comms' && (
-        <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 880 : 460)}>
+        <Dialog
+          docked={docked}
+          title={modal}
+          close={close}
+          width={panelWidths[modal] ?? (menus.includes(modal) ? 880 : 460)}
+        >
           {modal === 'Quick jump' && (
             <QuickJump
               game={m}
@@ -1416,7 +1464,15 @@ function App() {
             />
           )}
           {modal === 'Search rounds' && <Search {...analysis} time={time} />}
-          {modal === 'Pattern finder' && <Patterns {...analysis} time={time} focus={focus} />}
+          {(modal === 'Pattern finder' || modal === 'Scouting brief') && (
+            <Patterns
+              key={modal}
+              brief={modal === 'Scouting brief'}
+              {...analysis}
+              time={time}
+              focus={focus}
+            />
+          )}
           {modal === 'Player report' && (
             <Personal
               game={m}

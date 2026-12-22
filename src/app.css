@@ -9,11 +9,17 @@
   --raised: #1e1e1e;
   --accent: #f5f5f5;
   --primary: oklch(57.1% 0.21 264);
+  /* T3 Code dark theme semantic colors. Team colors remain independent. */
+  --info-fg: oklch(70.7% 0.165 254.624);
+  --success-fg: oklch(76.5% 0.177 163.223);
+  --warning-fg: oklch(82.8% 0.189 84.429);
+  --error-fg: oklch(70.4% 0.191 22.216);
+  --cursor: #b4cbff;
   --action: #191a1d;
   --action-hover: #303030;
   --action-line: #ffffff1c;
   --text: #f5f5f5;
-  --muted: #a1a1a1;
+  --muted: oklch(70.8% 0 0);
   --line: #ffffff14;
   --input-line: #ffffff1c;
   --pad: clamp(16px, 1.9vw, 36px);
@@ -23,6 +29,9 @@
     sans-serif;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+::selection {
+  background: #b4cbff40;
 }
 body {
   background: var(--canvas);
@@ -183,20 +192,20 @@ nav {
   gap: 17px;
 }
 .btn {
-  height: 36px;
-  border-radius: 7px;
-  gap: 8px;
+  height: 28px;
+  border-radius: 3px;
+  gap: 5px;
   justify-content: center;
-  padding: 0 14px;
-  border: 1px solid var(--input-line);
-  background: #ffffff04;
-  color: #e5e5e6;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #c2c2c2;
   font-weight: 500;
   font-size: 12px;
 }
 .btn:hover:not(:disabled) {
   background: var(--action);
-  border-color: #4d4d4e;
+  color: var(--text);
 }
 .btn.primary,
 .play {
@@ -208,14 +217,14 @@ nav {
 .btn.primary:hover:not(:disabled),
 .play:hover {
   background: var(--action-hover);
-  border-color: #606065;
+  border-color: var(--line);
 }
 .icon,
 .arr {
   color: #b8b8b9;
   width: 32px;
   height: 32px;
-  border-radius: 5px;
+  border-radius: 3px;
 }
 .icon svg,
 .tabs svg {
@@ -460,7 +469,7 @@ nav {
   top: 23px;
 }
 .topActions .btn {
-  background: var(--panel);
+  background: #000a;
 }
 .topActions .btn:hover {
   background: var(--raised);
@@ -731,17 +740,16 @@ nav {
   border: 1px solid var(--input-line);
   background: var(--panel);
   gap: 2px;
-  border-radius: 8px;
-  padding: 4px;
-  box-shadow: 0 2px 8px #0001;
+  border-radius: 4px;
+  padding: 2px;
 }
 .toolbar .icon {
-  width: 31px;
-  height: 31px;
+  width: 28px;
+  height: 28px;
 }
 .toolbar .active {
-  background: #ffffff1c;
-  color: var(--accent);
+  background: #ffffff0a;
+  color: var(--info-fg);
 }
 .toolbar em,
 .elapsed span {
@@ -812,7 +820,7 @@ nav {
   display: flex;
   flex: 1;
   min-width: 0;
-  gap: 5px;
+  gap: 2px;
   position: relative;
   overflow-x: auto;
   scrollbar-width: none;
@@ -821,13 +829,13 @@ nav {
 .gridrounds button {
   position: relative;
   font-size: 12px;
-  font-weight: 600;
-  color: #c4c4c5;
-  background: var(--raised);
-  border-radius: 5px;
+  font-weight: 500;
+  color: #bcbcbc;
+  background: transparent;
+  border-radius: 2px;
   flex: 1;
-  min-width: 30px;
-  height: 30px;
+  min-width: 25px;
+  height: 26px;
 }
 .strip button:after {
   position: absolute;
@@ -843,7 +851,7 @@ nav {
 .strip button.now,
 .gridrounds .on {
   background: var(--action-hover);
-  box-shadow: inset 0 0 0 1px #808086;
+  font-weight: 650;
   color: #fff;
 }
 .strip button.now:after {
@@ -905,7 +913,7 @@ nav {
   overflow: hidden;
 }
 .progress div {
-  background: var(--accent);
+  background: var(--primary);
   height: 100%;
 }
 .event {
@@ -931,7 +939,7 @@ nav {
   background: var(--panel);
 }
 .event.note {
-  color: var(--accent);
+  color: var(--info-fg);
   top: 3px;
 }
 .playhead {
@@ -939,7 +947,7 @@ nav {
   height: 43px;
   width: 2px;
   top: 9px;
-  background: var(--accent);
+  background: var(--cursor);
   pointer-events: none;
   z-index: 4;
 }
@@ -948,7 +956,7 @@ nav {
   position: absolute;
   left: -5px;
   top: -2px;
-  background: var(--accent);
+  background: var(--cursor);
   width: 12px;
   height: 13px;
   clip-path: polygon(0 0, 100% 0, 100% 64%, 50% 100%, 0 64%);
@@ -990,9 +998,11 @@ nav {
   height: 16px;
 }
 .play {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
+  background: transparent;
+  border-color: transparent;
   margin: 0 6px;
 }
 .play svg {
@@ -1011,9 +1021,12 @@ nav {
   left: calc(100% + 18px);
   font-size: 12px;
   color: #dfdfe0;
-  padding: 6px 9px;
+  padding: 5px 7px;
+  background: transparent;
+  border-radius: 3px;
+}
+.rate:hover {
   background: var(--raised);
-  border-radius: 5px;
 }
 .rate select {
   position: absolute;

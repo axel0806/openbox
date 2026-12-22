@@ -128,24 +128,168 @@
 .scouting .habit-actions button {
   flex: 1;
 }
-.brief-summary summary {
-  color: var(--text);
+
+.brief-switch,
+.brief-meta,
+.brief-links,
+.brief-metric > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brief-switch {
+  gap: 22px;
+  margin: 12px 0 0;
+  border-bottom: 1px solid var(--line);
+}
+.brief-switch button {
+  height: 40px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
   font-weight: 600;
 }
-.brief-summary button {
-  display: grid;
-  justify-content: start;
-  gap: 4px;
-  padding: 8px;
-  width: 100%;
-  text-align: left;
-  white-space: normal;
-  border-bottom: 1px solid var(--line);
+.brief-switch button[aria-pressed='true'] {
+  border-color: var(--primary);
+  color: var(--text);
+}
+.brief-switch small {
+  margin-left: auto;
+  color: var(--muted);
   font-size: 12px;
 }
-.brief-summary button:hover {
-  background: var(--raised);
+.brief-summary article {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) clamp(176px, 18vw, 220px);
+  align-items: start;
+  gap: 18px;
+  padding: 22px 4px;
+  border-bottom: 1px solid var(--line);
 }
-.brief-summary span {
+.brief-number {
+  font-size: 14px;
+  color: #929292;
+  font-weight: 600;
+}
+.brief-meta {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #b9b9ba;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.brief-meta b {
+  color: #e4e4e4;
+  font-weight: 550;
+}
+.brief-meta span {
+  border-left: 1px solid #444;
+  padding-left: 9px;
+}
+.brief-summary h3 {
+  margin: 9px 0 6px;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+.brief-summary p {
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 400;
+  color: #ceced0;
+  max-width: 72ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.brief-links {
+  margin-top: 11px;
+  gap: 18px;
+}
+.brief-links button {
+  font-size: 13px;
+  font-weight: 550;
+  gap: 5px;
+  color: #c5c5c5;
+  padding: 4px 0;
+}
+.brief-links button:hover,
+.brief-switch button:hover {
+  color: white;
+}
+.brief-links button:first-child {
+  color: var(--info-fg);
+}
+.brief-links button:first-child:hover {
+  color: var(--cursor);
+}
+.habit-tools small[data-connected='true']::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 2px 0;
+  border-radius: 50%;
+  background: var(--success-fg);
+}
+.scouting [role='alert'] {
+  color: var(--error-fg);
+}
+.brief-counts small span {
+  color: var(--warning-fg);
+}
+.brief-counts {
+  display: grid;
+  gap: 12px;
+  padding: 4px 6px 0 10px;
+}
+.brief-metric > div:first-child {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #c9c9c9;
+}
+.brief-metric b {
+  font-weight: 600;
+  color: var(--text);
+  font-size: 15px;
+}
+.brief-track {
+  background: #323232;
+  height: 5px;
+  border-radius: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+.brief-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.brief-counts small {
+  font-size: 12px;
   color: var(--muted);
+}
+.scouting .habit-body {
+  margin-top: 15px;
+}
+.scouting .habit-list button b,
+.scouting .scout-advice {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.scouting .habit-body section > b {
+  font-size: 18px;
+}
+.scouting .habit-body small {
+  font-size: 12.5px;
+}
+.scouting .habit-body section {
+  gap: 10px;
+  padding: 16px;
+}
+.scouting .habit-body {
+  height: clamp(390px, calc(100dvh - 355px), 610px);
+}
+.scouting .habit-list button {
+  padding: 13px;
 }

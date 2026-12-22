@@ -88,6 +88,14 @@ try {
   assert.match(await page.locator('.mapSwitch').innerText(), /Mirage\s+Example/)
   assert.equal(await round.innerText(), '6')
   await checkLayout(page, wide)
+  await page.getByTitle('Collapse sidebar').click()
+  await checkLayout(page, wide)
+  await page.getByTitle('Expand sidebar').click()
+  await page.getByRole('button', { name: 'Scouting brief', exact: true }).click()
+  await page.locator('.brief-summary article').first().waitFor()
+  await page.getByRole('button', { name: 'Demo library', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Demo library' }).waitFor()
+  await page.getByRole('button', { name: '2D Viewer', exact: true }).click()
   await page.keyboard.press('z')
   assert.equal(await page.getByLabel('Playback speed').inputValue(), '0.75')
   await page.keyboard.press('x')
@@ -266,9 +274,10 @@ try {
   await action('Reset overlay details').click()
   await action('View 8 overlays').click()
   await page.keyboard.down('Control')
-  await page.mouse.move(370, 230)
+  const area = await page.locator('.radar canvas').boundingBox()
+  await page.mouse.move(area.x + area.width * 0.1, area.y + area.height * 0.15)
   await page.mouse.down()
-  await page.mouse.move(1030, 580, { steps: 5 })
+  await page.mouse.move(area.x + area.width * 0.9, area.y + area.height * 0.85, { steps: 5 })
   await page.mouse.up()
   await page.keyboard.up('Control')
   await action('Invert').click()
@@ -310,9 +319,9 @@ try {
   await action('Analyst').click()
   await page.getByLabel('Analyst topic').selectOption('Site response')
   await action('Generate brief').click()
+  await page.locator('.brief-summary').filter({ hasText: 'Check the next approach' }).waitFor()
+  await action('View evidence').click()
   await page.locator('.scout-advice').filter({ hasText: 'Check the next approach' }).waitFor()
-  await page.locator('.brief-summary summary').click()
-  await page.locator('.brief-summary button').first().click()
   await action('Review hits').click()
   await exit.click()
   await action('Pattern finder').click()
@@ -635,8 +644,11 @@ async function checkLayout(page, { width, height }) {
   }
   assert.ok(radar?.width > 0 && Math.abs(radar.width - radar.height) < 1, `Square radar at ${size}`)
   assert.ok(
-    nav.bottom <= workspace.top && workspace.bottom <= timeline.top,
-    `Desktop panels stack at ${size}`,
+    nav.right <= workspace.left &&
+      nav.right <= timeline.left &&
+      workspace.bottom <= timeline.top &&
+      nav.height === height,
+    `Sidebar sits beside the viewer at ${size}`,
   )
   assert.ok(
     left.right < radar.left + radar.width / 2 && right.left > radar.left + radar.width / 2,

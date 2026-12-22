@@ -17,12 +17,12 @@
 .pf input {
   min-width: 0;
   max-width: 100%;
-  height: 32px;
+  height: 28px;
   border: 1px solid var(--input-line);
   background: var(--inset);
   color: var(--text);
   font: inherit;
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 0 9px;
 }
 :is(.round-search, .ob-stats, .pf) button:disabled {
@@ -39,15 +39,15 @@
 :is(.round-search-modes, .pf-tabs, .pf-heat-modes, .st-segment) {
   display: inline-flex;
   gap: 2px;
-  border-radius: 7px;
-  background: var(--inset);
-  padding: 3px;
+  border-radius: 3px;
+  background: transparent;
+  padding: 0;
 }
 :is(.round-search-modes, .pf-tabs, .pf-heat-modes, .st-segment) button {
   height: 27px;
-  padding: 0 12px;
+  padding: 0 8px;
   color: var(--dim);
-  border-radius: 5px;
+  border-radius: 3px;
   font-weight: 550;
 }
 :is(.round-search-modes, .pf-tabs, .pf-heat-modes, .st-segment) button[aria-pressed='true'] {
@@ -65,10 +65,10 @@
 .round-search-actions button,
 .pf-detail-actions button,
 .st-action {
-  background: var(--action);
-  border-radius: 6px;
-  height: 32px;
-  padding: 0 12px;
+  background: transparent;
+  border-radius: 3px;
+  height: 28px;
+  padding: 0 8px;
   font-weight: 600;
 }
 :is(.round-search-actions, .pf-detail-actions) button:first-child,
@@ -94,7 +94,7 @@
   padding: 0 10px;
   color: #c7c7c8;
   font-size: 12px;
-  border-radius: 6px;
+  border-radius: 3px;
   gap: 7px;
 }
 .analysisTools button:hover {

@@ -199,37 +199,6 @@ a:active,
   .shade {
     animation: fade 0.12s ease-out;
   }
-  .mapSwitch svg,
-  .play svg,
-  .icon svg,
-  .btn svg,
-  .toolbar svg,
-  .textBtn svg,
-  .tabs svg,
-  .ob-voice svg,
-  .sb-button svg {
-    transition: transform 0.15s ease-out;
-  }
-  .mapSwitch:hover svg {
-    transform: translateY(2px);
-  }
-  .play:hover svg,
-  .icon:hover:not(:disabled) svg,
-  .btn:hover:not(:disabled) svg,
-  .textBtn:hover svg,
-  .tabs button:hover svg,
-  .sb-button:hover svg,
-  .ob-voice button:hover svg {
-    transform: scale(1.09);
-  }
-  button:active:not(:disabled) svg,
-  a:active svg {
-    transform: scale(0.92) !important;
-  }
-  .btn:active:not(:disabled),
-  .play:active {
-    transform: scale(0.97);
-  }
   .health > div {
     transition: width 0.18s ease-out;
   }
