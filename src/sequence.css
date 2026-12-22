@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: clamp(246px, 36vh, 300px) 1fr;
   gap: 16px;
-  --zone: var(--lime);
+  --zone: var(--accent);
 }
 .seq .seq-map {
   width: 100%;
@@ -31,8 +31,8 @@
 .seq-line b {
   display: grid;
   place-items: center;
-  background: var(--lime);
-  color: #14200c;
+  background: var(--accent);
+  color: #19191a;
   border-radius: 50%;
   width: 18px;
   height: 18px;
@@ -62,7 +62,7 @@
   height: 31px;
   border-radius: 5px;
   padding: 0 10px;
-  background: #292f36;
+  background: #2d2d2e;
 }
 .seq-steps {
   height: clamp(116px, calc(36vh - 118px), 182px);
@@ -100,7 +100,7 @@
   min-width: 0;
 }
 .seq-steps input {
-  background: #20252b;
+  background: #232324;
   padding: 4px 8px;
   font-size: 12px;
   border: 0;

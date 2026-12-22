@@ -1,7 +1,7 @@
 .pl {
   font-size: 12px;
-  --dim: #a1aab5;
-  --inset: #121519;
+  --dim: #a7a7a8;
+  --inset: #141415;
 }
 .pl-line,
 .pl li {
@@ -15,13 +15,13 @@
   background: var(--inset);
   padding: 0 10px;
   height: 36px;
-  border: 1px solid #353b43;
+  border: 1px solid #39393a;
   border-radius: 6px;
   color: white;
   font: inherit;
 }
 .pl input::placeholder {
-  color: #939da9;
+  color: #9a9a9b;
 }
 .pl input.pl-title {
   background: none;
@@ -65,8 +65,8 @@
   background: #ffffff08;
 }
 .pl aside button[aria-pressed='true'] {
-  color: var(--lime);
-  background: #bafb6212;
+  color: var(--accent);
+  background: #eeeeef12;
 }
 .pl aside > small {
   display: block;
@@ -133,7 +133,7 @@
   transition: background 0.25s ease;
 }
 .pl li.added-clip {
-  background: #bafb6212;
+  background: #eeeeef12;
   border-radius: 6px;
 }
 .pl li + li {
@@ -150,19 +150,19 @@
 }
 .pl time {
   margin-left: auto;
-  color: var(--lime);
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .pl li input:not([hidden]) {
   display: block;
   width: 100%;
   height: 28px;
-  background: #1f242a;
+  background: #222223;
   margin-top: 6px;
   border-color: transparent;
 }
 .pl li input:hover {
-  border-color: #47515d;
+  border-color: #4e4e4f;
 }
 .pl-empty {
   display: flex;
@@ -176,7 +176,7 @@
 }
 .pl-empty svg,
 .pl-caption b {
-  color: var(--lime);
+  color: var(--accent);
 }
 .pl section > small {
   display: block;
@@ -198,8 +198,8 @@
   position: absolute;
   height: 10px;
   top: 22px;
-  background: #bafb6233;
-  border-right: 2px solid var(--lime);
+  background: #eeeeef33;
+  border-right: 2px solid var(--accent);
   pointer-events: none;
 }
 .hover-clock {
@@ -207,9 +207,9 @@
   top: -30px;
   transform: translateX(-50%);
   z-index: 9;
-  background: #252d35;
+  background: #2a2a2b;
   color: white;
-  border: 1px solid #49505a;
+  border: 1px solid #4e4e4f;
   border-radius: 5px;
   font: 600 12px/24px monospace;
   text-align: center;
@@ -235,7 +235,7 @@
   max-height: calc(100% - 135px);
   overflow: auto;
   font-size: 13px;
-  color: #b1bcc8;
+  color: #b8b8b9;
   line-height: 1.55;
   scrollbar-width: thin;
 }
@@ -247,7 +247,7 @@
 }
 :is(.present-notes, .present-feed) small {
   display: block;
-  color: #9daab9;
+  color: #a6a6a7;
   font-weight: 650;
   font-size: 11px;
   text-transform: uppercase;
@@ -275,16 +275,16 @@
   flex: none;
 }
 .present-notes article {
-  border-left: 2px solid var(--lime);
+  border-left: 2px solid var(--accent);
   padding: 10px 14px;
-  background: #bafb6209;
+  background: #eeeeef09;
   margin: 24px 0;
   overflow-wrap: anywhere;
   color: white;
   font-size: 15px;
 }
 .present-notes article b {
-  color: var(--lime);
+  color: var(--accent);
 }
 .present-notes p {
   margin: 6px 0;
@@ -297,7 +297,7 @@
   cursor: pointer;
 }
 .present-notes input {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 .present-feed button {
   display: grid;
@@ -315,7 +315,7 @@
   background: #ffffff09;
 }
 .present-feed time {
-  color: #8997a4;
+  color: #929293;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -326,8 +326,8 @@
   gap: 5px;
 }
 .clip-tools {
-  background: #20252b;
-  border: 1px solid #333b44;
+  background: #232324;
+  border: 1px solid #383839;
   border-radius: 7px;
   gap: 0;
   overflow: hidden;
@@ -337,15 +337,15 @@
   height: 28px;
   padding: 0 7px;
   font-size: 12px;
-  color: #d9e0e8;
+  color: #dededf;
 }
 .clip-tools button + button {
-  border-left: 1px solid #353d46;
+  border-left: 1px solid #3a3a3b;
 }
 .clip-tools button:hover:not(:disabled),
 .pl button[aria-pressed='true'] {
-  color: var(--lime);
-  background: #bafb6212;
+  color: var(--accent);
+  background: #eeeeef12;
 }
 .clip-tools button:disabled {
   opacity: 0.5;
@@ -361,7 +361,7 @@
 }
 .pl .clip-save {
   padding: 10px 12px;
-  background: #1a2934;
+  background: #232324;
   border-radius: 7px;
   margin-top: 12px;
   color: #95d5ff;
@@ -382,7 +382,7 @@
   flex: 0 0 36%;
 }
 .pl .pl-done {
-  border: 1px solid #38404a;
+  border: 1px solid #3d3d3e;
   border-radius: 50%;
   width: 23px;
   height: 23px;
@@ -400,7 +400,7 @@
 }
 .shortcuts strong {
   font-size: 12px;
-  color: var(--lime);
+  color: var(--accent);
 }
 .shortcuts section div {
   display: flex;
@@ -408,13 +408,13 @@
   align-items: center;
   min-height: 31px;
   font-size: 13px;
-  color: #c3ccd5;
+  color: #c9c9ca;
 }
 .shortcuts kbd {
-  background: #242a30;
+  background: #282829;
   padding: 3px 7px;
   border-radius: 5px;
-  border: 1px solid #363e46;
+  border: 1px solid #3b3b3c;
   color: white;
 }
 @media (max-width: 1350px) {

@@ -124,7 +124,7 @@ export default function Builder({
             {track(plan, slot)
               .slice(1)
               .map(({ point: [x, y], at }) => (
-                <circle key={at} cx={x} cy={y} fill="var(--lime)" r="7" />
+                <circle key={at} cx={x} cy={y} fill="var(--accent)" r="7" />
               ))}
             {plan.cues.map((c, i) => {
               if (c.kind === 'Move') return null
@@ -181,7 +181,7 @@ export default function Builder({
                   <circle
                     r="19"
                     fill={i < plan.ct ? ct : tt}
-                    stroke={slot === i ? 'var(--lime)' : '#14191f'}
+                    stroke={slot === i ? 'var(--accent)' : '#14191f'}
                     strokeWidth="5"
                   />
                   <text textAnchor="middle" y="7" fill="#12171b">

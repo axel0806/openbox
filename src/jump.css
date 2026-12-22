@@ -5,13 +5,13 @@
   gap: 12px;
   width: 100%;
   padding: 10px 12px;
-  color: #b5c2cf;
+  color: #bdbdbe;
 }
 .quick > div:first-child {
-  background: #121519;
-  border: 1px solid #57644c;
+  background: #141415;
+  border: 1px solid #5c5c5d;
   border-radius: 8px;
-  color: var(--lime);
+  color: var(--accent);
 }
 .quick input {
   background: transparent;
@@ -41,20 +41,20 @@
   white-space: nowrap;
 }
 .quick small {
-  color: #a1adba;
+  color: #a9a9aa;
   font-size: 11.5px;
 }
 .quick button:hover {
-  background: #262c33;
+  background: #2a2a2b;
 }
 .quick button[aria-current='true'] {
-  background: #bafb6212;
-  color: var(--lime);
+  background: #eeeeef12;
+  color: var(--accent);
 }
 .quick p {
   font-size: 13px;
   padding: 12px;
-  color: #bac4ce;
+  color: #c1c1c2;
 }
 .quick button svg,
 .quick small {

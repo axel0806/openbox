@@ -41,7 +41,7 @@ try {
       'Includes Node ' + process.version + ' and the Openbox parser. Local testing only.',
     ].join('\r\n'),
   )
-  const zip = resolve('release', 'Openbox-Windows-x64.zip')
+  const zip = resolve('release', 'Openbox-Monochrome-Windows-x64.zip')
   execFileSync('tar.exe', ['-a', '-cf', join(staging, 'bundle.zip'), '-C', staging, 'Openbox'], {
     windowsHide: true,
   })

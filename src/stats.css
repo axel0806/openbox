@@ -65,7 +65,7 @@
   border-bottom: 2px solid transparent;
 }
 .st-nav button[aria-pressed='true'] {
-  color: var(--lime);
+  color: var(--accent);
   border-color: currentColor;
 }
 .st-metrics,
@@ -108,7 +108,7 @@
 .st-result-row button,
 .st-duels button,
 .st-bar {
-  color: #c3ccd5;
+  color: #c9c9ca;
 }
 .st-panel header {
   margin-bottom: 9px;
@@ -138,11 +138,11 @@
 }
 [data-side='CT'] .st-side,
 .st-side[data-side='CT'] {
-  color: #81bdff;
+  color: #8dbbe6;
 }
 [data-side='T'] .st-side,
 .st-side[data-side='T'] {
-  color: #ffc270;
+  color: #e7b577;
 }
 .st-duels {
   gap: 4px 16px;
@@ -159,7 +159,7 @@
   color: var(--dim);
 }
 .st-segment:not(.st-side-filter) {
-  background: #20242a;
+  background: #232324;
   padding: 2px;
 }
 .st-panel .st-segment button {
@@ -181,21 +181,21 @@
   height: 5px;
   border: none;
   border-radius: 4px;
-  background: #30353d;
-  --bar: #abdd6e;
+  background: #343435;
+  --bar: #8cc7ab;
   overflow: hidden;
 }
 .st-result-row meter {
   height: 8px;
 }
 .ob-stats meter[data-color='CT'] {
-  --bar: #81bdff;
+  --bar: #8dbbe6;
 }
 .ob-stats meter[data-color='T'] {
-  --bar: #ffc270;
+  --bar: #e7b577;
 }
 .ob-stats meter::-webkit-meter-bar {
-  background: #30353d;
+  background: #343435;
   border: none;
   height: 100%;
 }
@@ -215,7 +215,7 @@
   margin-right: 3%;
 }
 .st-text-button {
-  color: var(--lime);
+  color: var(--accent);
   margin-top: 7px;
 }
 .st-empty,
@@ -255,15 +255,15 @@
 .st-table thead th {
   position: sticky;
   top: 0;
-  background: #252931;
-  color: #bbc4cd;
+  background: #282829;
+  color: #c1c1c2;
 }
 .st-table th:first-child {
   text-align: left;
   padding-left: 12px;
 }
 .st-table th[aria-sort] {
-  color: var(--lime);
+  color: var(--accent);
 }
 .st-table th button {
   gap: 3px;
@@ -313,7 +313,7 @@
   width: 45px;
 }
 .st-outcome[data-result='Win'] {
-  color: var(--lime);
+  color: var(--accent);
 }
 .st-outcome[data-result='Loss'] {
   color: #ff978b;

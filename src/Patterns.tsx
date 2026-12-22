@@ -71,7 +71,7 @@ const GROUPS_PER_PAGE = 4
 const THROWS_PER_PAGE = 6
 const OVERLAY_LIMIT = 8
 const AREA_RADIUS = 34
-const AREA_COLORS = { origin: '#bafb62', landing: '#ffb371' }
+const AREA_COLORS = { origin: '#eeeeef', landing: '#e7b577' }
 const TOLERANCES = [
   [65, 'Tight'],
   [110, 'Standard'],
@@ -166,7 +166,7 @@ function drawThrow(
   emphasis: 'background' | 'group' | 'selected',
 ) {
   const path = row.path.map((point) => toRadar(point, meta))
-  ctx.strokeStyle = emphasis === 'selected' ? '#eaffc4' : emphasis === 'group' ? '#bafb62' : '#9aafbe'
+  ctx.strokeStyle = emphasis === 'selected' ? '#ffffff' : emphasis === 'group' ? '#eeeeef' : '#9aafbe'
   ctx.lineWidth = emphasis === 'selected' ? 5 : 3
   ctx.globalAlpha = emphasis === 'selected' ? 1 : emphasis === 'group' ? 0.38 : 0.23
   ctx.beginPath()

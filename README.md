@@ -2,6 +2,8 @@
 
 # Openbox
 
+This is the **Monochrome** desktop edition. It uses neutral surfaces and white playback controls, with blue and amber reserved for the two sides. The original theme remains on `master`. Both editions use the same local workspace format.
+
 Openbox is a local Counter-Strike 2 demo viewer for reviewing rounds, player positions, utility, and team communications.
 
 ## Windows preview
@@ -83,7 +85,7 @@ Export a playlist as JSON and send it separately to your teammates. It contains 
 
 ### Listen to in-game comms
 
-Open **Voice comms → Enable voice** on a demo with recorded player audio. Choose a team or individual speakers, adjust volume or click a call to play from just before it. **Review conversations** builds a queue from that match's filtered rounds, with a lead-in and follow-through. You can save the queue in Playlists. A lime dot indicates recorded voice in this round and a blue strip marks activity when enabled. The speaker selection follows the selected Steam IDs across side changes. An attached track is paused while in-game voice is enabled. Re-enable in-game voice after switching matches or reloading.
+Open **Voice comms → Enable voice** on a demo with recorded player audio. Choose a team or individual speakers, adjust volume or click a call to play from just before it. **Review conversations** builds a queue from that match's filtered rounds, with a lead-in and follow-through. You can save the queue in Playlists. A white dot indicates recorded voice in this round and a blue strip marks activity when enabled. The speaker selection follows the selected Steam IDs across side changes. An attached track is paused while in-game voice is enabled. Re-enable in-game voice after switching matches or reloading.
 
 The local parser stores compressed voice packets and roster IDs in the v5 demo cache. Existing demos reparse once. Treat the cache as private. JSON workspace and playlist exports omit the audio, though notes can include player names. Use a current desktop Chromium browser with WebCodecs Opus support. Only playable rounds after freeze time are captured. The parser accepts raw Opus and supported Steam Voice Opus frames associated with roster players. It skips casters, unknown speakers and unsupported packets. Limits are 20,000 packets per round, 300,000 packets or 64 MiB per demo. Packet timestamps are approximate. Matchmaking demos often lack voice, and external TeamSpeak or Discord audio needs a separate recording.
 
@@ -148,7 +150,7 @@ Scrub the recording, nudge by 100 ms and use **Listen** to audition up to four s
 
 ## Tests
 
-On Windows x64, `npm run package:windows` builds `release/Openbox-Windows-x64.zip` from an explicit list of application files. With Playwright Chromium installed, `node tests/portable.mjs` verifies the extracted package in a temporary directory, including browser migration and voice recovery. Set `OPENBOX_TEST_DEMO` to a complete demo to exercise the packaged parser.
+On Windows x64, `npm run package:windows` builds `release/Openbox-Monochrome-Windows-x64.zip` from an explicit list of application files. With Playwright Chromium installed, `node tests/portable.mjs` verifies the extracted package in a temporary directory, including browser migration and voice recovery. Set `OPENBOX_TEST_DEMO` to a complete demo to exercise the packaged parser.
 
 Run `npm test` for the local API integration suite. To include an upload and parse of a complete CS2 demo, set `OPENBOX_TEST_DEMO` to the path of a local `.dem`, `.dem.gz`, or `.dem.zst` before running the suite. Tests import a copy into a temporary library and read the supplied file in place.
 

@@ -13,7 +13,7 @@
   color: var(--dim);
 }
 .scout-head input {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 .scout-layout {
   display: grid;
@@ -54,7 +54,7 @@
   color: var(--dim);
 }
 .scout-list button[aria-pressed='true'] {
-  color: var(--lime);
+  color: var(--accent);
   background: var(--accent-bg);
 }
 .scout-list i {
@@ -62,10 +62,10 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  background: #a7bac44a;
+  background: #b2b2b34a;
 }
 .scout-list button[aria-pressed='true'] i {
-  background: var(--lime);
+  background: var(--accent);
 }
 .scout-detail {
   padding: 16px;
@@ -95,8 +95,8 @@
   transform: translate(-50%, -50%);
   white-space: nowrap;
   pointer-events: none;
-  color: #f1f5f8;
-  background: #11171abd;
+  color: #f4f4f5;
+  background: #151516bd;
   font-size: 10px;
   font-weight: 550;
   padding: 2px 4px;

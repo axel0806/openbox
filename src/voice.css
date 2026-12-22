@@ -1,7 +1,7 @@
 .ob-voice {
   display: grid;
   gap: 14px;
-  color: #eef0f2;
+  color: #efeff0;
   font:
     400 13px/1.5 'Inter Variable',
     Inter,
@@ -10,7 +10,7 @@
 
 .ob-voice p {
   margin: 0;
-  color: #b1b8c0;
+  color: #b6b6b7;
 }
 
 .ob-voice__track,
@@ -24,13 +24,13 @@
 
 .ob-voice__track {
   padding: 12px;
-  background: #191c20;
-  border: 1px solid #34383e;
+  background: #1b1b1c;
+  border: 1px solid #373738;
   border-radius: 8px;
 }
 
 .ob-voice__sync {
-  border-top: 1px solid #34383e;
+  border-top: 1px solid #373738;
   padding-top: 10px;
 }
 
@@ -43,7 +43,7 @@
 
 .ob-voice__track-icon,
 .ob-voice__download {
-  color: var(--lime);
+  color: var(--accent);
 }
 
 .ob-voice__name {
@@ -59,9 +59,9 @@
 .ob-voice select {
   min-height: 34px;
   padding: 5px 9px;
-  border: 1px solid #34383e;
+  border: 1px solid #373738;
   border-radius: 6px;
-  background: #191c20;
+  background: #1b1b1c;
   color: inherit;
   font: inherit;
 }
@@ -86,11 +86,11 @@
 }
 
 .ob-voice button:hover:enabled {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 
 .ob-voice :is(button, input, select, a):focus-visible {
-  outline: 2px solid var(--lime);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -105,7 +105,7 @@
 }
 
 .ob-voice button.ob-voice__accent {
-  color: var(--lime);
+  color: var(--accent);
 }
 
 .ob-voice input[type='number'],
@@ -118,12 +118,12 @@
 }
 
 .ob-voice__help {
-  border-top: 1px solid #34383e;
+  border-top: 1px solid #373738;
   padding-top: 12px;
 }
 
 .ob-voice__help code {
-  color: #eef0f2;
+  color: #efeff0;
   white-space: nowrap;
 }
 
@@ -136,7 +136,7 @@
 }
 .audio-preview .wave {
   position: relative;
-  background: #0f1216;
+  background: #111112;
   height: 48px;
   overflow: hidden;
   border-radius: 6px;
@@ -153,26 +153,26 @@
 .audio-preview input {
   appearance: none;
   cursor: ew-resize;
-  background: linear-gradient(#697782, #697782) center/100% 1px no-repeat;
+  background: linear-gradient(#727273, #727273) center/100% 1px no-repeat;
 }
 .audio-preview input::-webkit-slider-thumb {
   appearance: none;
-  background: var(--lime);
+  background: var(--accent);
   width: 3px;
   height: 48px;
 }
 .audio-preview input::-moz-range-thumb {
-  background: var(--lime);
+  background: var(--accent);
   border: 0;
   width: 3px;
   height: 48px;
 }
 .audio-preview .wave:focus-within {
-  outline: 2px solid var(--lime);
+  outline: 2px solid var(--accent);
 }
 .audio-preview small {
   margin-left: auto;
-  color: #b1b8c0;
+  color: #b6b6b7;
 }
 .audio-preview button {
   font-size: 12px;
@@ -183,22 +183,22 @@
   gap: 10px;
   padding: 14px;
   margin-bottom: 16px;
-  background: #151c21;
-  border: 1px solid #35444d;
+  background: #19191a;
+  border: 1px solid #3e3e3f;
   border-radius: 9px;
-  color: #e7edf3;
+  color: #ebebec;
   font-size: 13px;
 }
 .embedded p,
 .voice-priority {
   font-size: 12px;
   line-height: 1.55;
-  color: #adbcc6;
+  color: #b6b6b7;
   margin: 0;
 }
 .voice-priority {
   margin-bottom: 14px;
-  color: var(--lime);
+  color: var(--accent);
 }
 .embedded strong {
   flex: 1;
@@ -215,17 +215,17 @@
   overflow-wrap: anywhere;
 }
 .embedded button {
-  border: 1px solid #384752;
-  background: #202931;
+  border: 1px solid #414142;
+  background: #262627;
 }
 .embedded button:hover {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .embedded .ob-voice__accent {
-  color: var(--lime);
+  color: var(--accent);
 }
 .embedded input {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 .embedded input[type='range'] {
   flex: 1;
@@ -253,7 +253,7 @@
   overflow: auto;
 }
 .voice-dot {
-  background: var(--lime);
+  background: var(--accent);
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -268,13 +268,13 @@
   border-radius: 2px;
 }
 .player.live-speaker {
-  box-shadow: inset 3px 0 var(--lime);
-  background: #bbff6012;
+  box-shadow: inset 3px 0 var(--accent);
+  background: #ffffff12;
   opacity: 1;
 }
 .live-speaker .row strong,
 .live-call {
-  color: var(--lime);
+  color: var(--accent);
 }
 .live-call {
   font-size: 14px;

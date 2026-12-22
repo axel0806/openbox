@@ -1,7 +1,7 @@
 .collection,
 .recovery {
-  --dim: #a1aab5;
-  --inset: #121519;
+  --dim: #a7a7a8;
+  --inset: #141415;
   font-size: 12px;
   color-scheme: dark;
   font-variant-numeric: tabular-nums;
@@ -25,7 +25,7 @@
   padding: 0 10px;
   justify-content: start;
   gap: 8px;
-  color: #c0c8d1;
+  color: #c5c5c6;
   border-radius: 5px;
   font-weight: 550;
 }
@@ -35,8 +35,8 @@
   background: #ffffff08;
 }
 .collection aside button[aria-pressed='true'] {
-  color: var(--lime);
-  background: #bafb6212;
+  color: var(--accent);
+  background: #eeeeef12;
 }
 .collection aside button span,
 .lib-open :is(strong, small) {
@@ -78,7 +78,7 @@
 .lib-tools label {
   flex: 1;
   background: var(--inset);
-  border: 1px solid #353b43;
+  border: 1px solid #39393a;
   border-radius: 6px;
   padding: 0 10px;
   color: var(--dim);
@@ -96,14 +96,14 @@
   width: auto;
 }
 .lib-tools label:focus-within {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .collection .lib-tools select,
 .collection .lib-edit input {
   font-size: 12px;
   background: var(--inset);
   color: var(--text);
-  border: 1px solid #353b43;
+  border: 1px solid #39393a;
   height: 36px;
   padding: 0 9px;
   width: auto;
@@ -132,7 +132,7 @@
 .lib-row .lib-tags,
 .lib-open:hover strong,
 .lib-open > svg:last-child {
-  color: var(--lime);
+  color: var(--accent);
 }
 .lib-open {
   min-width: 0;
@@ -199,7 +199,7 @@
   height: 39px;
   padding: 0 10px;
   color: var(--dim);
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 .recovery-row strong,
 .recovery .lib-tools strong {

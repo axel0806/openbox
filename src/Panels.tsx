@@ -1,6 +1,6 @@
 import { Collection } from './Library'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CloudDownload, Shield, Skull, Upload, X, Plus, Users, Filter } from 'lucide-react'
+import { CloudDownload, Skull, Upload, X, Plus, Users, Filter } from 'lucide-react'
 import {
   type Round,
   anchorTime,
@@ -23,9 +23,11 @@ import {
 export function Logo({ team }: { team: string }) {
   const slug = team.toLowerCase().match(/furia|spirit|vitality|g2/)?.[0]
   return slug ? (
-    <img className={'logo ' + slug} src={'/teams/' + slug + '.svg'} />
+    <img className={'logo ' + slug} alt={team} src={'/teams/' + slug + '.svg'} />
   ) : (
-    <Shield className="logo" />
+    <span className="team-code" title={team}>
+      {team.slice(0, 3).toUpperCase()}
+    </span>
   )
 }
 export function Gear({ name }: { name: string }) {

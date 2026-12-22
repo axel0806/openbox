@@ -28,7 +28,7 @@
   position: relative;
   aspect-ratio: 1;
   border-radius: 8px;
-  background: #101419;
+  background: #131314;
   overflow: hidden;
 }
 .build-board img,
@@ -46,7 +46,7 @@
   font-size: 22px;
   font-weight: 700;
   paint-order: stroke;
-  stroke: #14181a;
+  stroke: #161617;
   stroke-width: 4px;
 }
 .build-board .build-player text:first-of-type {
@@ -73,7 +73,7 @@
 }
 .builder select {
   color: var(--sb-text);
-  background: #121519;
+  background: #141415;
   border: 1px solid var(--sb-border);
   border-radius: 6px;
   min-width: 0;
@@ -85,14 +85,14 @@
   flex: 1;
 }
 .builder input {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 .build-line time {
   min-width: 46px;
 }
 .build-tools {
   border-radius: 7px;
-  background: #111417;
+  background: #131314;
   padding: 3px;
   gap: 1px;
 }
@@ -101,18 +101,18 @@
   border-radius: 5px;
   font-size: 12px;
   flex: 1;
-  color: #afb9c5;
+  color: #b6b6b7;
 }
 .build-tools button[aria-pressed='true'] {
-  color: var(--lime);
-  background: #2a3238;
+  color: var(--accent);
+  background: #2f2f30;
 }
 .build-tools button:hover,
 .build-cues button:hover {
   background: #ffffff0b;
 }
 .build-cues {
-  background: #13161a;
+  background: #151516;
   border-radius: 8px;
   overflow: auto;
   flex: 1;
@@ -141,7 +141,7 @@
   text-overflow: ellipsis;
 }
 .build-cues .picked b {
-  color: var(--lime);
+  color: var(--accent);
 }
 .build-cues time {
   width: 45px;

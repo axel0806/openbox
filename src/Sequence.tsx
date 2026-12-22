@@ -101,7 +101,7 @@ export default function SequenceBuilder({
             <polyline
               points={points.map((p) => p.pt.join(',')).join(' ')}
               fill="none"
-              stroke="var(--lime)"
+              stroke="var(--accent)"
               strokeWidth={4}
               strokeDasharray="9 10"
             />
@@ -111,8 +111,8 @@ export default function SequenceBuilder({
                 cx={pt[0]}
                 cy={pt[1]}
                 r={r}
-                fill="#bafb6222"
-                stroke="var(--lime)"
+                fill="#eeeeef22"
+                stroke="var(--accent)"
                 strokeWidth={4}
               />
             ))}

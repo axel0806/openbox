@@ -45,9 +45,9 @@ function Base({ map, lower }: { map: string; lower: boolean }) {
         const site = red > g * 1.35 && red > 115
         const level = 0.45 * red + 0.38 * g + 0.17 * b
         const v = edge ? 142 : Math.min(149, Math.max(26, (level - 74) * 1.45 + 66))
-        d[i] = site ? 226 : v - 6
-        d[i + 1] = site ? 155 : v + 2
-        d[i + 2] = site ? 84 : v + 12
+        d[i] = site ? 171 : v
+        d[i + 1] = site ? 163 : v
+        d[i + 2] = site ? 149 : v + 2
         if (a < 160) d[i + 3] = a * 0.3
       }
       ctx.putImageData(pixels, 0, 0)
@@ -362,7 +362,7 @@ export function Radar({
               key={i}
               points={e.Path!.map(xy).join(' ')}
               fill="none"
-              stroke={focus === e ? '#c0fc61' : r.Players.indexOf(e.Player) < r.CT ? ct : tt}
+              stroke={focus === e ? '#fafafa' : r.Players.indexOf(e.Player) < r.CT ? ct : tt}
               strokeDasharray="7 6"
               strokeWidth={focus === e ? 4 : 2.5}
               opacity={focus === e ? 1 : 0.72}

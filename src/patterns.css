@@ -69,7 +69,7 @@
   width: 29px;
   height: 29px;
   border-radius: 5px;
-  background: #272c32;
+  background: #2a2a2b;
 }
 .pf-reset,
 .pf-area-control button {
@@ -94,13 +94,13 @@
   margin-bottom: 5px;
 }
 .pf-area-control {
-  background: #23282f;
+  background: #262627;
   border-radius: 5px;
   gap: 0;
-  --area: var(--lime);
+  --area: var(--accent);
 }
 .pf-area-landing {
-  --area: #ffb371;
+  --area: #e7b577;
 }
 .pf-area-active,
 .pf-area-control i {
@@ -112,10 +112,10 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--area, var(--lime));
+  background: var(--area, var(--accent));
 }
 .pf-landing-dot {
-  --area: #ffb371;
+  --area: #e7b577;
 }
 .pf-radar {
   position: relative;
@@ -198,9 +198,9 @@
 }
 .pf-groups button[aria-pressed='true'],
 .pf-throw-active {
-  color: var(--lime);
+  color: var(--accent);
   background: var(--accent-bg);
-  box-shadow: inset 2px 0 var(--lime);
+  box-shadow: inset 2px 0 var(--accent);
 }
 .pf-grenade-icon {
   width: 20px;
@@ -257,14 +257,14 @@
   font-weight: 650;
 }
 .pf-ct {
-  color: #81bdff;
+  color: #8dbbe6;
 }
 .pf-t {
-  color: #ffc270;
+  color: #e7b577;
 }
 .pf-jump {
   background: none;
-  color: #b1bac5;
+  color: #b7b7b8;
 }
 .pf-details > .pf-pager {
   margin-top: 5px;

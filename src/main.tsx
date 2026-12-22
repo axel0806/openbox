@@ -133,7 +133,7 @@ function App() {
     [zoom, setZoom] = useState(1),
     [reset, rescan] = useState(0)
   const [tool, setTool] = useState<Tool>('pan'),
-    [color, ink] = useState('#c0fc61'),
+    [color, ink] = useState('#fafafa'),
     [drawings, write] = useState<Record<string, Stroke[]>>(() => read('drawings', {}))
   const [notes, setNotes] = useState<Record<string, Pin[]>>(() => read('pins', {})),
     [pin, place] = useState<Vec | null>(null)
@@ -631,7 +631,7 @@ function App() {
   if (!r)
     return (
       <main className="loading">
-        <img src="/mark.svg" />
+        <img src="/mark.svg?v=2" alt="" />
         {status}
         {!busy && (
           <button className="btn" onClick={() => location.reload()}>
@@ -668,8 +668,8 @@ function App() {
     <main className={present ? 'app presenting' : 'app'}>
       <nav>
         <div className="brand">
-          <img src="/mark.svg" />
-          <b>OPENBOX</b>
+          <img src="/mark.svg?v=2" alt="" />
+          <b>Openbox</b>
         </div>
         <div className="tabs">
           <button

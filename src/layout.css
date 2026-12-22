@@ -10,7 +10,7 @@
 .busy {
   position: fixed;
   inset: 0;
-  background: #05060999;
+  background: #06060799;
   z-index: 20;
   backdrop-filter: blur(4px);
   padding: 16px;
@@ -19,10 +19,10 @@
   max-width: 100%;
   max-height: calc(100dvh - 32px);
   overflow: auto;
-  border: 1px solid #373c43;
+  border: 1px solid #3a3a3b;
   border-radius: 14px;
   padding: 20px;
-  background: #191c20;
+  background: #1b1b1c;
   box-shadow: 0 12px 70px #0008;
 }
 .dialog > header {
@@ -48,8 +48,8 @@ h2 {
 .stack code,
 .search {
   border-radius: 7px;
-  border: 1px solid #393e46;
-  background: #111418;
+  border: 1px solid #3d3d3e;
+  background: #131314;
   padding: 10px;
   width: 100%;
 }
@@ -79,7 +79,7 @@ h2 {
 .stack input,
 .stack textarea,
 .stack select {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 .stack .row {
   justify-content: space-between;
@@ -91,7 +91,7 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .fields label {
-  color: #c5ccd3;
+  color: #cacacb;
   font-size: 12px;
 }
 .gridrounds {
@@ -108,22 +108,22 @@ h2 {
   align-items: center;
   gap: 7px;
   padding: 22px;
-  border: 1px dashed #49505a;
+  border: 1px dashed #4e4e4f;
   border-radius: 10px;
   cursor: pointer;
-  background: #15181c;
+  background: #171718;
 }
 .drop:hover {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .drop svg,
 .list button > svg:last-child,
 .noteRow small {
-  color: var(--lime);
+  color: var(--accent);
 }
 .drop span {
   font-size: 12px;
-  color: #a6aeb9;
+  color: #acacad;
 }
 .search,
 .stack summary,
@@ -141,7 +141,7 @@ h2 {
   min-width: 0;
 }
 .search:focus-within {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .list {
   max-height: 35dvh;
@@ -174,7 +174,7 @@ h2 {
 }
 .stack summary {
   cursor: pointer;
-  color: #c4cbd2;
+  color: #c9c9ca;
   font-size: 12px;
 }
 .stack details p {
@@ -215,7 +215,7 @@ h2 {
   overflow-wrap: anywhere;
 }
 .busy svg {
-  color: var(--lime);
+  color: var(--accent);
   animation: spin 1s linear infinite;
 }
 @keyframes spin {
@@ -229,7 +229,7 @@ h2 {
   left: 50%;
   transform: translateX(-50%);
   padding: 15px;
-  background: #2c2424;
+  background: #282829;
   color: #ffcdc6;
   border: 1px solid #724634;
   border-radius: 8px;
@@ -370,7 +370,7 @@ h2 {
     top: 61px;
     transform: none;
     width: min(237px, 47vw);
-    background: #191d22;
+    background: #1c1c1d;
     z-index: 10;
   }
   .mobileTeams .roster,

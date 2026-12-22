@@ -27,13 +27,13 @@
 }
 .round-search-input {
   background: var(--inset);
-  border: 1px solid #3c444b;
+  border: 1px solid #414142;
   border-radius: 7px;
   color: var(--dim);
   padding: 0 12px;
 }
 .round-search-input:focus-within {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .round-search-input input {
   flex: 1;
@@ -54,11 +54,11 @@
 .round-search-criteria span {
   border-radius: 5px;
   padding: 5px 8px;
-  background: #282d34;
-  color: #cbd2da;
+  background: #2b2b2c;
+  color: #d0d0d1;
 }
 .round-search-criteria span {
-  color: var(--lime);
+  color: var(--accent);
   background: var(--accent-bg);
 }
 .round-search-issue,
@@ -109,7 +109,7 @@
 }
 .round-search-score,
 .round-search-results button:hover strong {
-  color: var(--lime);
+  color: var(--accent);
 }
 .round-search-time {
   font-weight: 600;

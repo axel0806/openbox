@@ -11,7 +11,7 @@ const dir = await mkdtemp(join(tmpdir(), 'openbox-portable-'))
 const root = join(dir, 'Openbox')
 let browser, server
 try {
-  execFileSync('tar.exe', ['-xf', resolve('release/Openbox-Windows-x64.zip'), '-C', dir], {
+  execFileSync('tar.exe', ['-xf', resolve('release/Openbox-Monochrome-Windows-x64.zip'), '-C', dir], {
     windowsHide: true,
   })
   assert.ok(!(await readdir(root)).includes('.data'))
