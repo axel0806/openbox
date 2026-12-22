@@ -20,8 +20,7 @@
   gap: 19px;
   padding: 0 10px 14px;
   background: var(--canvas);
-  color: #f1f3f7;
-  --muted: #a3a3a3;
+  color: var(--text);
   border: 0;
   border-right: 1px solid var(--line);
   overflow: auto;
@@ -87,54 +86,6 @@
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
-.compact-sidebar .sidebar :is(span, strong, small) {
-  display: none;
-}
-.compact-sidebar .sidebar header {
-  flex-direction: column;
-  padding: 17px 0 0;
-  gap: 14px;
-}
-.compact-sidebar .sidebar button {
-  margin: 0;
-  justify-content: center;
-}
-.compact-sidebar .side-group + .side-group {
-  border-top: 1px solid var(--line);
-  padding-top: 13px;
-}
-.app .shade.docked {
-  left: var(--rail);
-  background: var(--canvas);
-  padding: 0;
-  backdrop-filter: none;
-  align-items: stretch;
-}
-.docked > .dialog {
-  border: 0;
-  border-radius: 0;
-  max-height: 100dvh;
-  width: 100% !important;
-  background: var(--panel);
-  box-shadow: none;
-  padding: 0 max(24px, calc((100% - 1150px) / 2)) 24px;
-  scrollbar-gutter: stable;
-}
-.docked > .dialog > header {
-  position: sticky;
-  top: 0;
-  background: var(--panel);
-  z-index: 12;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 18px;
-  min-height: 64px;
-}
-.docked > .dialog > header h2 {
-  font-size: 21px;
-}
-.docked .pf-top .pf-tabs button {
-  padding: 0 9px;
-}
 @media (max-width: 1190px) {
   .app:not(.presenting) {
     --rail: 158px;
@@ -147,13 +98,6 @@
   .sidebar header strong {
     font-size: 15px;
   }
-  .docked .pf-top {
-    flex-wrap: wrap;
-  }
-}
-.app .shade.docked,
-.docked > .dialog {
-  animation: none;
 }
 .pf-brief {
   display: grid;
@@ -171,4 +115,324 @@
 }
 .pf-brief > :is(.scouting, .pf-note) {
   grid-column: 1/-1;
+}
+.sidebar {
+  overflow-x: hidden !important;
+}
+.sidebar header,
+.sidebar button,
+.side-group {
+  min-width: 0;
+}
+.sidebar header {
+  position: relative;
+  white-space: nowrap;
+  min-height: 48px;
+}
+.sidebar header button {
+  position: absolute;
+  right: 0;
+  top: 20px;
+  background: var(--canvas);
+}
+.sidebar header img {
+  width: 21px;
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.sidebar :is(span, strong, small) {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sidebar button {
+  position: relative;
+  overflow: hidden;
+}
+.sidebar button[data-open]::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  width: 2px;
+  height: 5px;
+  background: var(--muted);
+}
+.sidebar button[data-open][aria-current]::before {
+  height: 13px;
+  background: var(--info-fg);
+}
+.compact-sidebar .sidebar :is(span, strong, small) {
+  opacity: 0;
+  transform: translateX(-9px);
+}
+.compact-sidebar .sidebar header {
+  min-height: 78px;
+}
+.compact-sidebar .sidebar header button {
+  top: 48px;
+  right: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.presenting) {
+    transition: grid-template-columns 0.29s cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+  .sidebar :is(span, strong, small) {
+    transition:
+      opacity 0.16s 0.08s,
+      transform 0.24s 0.05s;
+  }
+  .compact-sidebar .sidebar :is(span, strong, small) {
+    transition:
+      opacity 0.09s,
+      transform 0.15s;
+  }
+  .sidebar header,
+  .sidebar header button {
+    transition:
+      top 0.26s,
+      right 0.26s,
+      min-height 0.26s;
+  }
+  .tool-window {
+    animation: tool-in 0.16s ease-out;
+  }
+  @keyframes tool-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.99);
+    }
+  }
+}
+.desktop {
+  position: relative;
+  grid-area: 1/2;
+  min-height: 0;
+  min-width: 0;
+  pointer-events: none;
+  z-index: 12;
+  overflow: hidden;
+}
+.tool-window {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--panel);
+  border: 1px solid var(--input-line);
+  box-shadow: 0 12px 40px #0009;
+  border-radius: 6px;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  overflow: hidden;
+}
+.tool-window.front {
+  border-color: #ffffff30;
+}
+.tool-window.left,
+.tool-window.right {
+  width: 50%;
+  top: 0;
+  bottom: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.tool-window.left {
+  left: 0;
+}
+.tool-window.right {
+  right: 0;
+}
+.tool-window.full {
+  inset: 0;
+  border-radius: 0;
+}
+.tool-window > header {
+  display: flex;
+  align-items: center;
+  padding: 4px 5px 4px 14px;
+  background: var(--inset);
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.tool-window > header:active {
+  cursor: grabbing;
+}
+.tool-window h2 {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.tool-window.front h2 {
+  color: var(--text);
+}
+.tool-window > header button {
+  width: 29px;
+  height: 27px;
+  color: var(--muted);
+  border-radius: 3px;
+}
+.tool-window > header svg {
+  width: 15px;
+  height: 15px;
+}
+.tool-window > header button[aria-pressed='true'] {
+  color: var(--info-fg);
+}
+.tool-window > header button:hover {
+  background: #ffffff10;
+  color: white;
+}
+.tool-window > header button:last-child:hover {
+  background: #842831;
+}
+.tool-window > .dialog {
+  animation: none;
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px max(14px, calc((100% - 1150px) / 2));
+  scrollbar-width: thin;
+}
+.size-grip {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 15px;
+  height: 15px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 55%,
+    #666 56% 61%,
+    transparent 62% 72%,
+    #666 73% 78%,
+    transparent 79%
+  );
+}
+.workspace[data-split] {
+  width: 50%;
+}
+.workspace[data-split='left'] {
+  justify-self: end;
+}
+.workspace[data-split] .radar {
+  width: min(104cqw, calc(112cqh - 118px));
+  top: 50%;
+  left: 50%;
+}
+.workspace[data-split] .roster {
+  display: none;
+}
+.workspace[data-split] .teamToggle {
+  display: flex;
+}
+.workspace[data-split].mobileTeams .roster {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100cqh - 110px);
+  overflow: auto;
+  width: 45%;
+  top: 56px;
+  transform: none;
+  z-index: 10;
+}
+.workspace[data-split] .mapSwitch :is(img, small),
+.workspace[data-split] .score .logo {
+  display: none;
+}
+.workspace[data-split] .topActions .btn {
+  font-size: 0;
+  gap: 0;
+  padding: 4px;
+}
+.workspace[data-split] .score {
+  gap: 9px;
+}
+.workspace[data-split] .toolbar {
+  bottom: 8px;
+}
+.workspace[data-split] .toolbar .icon {
+  width: 24px;
+}
+.workspace[data-split] .drawing {
+  left: 6px;
+}
+.workspace[data-split] .viewtools {
+  right: 6px;
+}
+.tool-window .pf-top,
+.tool-window .pf-tabs,
+.tool-window .habit-tools {
+  flex-wrap: wrap;
+}
+@container (max-width:850px) {
+  .tool-window .pf-brief {
+    display: block;
+  }
+  .tool-window .pf-top {
+    margin-bottom: 8px;
+  }
+  .tool-window .pf-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tool-window .pf-filters label:first-child {
+    max-width: none;
+  }
+  .tool-window .brief-summary article {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 10px;
+    padding: 16px 0;
+  }
+  .tool-window .brief-counts {
+    grid-column: 2;
+    grid-template-columns: 1fr 1fr;
+    padding: 0;
+    gap: 6px 16px;
+  }
+  .tool-window .brief-counts small {
+    grid-column: 1/-1;
+  }
+  .tool-window .brief-meta,
+  .tool-window .lib-tools,
+  .tool-window .sb-toolbar,
+  .tool-window .prep-top,
+  .tool-window .round-search-actions,
+  .tool-window .round-search-resultbar,
+  .tool-window .st-segment {
+    flex-wrap: wrap;
+  }
+  .tool-window .pf-workspace,
+  .tool-window .collection,
+  .tool-window .prep-body,
+  .tool-window .sb-layout,
+  .tool-window .sb-detail-grid,
+  .tool-window .st-grid,
+  .tool-window .habit-body {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .tool-window .collection aside,
+  .tool-window .sb-list {
+    max-height: 128px;
+  }
+  .tool-window .st-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tool-window .habit-body > .habit-list,
+  .tool-window .habit-body section {
+    max-height: 420px;
+  }
+  .tool-window .pf {
+    --radar-size: min(390px, 85cqw);
+  }
 }

@@ -126,7 +126,6 @@ export function Roster({
 }
 
 export function Dialog({
-  docked = false,
   title,
   children,
   close,
@@ -134,7 +133,6 @@ export function Dialog({
 }: {
   title: string
   children: ReactNode
-  docked?: boolean
   close: () => void
   width?: number
 }) {
@@ -144,12 +142,7 @@ export function Dialog({
     if (!node.getClientRects().length) return
     const prev = document.activeElement as HTMLElement
     if (!node.contains(prev)) node.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
-    const covered = docked
-      ? Array.from(document.querySelectorAll<HTMLElement>('.app > .workspace,.app > .timeline'))
-      : []
-    for (const el of covered) el.inert = true
     const trap = (e: KeyboardEvent) => {
-      if (docked) return
       if (e.key !== 'Tab') return
       const items = Array.from(
         node.querySelectorAll<HTMLElement>(
@@ -167,13 +160,12 @@ export function Dialog({
     document.addEventListener('keydown', trap)
     return () => {
       document.removeEventListener('keydown', trap)
-      for (const el of covered) el.inert = false
-      if (!docked || !document.activeElement?.closest('.sidebar')) prev?.focus({ preventScroll: true })
+      prev?.focus({ preventScroll: true })
     }
-  }, [title, docked])
+  }, [title])
   return (
     <div
-      className={docked ? 'shade docked' : 'shade'}
+      className="shade"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close()
       }}
@@ -182,7 +174,7 @@ export function Dialog({
         ref={panel}
         className="dialog"
         role="dialog"
-        aria-modal={!docked}
+        aria-modal="true"
         aria-label={title}
         style={{ width }}
       >

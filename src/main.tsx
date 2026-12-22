@@ -88,6 +88,7 @@ import './layout.css'
 import './interaction.css'
 import './review.css'
 import './sidebar.css'
+import { ToolWindow, useDesktop } from './Desktop'
 
 const panelWidths: Record<string, number> = {
   'Match prep': 1100,
@@ -112,7 +113,10 @@ const analysisTools = [
   ['Search rounds', SearchIcon],
   ['Pattern finder', PatternIcon],
   ['Statistics', ChartNoAxesColumn],
+  ['Player report', Users],
 ] as const
+const windowNames = [...viewerTabs.slice(1), ...analysisTools].map(([title]) => String(title))
+
 const menus = ['Demo library', 'Import demo', 'Add match']
 const tools = [
   ['pan', MousePointer2, 'Select & pan (V)'],
@@ -249,8 +253,14 @@ function App() {
     [clips, overlay, clip, syncPoint, baseline],
   )
   const ref = useRef(false)
+  const desktop = useDesktop()
+  function dismiss(title: string) {
+    desktop.close(title)
+    if (title === 'Stratbook') setLineup(undefined)
+  }
   function close() {
-    setLineup(undefined)
+    if (!modal) desktop.minimize()
+    if (present) setLineup(undefined)
     show('')
     place(null)
     warn('')
@@ -259,8 +269,13 @@ function App() {
     play(false)
   }
   function open(s: string) {
-    pause()
-    show(s)
+    if (!present && windowNames.includes(s)) {
+      desktop.activate(s)
+      show('')
+    } else {
+      pause()
+      show(s)
+    }
     warn('')
     roster(false)
     if (menus.includes(s) || s === 'Voice comms' || s === 'Match prep' || s === 'Player report')
@@ -447,6 +462,8 @@ function App() {
     )
   }
   function load(game: Match, j = 0, t = 0) {
+    desktop.minimize()
+    setLineup(undefined)
     align('Start')
     restrict('')
     setVisibility(defaults)
@@ -530,11 +547,12 @@ function App() {
     save('position:' + m.id, { round: n, time })
     save('last', m.id)
   }, [m, n, time, playing])
+  const libraryOpen = desktop.panes.some((p) => p.title === 'Demo library' && !p.hidden)
   useEffect(() => {
-    if (!menus.includes(modal)) return
+    if (!menus.includes(modal) && !libraryOpen) return
     const id = setInterval(() => refresh().catch(() => {}), 10000)
     return () => clearInterval(id)
-  }, [modal])
+  }, [modal, libraryOpen])
   useEffect(() => {
     if (!playing || !r) return
     let id = 0,
@@ -570,6 +588,10 @@ function App() {
       if (e.key === 'Escape') {
         if (modal) {
           close()
+          return
+        }
+        if (!present && desktop.top) {
+          dismiss(desktop.top)
           return
         }
         close()
@@ -807,8 +829,7 @@ function App() {
       notes: ['Release ' + clock(e.Time) + ' · Landing ' + clock(e.Land), command].filter(Boolean).join('\n'),
     }
   }
-  const docked =
-    !present && [...viewerTabs, ...analysisTools, ['Player report']].some(([name]) => name === modal)
+
   const showOverlays = overlay.filter((k) => clips.some((c) => k === c.game.id + '/' + c.n))
   const chosen = selected >= 0 ? f.P[selected] : null
   const practice =
@@ -838,25 +859,25 @@ function App() {
           <div className="side-group" key={section}>
             <small>{section}</small>
             {items.map(([name, Icon]) => {
-              const active =
-                name === (modal === 'Player report' ? 'Statistics' : docked ? modal : '2D Viewer')
+              const active = name === (desktop.top ?? '2D Viewer')
               return (
                 <button
                   key={name}
                   title={name}
                   aria-label={name}
+                  data-open={desktop.panes.some((p) => p.title === name) || undefined}
                   aria-current={active ? 'page' : undefined}
                   onClick={() => {
                     if (name === '2D Viewer') {
-                      if (modal) close()
+                      if (desktop.top) desktop.minimize()
                       else {
                         setTool('pan')
                         pick(-1)
                         highlight(null)
                         resetView()
                       }
-                    } else if (name !== modal) {
-                      close()
+                    } else if (name === desktop.top) desktop.minimize(name)
+                    else {
                       open(name)
                     }
                   }}
@@ -873,7 +894,6 @@ function App() {
             aria-label="Import demo"
             title="Import demo"
             onClick={() => {
-              close()
               open('Import demo')
             }}
           >
@@ -884,7 +904,6 @@ function App() {
             aria-label="Viewer settings"
             title="Viewer settings"
             onClick={() => {
-              close()
               open('Viewer settings')
             }}
           >
@@ -893,7 +912,10 @@ function App() {
           </button>
         </div>
       </nav>
-      <section className={'workspace ' + (mobile ? 'mobileTeams' : '')}>
+      <section
+        data-split={present ? undefined : desktop.split}
+        className={'workspace ' + (mobile ? 'mobileTeams' : '')}
+      >
         <Radar
           {...{
             r,
@@ -1314,406 +1336,417 @@ function App() {
           />
         </Dialog>
       </div>
-      {modal && modal !== 'Voice comms' && (
-        <Dialog
-          docked={docked}
-          title={modal}
-          close={close}
-          width={panelWidths[modal] ?? (menus.includes(modal) ? 880 : 460)}
-        >
-          {modal === 'Quick jump' && (
-            <QuickJump
-              game={m}
-              round={n}
-              notes={allNotes}
-              open={open}
-              hidden={blind}
-              hide={() => {
-                toggleBlind()
-                close()
-              }}
-              present={() => {
-                presentMode(!present)
-                close()
-              }}
-              player={(i) => {
-                close()
-                if (i !== selected) select(i)
-              }}
-              jump={(j, t) => {
-                const target = clips.findIndex((c) => c.game === m && c.n === j)
-                if (target < 0) {
-                  close()
-                  warn('That round is hidden by the current filters. Use Shift + Q to change them.')
-                  return
-                }
-                change(target, clamp(t, m.Rounds[j].Duration))
-                close()
-              }}
-            />
-          )}
-          {modal === 'Match prep' && (
-            <Prep lib={lib} game={m} fetchGame={fetchMatch} review={reviewPlaylist} />
-          )}
-          {modal === 'Keyboard shortcuts' && (
-            <div className="shortcuts">
-              {[
-                [
-                  'Playback',
-                  'Space',
-                  'Play or pause',
-                  'Ctrl + K',
-                  'Quick jump',
-                  'F',
-                  'Presentation mode',
-                  '← / →',
-                  'Seek five seconds',
-                  'Shift + ← / →',
-                  'Seek one second',
-                  'J / K',
-                  'Previous or next round',
-                  'L',
-                  'Loop round or clip',
-                ],
-                [
-                  'Review',
-                  '[ / ]',
-                  'Mark clip start or end',
-                  '\\',
-                  'Clear selection',
-                  ', / .',
-                  'Previous or next event',
-                  'Shift + , / .',
-                  'Previous or next kill',
-                  'Q / Shift + Q',
-                  'Search or filter rounds',
-                ],
-                [
-                  'Radar',
-                  '1 – 9 / 0',
-                  'Select a player',
-                  'V / P',
-                  'Pan or draw',
-                  'A / O / C',
-                  'Arrow, circle or comment',
-                  'Ctrl + Z / Y',
-                  'Undo or redo drawing',
-                  'Esc',
-                  'Close or clear focus',
-                ],
-              ].map(([label, ...rows]) => (
-                <section key={label}>
-                  <strong>{label}</strong>
-                  {rows.map(
-                    (name, i) =>
-                      i % 2 === 0 && (
-                        <div key={name}>
-                          {rows[i + 1]}
-                          <kbd>{name}</kbd>
-                        </div>
-                      ),
-                  )}
-                </section>
-              ))}
-            </div>
-          )}
-          {modal === 'Backup & restore' && <Recovery />}
-          {modal === 'Playlists' && (
-            <Playlists
-              range={range}
-              clips={clips}
-              current={index}
-              time={time}
-              queue={queue}
-              onReview={reviewPlaylist}
-            />
-          )}
-          {menus.includes(modal) && (
-            <LibraryPanel
-              recovery={() => open('Backup & restore')}
-              lib={lib}
-              current={m.id}
-              open={choose}
-              upload={upload}
-              compare={modal === 'Add match'}
-            />
-          )}
-          {modal === 'Imported demos' && (
-            <div className="stack">
-              <p>Added {imports.length} demos to the library. Choose a demo to start reviewing.</p>
-              <div className="list">
-                {imports.map((d) => (
-                  <button key={d.id} onClick={() => choose(d)}>
-                    <FileVideo size={18} />
-                    <span>
-                      {d.name}
-                      <small>{Math.round(d.size / 1e6)} MB</small>
-                    </span>
-                    <ArrowUpRight size={16} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {modal === 'Stratbook' && (
-            <Stratbook
-              draft={snapshot}
-              lineup={lineup && lineupDraft(lineup)}
-              onLoad={restore}
-              onClose={close}
-            />
-          )}
-          {modal === 'Search rounds' && <Search {...analysis} time={time} />}
-          {(modal === 'Pattern finder' || modal === 'Scouting brief') && (
-            <Patterns
-              key={modal}
-              brief={modal === 'Scouting brief'}
-              {...analysis}
-              time={time}
-              focus={focus}
-            />
-          )}
-          {modal === 'Player report' && (
-            <Personal
-              game={m}
-              round={n}
-              slot={selected}
-              lib={lib}
-              fetchGame={async (id) => ({ ...(await api<Match>('demo?id=' + encodeURIComponent(id))), id })}
-              review={reviewPlaylist}
-            />
-          )}
-          {modal === 'Statistics' && (
-            <Stats
-              {...analysis}
-              player={r.Players[selected]}
-              report={(name) => {
-                pick(r.Players.indexOf(name))
-                open('Player report')
-              }}
-            />
-          )}
-          {modal === 'Round filters' && (
-            <FilterPanel
-              games={games}
-              initial={filters}
-              apply={(form) => {
-                setFilters(form)
-                change(0)
-                close()
-              }}
-            />
-          )}
-          {modal === 'Multi-view' && (
-            <MultiPanel
-              syncPoint={syncPoint}
-              align={align}
-              side={ghostSide}
-              visibility={visibility}
-              setVisibility={setVisibility}
-              utility={layers.utility}
-              clearSolo={() => isolate('')}
-              restrict={restrict}
-              current={key}
-              available={compared.length}
-              selectAll={compare}
-              jump={() => {
-                if (baseline !== undefined) {
-                  seek(Math.max(0, baseline - 3))
-                  close()
-                }
-              }}
-              games={games}
-              filters={filters}
-              active={showOverlays.filter((k) => k !== key)}
-              toggle={(k) => compare(overlay.includes(k) ? overlay.filter((x) => x !== k) : [...overlay, k])}
-              done={close}
-              add={() => open('Add match')}
-              remove={(id) => {
-                setGames(games.filter((g) => g.id !== id))
-                compare(overlay.filter((k) => !k.startsWith(id + '/')))
-                change(0)
-              }}
-            />
-          )}
-          {(modal === 'Open in CS2' || modal === 'Practice position') && command && (
-            <div className="stack">
-              {modal === 'Practice position' ? (
-                <p>
-                  {mapName(m.Map)} · {chosen ? r.Players[selected] : focus?.Player} · R{n + 1}. Paste into the
-                  console on a practice server with position commands enabled.{' '}
-                  {chosen
-                    ? 'Uses the sampled player position.'
-                    : 'Uses the thrower’s position and aim at grenade release.'}{' '}
-                  Movement, crouch and jump timing need to be recreated manually.
-                </p>
-              ) : (
-                <p>
-                  Round {n + 1} · {clock(time)} elapsed. Launch via Steam, or paste this command into the CS2
-                  console if the game is already running.
-                </p>
-              )}
-              <code>{command}</code>
-              <div className="actions">
-                <button
-                  className="btn"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(command)
-                      copy(true)
-                    } catch {
-                      warn('Select the displayed command and copy it manually.')
-                    }
-                  }}
-                >
-                  {copied ? <Check size={16} /> : <Copy size={16} />}
-                  {copied ? 'Copied' : 'Copy command'}
-                </button>
-                {modal === 'Open in CS2' && (
-                  <a
-                    className="btn primary"
-                    href={'steam://run/730//' + encodeURIComponent('+' + command) + '/'}
-                  >
-                    Launch CS2 <ArrowUpRight size={16} />
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
-          {modal === 'Comments' && (
-            <div className="stack">
-              <button
-                className="btn primary"
-                onClick={() => {
-                  close()
-                  setTool('pin')
-                }}
+      {!present && (
+        <div className="desktop">
+          {desktop.panes
+            .slice()
+            .sort((a, b) => windowNames.indexOf(a.title) - windowNames.indexOf(b.title))
+            .map((pane) => (
+              <ToolWindow
+                key={pane.title + '/' + m.id + (pane.title === 'Stratbook' && lineup ? lineup.Time : '')}
+                pane={pane}
+                desktop={desktop}
+                width={panelWidths[pane.title] ?? 930}
+                onClose={() => dismiss(pane.title)}
               >
-                <MessageSquarePlus size={16} />
-                Pin a comment on the map
-              </button>
-              {!allNotes.length && (
-                <p>No comments on this demo yet. Choose a position to save a note at the current time.</p>
-              )}
-              {allNotes.map((p) => (
-                <div
-                  className={pin && pin[0] === p.x && pin[1] === p.y ? 'noteRow pinned' : 'noteRow'}
-                  key={p.id}
-                >
-                  <button
-                    onClick={() => {
-                      const i = clips.findIndex((c) => c.game === m && c.n === p.round)
-                      if (i < 0) {
-                        setGames([m])
-                        setFilters(clean)
-                        compare([])
-                      }
-                      change(i < 0 ? p.round : i, p.time)
-                      layer({ ...layers, pins: true })
-                      resetView()
-                      close()
-                    }}
-                  >
-                    <small>
-                      Round {p.round + 1} · {clock(p.time)}
-                    </small>
-                    {p.text}
-                  </button>
-                  <button
-                    title="Delete comment"
-                    className="icon"
-                    onClick={() => notesFor(allNotes.filter((x) => x !== p))}
-                  >
-                    <Trash2 />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          {modal === 'Add comment' && pin && (
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const text = String(new FormData(e.currentTarget).get('note')).trim()
-                if (!text) return
-                notesFor([
-                  ...allNotes,
-                  { round: n, time, text, id: crypto.randomUUID(), x: pin[0], y: pin[1] },
-                ])
-                layer({ ...layers, pins: true })
-                setTool('pan')
-                close()
-              }}
-            >
-              <p>
-                Round {n + 1} · {clock(time)} elapsed
-              </p>
-              <textarea
-                required
-                autoFocus
-                name="note"
-                maxLength={1500}
-                placeholder="What should the team review?"
-              />
-              <button className="btn primary">Save comment</button>
-            </form>
-          )}
-          {['Viewer settings', 'Map layers'].includes(modal) && (
-            <div className="stack">
-              {modal === 'Viewer settings' && (
-                <label className="setting">
-                  Hide timeline spoilers
-                  <input type="checkbox" checked={blind} onChange={toggleBlind} />
-                </label>
-              )}
-              {modal === 'Viewer settings' && (
-                <button className="btn" onClick={() => open('Backup & restore')}>
-                  Backup & restore
-                </button>
-              )}
-              {(Object.keys(layers) as (keyof LayerFlags)[])
-                .filter((k) => k !== 'lower' || /de_nuke|de_vertigo|de_train|ar_baggage/.test(m.Map))
-                .map((k) => (
-                  <label key={k} className="setting">
-                    {
-                      {
-                        names: 'Player names',
-                        callouts: 'Map callouts',
-                        utility: 'Utility and trajectories',
-                        timers: 'Estimated smoke and fire timers',
-                        feed: 'Recent kill feed',
-                        damage: 'Recent HP loss',
-                        pins: 'Comment pins',
-                        trails: 'Full round paths',
-                        lower: 'Lower floor',
-                      }[k]
-                    }
-                    <input
-                      type="checkbox"
-                      checked={layers[k]}
-                      onChange={() => {
-                        const l = { ...layers, [k]: !layers[k] }
-                        layer(l)
-                        save('layers', { ...l, lower: false })
-                      }}
-                    />
-                  </label>
-                ))}
-              <p>
-                Q search · Shift+Q filters · J/K previous or next round · Space play/pause · ← / → skip 5s
-                (Shift 1s) · 1–0 inspect players · V pan · P pen · A arrow · O circle · C comment · Esc
-                dismiss · Z/X speed · R reset map · Shift+J/K switch matches · Right-click a round to copy a
-                local link
-              </p>
-            </div>
-          )}
+                {content(pane.title)}
+              </ToolWindow>
+            ))}
+        </div>
+      )}
+      {modal && modal !== 'Voice comms' && (
+        <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 880 : 460)}>
+          {content(modal)}
         </Dialog>
       )}
       {status}
       {modal !== 'Backup & restore' && <SaveWarning open={() => open('Backup & restore')} />}
     </main>
   )
+  function content(modal: string) {
+    return (
+      <>
+        {modal === 'Quick jump' && (
+          <QuickJump
+            game={m}
+            round={n}
+            notes={allNotes}
+            open={open}
+            hidden={blind}
+            hide={() => {
+              toggleBlind()
+              close()
+            }}
+            present={() => {
+              presentMode(!present)
+              close()
+            }}
+            player={(i) => {
+              close()
+              if (i !== selected) select(i)
+            }}
+            jump={(j, t) => {
+              const target = clips.findIndex((c) => c.game === m && c.n === j)
+              if (target < 0) {
+                close()
+                warn('That round is hidden by the current filters. Use Shift + Q to change them.')
+                return
+              }
+              change(target, clamp(t, m.Rounds[j].Duration))
+              close()
+            }}
+          />
+        )}
+        {modal === 'Match prep' && <Prep lib={lib} game={m} fetchGame={fetchMatch} review={reviewPlaylist} />}
+        {modal === 'Keyboard shortcuts' && (
+          <div className="shortcuts">
+            {[
+              [
+                'Playback',
+                'Space',
+                'Play or pause',
+                'Ctrl + K',
+                'Quick jump',
+                'F',
+                'Presentation mode',
+                '← / →',
+                'Seek five seconds',
+                'Shift + ← / →',
+                'Seek one second',
+                'J / K',
+                'Previous or next round',
+                'L',
+                'Loop round or clip',
+              ],
+              [
+                'Review',
+                '[ / ]',
+                'Mark clip start or end',
+                '\\',
+                'Clear selection',
+                ', / .',
+                'Previous or next event',
+                'Shift + , / .',
+                'Previous or next kill',
+                'Q / Shift + Q',
+                'Search or filter rounds',
+              ],
+              [
+                'Radar',
+                '1 – 9 / 0',
+                'Select a player',
+                'V / P',
+                'Pan or draw',
+                'A / O / C',
+                'Arrow, circle or comment',
+                'Ctrl + Z / Y',
+                'Undo or redo drawing',
+                'Esc',
+                'Close or clear focus',
+              ],
+            ].map(([label, ...rows]) => (
+              <section key={label}>
+                <strong>{label}</strong>
+                {rows.map(
+                  (name, i) =>
+                    i % 2 === 0 && (
+                      <div key={name}>
+                        {rows[i + 1]}
+                        <kbd>{name}</kbd>
+                      </div>
+                    ),
+                )}
+              </section>
+            ))}
+          </div>
+        )}
+        {modal === 'Backup & restore' && <Recovery />}
+        {modal === 'Playlists' && (
+          <Playlists
+            range={range}
+            clips={clips}
+            current={index}
+            time={time}
+            queue={queue}
+            onReview={reviewPlaylist}
+          />
+        )}
+        {menus.includes(modal) && (
+          <LibraryPanel
+            recovery={() => open('Backup & restore')}
+            lib={lib}
+            current={m.id}
+            open={choose}
+            upload={upload}
+            compare={modal === 'Add match'}
+          />
+        )}
+        {modal === 'Imported demos' && (
+          <div className="stack">
+            <p>Added {imports.length} demos to the library. Choose a demo to start reviewing.</p>
+            <div className="list">
+              {imports.map((d) => (
+                <button key={d.id} onClick={() => choose(d)}>
+                  <FileVideo size={18} />
+                  <span>
+                    {d.name}
+                    <small>{Math.round(d.size / 1e6)} MB</small>
+                  </span>
+                  <ArrowUpRight size={16} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {modal === 'Stratbook' && (
+          <Stratbook
+            draft={snapshot}
+            lineup={lineup && lineupDraft(lineup)}
+            onLoad={restore}
+            onClose={() => {
+              if (present) close()
+              else dismiss('Stratbook')
+            }}
+          />
+        )}
+        {modal === 'Search rounds' && <Search {...analysis} time={time} />}
+        {(modal === 'Pattern finder' || modal === 'Scouting brief') && (
+          <Patterns key={modal} brief={modal === 'Scouting brief'} {...analysis} time={time} focus={focus} />
+        )}
+        {modal === 'Player report' && (
+          <Personal
+            game={m}
+            round={n}
+            slot={selected}
+            lib={lib}
+            fetchGame={async (id) => ({ ...(await api<Match>('demo?id=' + encodeURIComponent(id))), id })}
+            review={reviewPlaylist}
+          />
+        )}
+        {modal === 'Statistics' && (
+          <Stats
+            {...analysis}
+            player={r.Players[selected]}
+            report={(name) => {
+              pick(r.Players.indexOf(name))
+              open('Player report')
+            }}
+          />
+        )}
+        {modal === 'Round filters' && (
+          <FilterPanel
+            games={games}
+            initial={filters}
+            apply={(form) => {
+              setFilters(form)
+              change(0)
+              close()
+            }}
+          />
+        )}
+        {modal === 'Multi-view' && (
+          <MultiPanel
+            syncPoint={syncPoint}
+            align={align}
+            side={ghostSide}
+            visibility={visibility}
+            setVisibility={setVisibility}
+            utility={layers.utility}
+            clearSolo={() => isolate('')}
+            restrict={restrict}
+            current={key}
+            available={compared.length}
+            selectAll={compare}
+            jump={() => {
+              if (baseline !== undefined) {
+                seek(Math.max(0, baseline - 3))
+                close()
+              }
+            }}
+            games={games}
+            filters={filters}
+            active={showOverlays.filter((k) => k !== key)}
+            toggle={(k) => compare(overlay.includes(k) ? overlay.filter((x) => x !== k) : [...overlay, k])}
+            done={close}
+            add={() => open('Add match')}
+            remove={(id) => {
+              setGames(games.filter((g) => g.id !== id))
+              compare(overlay.filter((k) => !k.startsWith(id + '/')))
+              change(0)
+            }}
+          />
+        )}
+        {(modal === 'Open in CS2' || modal === 'Practice position') && command && (
+          <div className="stack">
+            {modal === 'Practice position' ? (
+              <p>
+                {mapName(m.Map)} · {chosen ? r.Players[selected] : focus?.Player} · R{n + 1}. Paste into the
+                console on a practice server with position commands enabled.{' '}
+                {chosen
+                  ? 'Uses the sampled player position.'
+                  : 'Uses the thrower’s position and aim at grenade release.'}{' '}
+                Movement, crouch and jump timing need to be recreated manually.
+              </p>
+            ) : (
+              <p>
+                Round {n + 1} · {clock(time)} elapsed. Launch via Steam, or paste this command into the CS2
+                console if the game is already running.
+              </p>
+            )}
+            <code>{command}</code>
+            <div className="actions">
+              <button
+                className="btn"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(command)
+                    copy(true)
+                  } catch {
+                    warn('Select the displayed command and copy it manually.')
+                  }
+                }}
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                {copied ? 'Copied' : 'Copy command'}
+              </button>
+              {modal === 'Open in CS2' && (
+                <a
+                  className="btn primary"
+                  href={'steam://run/730//' + encodeURIComponent('+' + command) + '/'}
+                >
+                  Launch CS2 <ArrowUpRight size={16} />
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+        {modal === 'Comments' && (
+          <div className="stack">
+            <button
+              className="btn primary"
+              onClick={() => {
+                close()
+                setTool('pin')
+              }}
+            >
+              <MessageSquarePlus size={16} />
+              Pin a comment on the map
+            </button>
+            {!allNotes.length && (
+              <p>No comments on this demo yet. Choose a position to save a note at the current time.</p>
+            )}
+            {allNotes.map((p) => (
+              <div
+                className={pin && pin[0] === p.x && pin[1] === p.y ? 'noteRow pinned' : 'noteRow'}
+                key={p.id}
+              >
+                <button
+                  onClick={() => {
+                    const i = clips.findIndex((c) => c.game === m && c.n === p.round)
+                    if (i < 0) {
+                      setGames([m])
+                      setFilters(clean)
+                      compare([])
+                    }
+                    change(i < 0 ? p.round : i, p.time)
+                    layer({ ...layers, pins: true })
+                    resetView()
+                    close()
+                  }}
+                >
+                  <small>
+                    Round {p.round + 1} · {clock(p.time)}
+                  </small>
+                  {p.text}
+                </button>
+                <button
+                  title="Delete comment"
+                  className="icon"
+                  onClick={() => notesFor(allNotes.filter((x) => x !== p))}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {modal === 'Add comment' && pin && (
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const text = String(new FormData(e.currentTarget).get('note')).trim()
+              if (!text) return
+              notesFor([...allNotes, { round: n, time, text, id: crypto.randomUUID(), x: pin[0], y: pin[1] }])
+              layer({ ...layers, pins: true })
+              setTool('pan')
+              close()
+            }}
+          >
+            <p>
+              Round {n + 1} · {clock(time)} elapsed
+            </p>
+            <textarea
+              required
+              autoFocus
+              name="note"
+              maxLength={1500}
+              placeholder="What should the team review?"
+            />
+            <button className="btn primary">Save comment</button>
+          </form>
+        )}
+        {['Viewer settings', 'Map layers'].includes(modal) && (
+          <div className="stack">
+            {modal === 'Viewer settings' && (
+              <label className="setting">
+                Hide timeline spoilers
+                <input type="checkbox" checked={blind} onChange={toggleBlind} />
+              </label>
+            )}
+            {modal === 'Viewer settings' && (
+              <button className="btn" onClick={() => open('Backup & restore')}>
+                Backup & restore
+              </button>
+            )}
+            {(Object.keys(layers) as (keyof LayerFlags)[])
+              .filter((k) => k !== 'lower' || /de_nuke|de_vertigo|de_train|ar_baggage/.test(m.Map))
+              .map((k) => (
+                <label key={k} className="setting">
+                  {
+                    {
+                      names: 'Player names',
+                      callouts: 'Map callouts',
+                      utility: 'Utility and trajectories',
+                      timers: 'Estimated smoke and fire timers',
+                      feed: 'Recent kill feed',
+                      damage: 'Recent HP loss',
+                      pins: 'Comment pins',
+                      trails: 'Full round paths',
+                      lower: 'Lower floor',
+                    }[k]
+                  }
+                  <input
+                    type="checkbox"
+                    checked={layers[k]}
+                    onChange={() => {
+                      const l = { ...layers, [k]: !layers[k] }
+                      layer(l)
+                      save('layers', { ...l, lower: false })
+                    }}
+                  />
+                </label>
+              ))}
+            <p>
+              Q search · Shift+Q filters · J/K previous or next round · Space play/pause · ← / → skip 5s
+              (Shift 1s) · 1–0 inspect players · V pan · P pen · A arrow · O circle · C comment · Esc dismiss
+              · Z/X speed · R reset map · Shift+J/K switch matches · Right-click a round to copy a local link
+            </p>
+          </div>
+        )}
+      </>
+    )
+  }
 }
 const root = createRoot(document.getElementById('root')!)
 async function start() {

@@ -20,7 +20,7 @@
   max-height: calc(100dvh - 32px);
   overflow: auto;
   border: 1px solid var(--input-line);
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 20px;
   background: var(--panel);
   box-shadow: 0 12px 70px #0008;
