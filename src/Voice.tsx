@@ -79,6 +79,8 @@ function demoClock(seconds: number) {
 }
 
 export default function Voice(props: VoiceProps) {
+  if (props.id.startsWith('team-'))
+    return props.open ? <p>Shared 2D replays exclude voice. Open your local demo to review comms.</p> : null
   return <MatchVoice key={props.id} {...props} />
 }
 

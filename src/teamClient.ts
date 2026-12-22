@@ -181,6 +181,12 @@ export async function join(url: string, code: string, name: string, projectName:
         )),
         url: remote,
       }
+  await connect(s)
+}
+export async function createTeam(name: string, project: string) {
+  await connect(await api<Session>('team-create', JSON.stringify({ name, project })))
+}
+async function connect(s: Session) {
   if (!s.id) {
     const { me } = await call<Snapshot>('sync', {}, s, '')
     s.id = me.id
@@ -366,7 +372,10 @@ export function startSync(playback: () => Playback | null) {
       }
       await sync()
     }
-    if (active) timer = window.setTimeout(poll, state.present || state.follow ? 600 : 2400)
+    // Push delivers changes immediately. Keep presence fresh without duplicate follower polls.
+    const connected = socket?.readyState === WebSocket.OPEN
+    const delay = state.present ? 600 : state.follow && !connected ? 600 : connected ? 5000 : 2400
+    if (active) timer = window.setTimeout(poll, delay)
   }
   void poll()
   window.addEventListener('online', sync)

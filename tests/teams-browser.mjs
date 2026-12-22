@@ -42,11 +42,15 @@ async function connect(name, code) {
       },
     }),
   )
+  await p.route('**/api/team-config', (route) => route.fulfill({ json: { host, canCreate: false } }))
   await p.goto(base)
   await btn(p, 'Teams').click()
-  await p.getByLabel('Team host').fill(host)
+  if (name === 'Coach') {
+    await btn(p, 'Custom host').click()
+    await p.getByLabel('Team host').fill(host)
+  }
   await p.getByLabel('Display name').fill(name)
-  await p.getByLabel('Invitation or owner key').fill(code)
+  await p.getByLabel(name === 'Coach' ? 'Invitation or owner key' : 'Invitation or member key').fill(code)
   await btn(p, 'Connect to team').click()
   await btn(p, 'Activity').waitFor()
   return p

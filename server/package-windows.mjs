@@ -19,6 +19,7 @@ try {
     'faceit.mjs',
     'workspace.mjs',
     'teams.mjs',
+    'team-api.mjs',
     'analyst.mjs',
   ])
     copyFileSync(join('server', name), join(root, 'server', name))

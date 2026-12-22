@@ -1,4 +1,4 @@
-﻿import { useState, type ReactNode } from 'react'
+﻿import { useEffect, useState, type ReactNode } from 'react'
 import { Users, RefreshCw, Radio, ArrowUpRight, Copy } from 'lucide-react'
 import {
   broadcast,
@@ -6,6 +6,7 @@ import {
   fingerprint,
   follow,
   join,
+  createTeam,
   leave,
   post,
   resolve,
@@ -18,7 +19,7 @@ import {
   type Link,
 } from './teamClient'
 import { uploadReplay, downloadReplay } from './teamReplay'
-import { clock, mapName, read, type Match, type Pin, type Library } from './model'
+import { api, clock, mapName, read, type Match, type Pin, type Library } from './model'
 import { parseBook, type Stroke } from './Stratbook'
 import { matchKey, type Playlist } from './playlist'
 import './teams.css'
@@ -58,6 +59,15 @@ export default function Teams(props: Props) {
   const [thread, expand] = useState('')
   const [reply, respond] = useState('')
   const [url, host] = useState('http://127.0.0.1:5275')
+  const [mode, setMode] = useState('Join')
+  const [config, configure] = useState<{ host: string; canCreate: boolean }>()
+  useEffect(() => {
+    void api<{ host: string; canCreate: boolean }>('team-config')
+      .then(configure)
+      .catch(() => tell('Update or restart the local viewer to use managed Teams.'))
+  }, [])
+  const custom = mode === 'Custom host',
+    creating = mode === 'Create'
   const [kind, choose] = useState<Post['kind']>(draft?.kind ?? 'match')
   const [text, write] = useState(draft?.text || '')
   const [assignee, assign] = useState('')
@@ -94,47 +104,77 @@ export default function Teams(props: Props) {
       <div className="teams team-connect">
         <Users size={25} />
         <h3>Work with your team</h3>
-        <p>
-          Connect to a trusted Openbox Teams host. Your private library stays local. Only items you publish
-          are shared.
-        </p>
+
+        <p>Only items you publish are shared. Your demos and voice recordings stay on this device.</p>
+        <div className="team-tabs">
+          {['Join', ...(config?.canCreate ? ['Create'] : []), 'Custom host'].map((m) => (
+            <button
+              key={m}
+              disabled={busy}
+              aria-pressed={mode === m}
+              onClick={() => {
+                setMode(m)
+                tell('')
+              }}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
         <form
+          key={mode}
           onSubmit={(e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
+            const name = String(f.get('name')).trim(),
+              project = String(f.get('project') || '').trim()
             void run(() =>
-              join(url.trim(), String(f.get('code')).trim(), String(f.get('name')), String(f.get('project'))),
+              creating
+                ? createTeam(name, project)
+                : join(custom ? url.trim() : config!.host, String(f.get('code')).trim(), name, project),
             )
           }}
         >
-          <label>
-            Team host
-            <input type="url" required value={url} onChange={(e) => host(e.target.value)} />
-          </label>
+          {custom && (
+            <label>
+              Team host
+              <input type="url" required value={url} onChange={(e) => host(e.target.value)} />
+            </label>
+          )}
           <label>
             Display name
             <input name="name" required maxLength={70} placeholder="Your name" />
           </label>
-          <label>
-            Invitation or owner key
-            <input name="code" type="password" autoComplete="off" required />
-          </label>
-          <label>
-            First project for a new team
-            <input name="project" defaultValue="Match review" maxLength={80} />
-          </label>
-          <button className="btn primary" disabled={busy}>
-            Connect to team
+          {!creating && (
+            <label>
+              {custom ? 'Invitation or owner key' : 'Invitation or member key'}
+              <input
+                name="code"
+                type="password"
+                autoComplete="off"
+                required
+                placeholder="Paste your private code"
+              />
+            </label>
+          )}
+          {(creating || custom) && (
+            <label>
+              First project
+              <input name="project" required defaultValue="Match review" maxLength={80} />
+            </label>
+          )}
+          <button className="btn primary" disabled={busy || (!custom && !config)}>
+            {busy ? 'Connecting…' : creating ? 'Create team' : 'Connect to team'}
           </button>
         </form>
         {status}
-        <details>
-          <summary>Hosting a team</summary>
-          <p>
-            Run npm run teams or Team host.cmd on the host. Use its private setup key here once. Invite others
-            from Members. Remote members need an HTTPS address for that service. Keep the viewer port private.
-          </p>
-        </details>
+        <p>
+          {custom
+            ? 'Use only a host you trust.'
+            : creating
+              ? 'Create a private team on Cloudflare. Invite teammates from Members and save your member key for recovery.'
+              : 'Ask your team owner for a single-use invitation. Returning members can paste their saved key.'}
+        </p>
       </div>
     )
   if (!data)
@@ -667,7 +707,12 @@ export default function Teams(props: Props) {
                     <Copy size={14} />
                     Copy
                   </button>
-                  <small>Single use · 24 hours · Send privately with the host address</small>
+                  <small>
+                    Single use · 24 hours ·{' '}
+                    {session.url === config?.host
+                      ? 'Send privately · Open Teams → Join'
+                      : 'Send privately with ' + session.url}
+                  </small>
                 </div>
               )}
               <form

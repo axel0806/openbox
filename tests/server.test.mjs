@@ -461,3 +461,19 @@ test(
     assert.equal(library.demos.find((demo) => demo.id === uploaded.id)?.cached, true)
   },
 )
+
+test('unprovisioned viewers disclose only the managed URL and cannot create teams', async () => {
+  const config = await (await fetch(origin + '/api/team-config')).json()
+  assert.deepEqual(config, {
+    host: 'https://openbox-teams.openbox-sync-f19f2b.workers.dev',
+    canCreate: false,
+  })
+  for (const source of [origin, 'https://example.org']) {
+    const res = await fetch(origin + '/api/team-create', {
+      method: 'POST',
+      headers: { ...uploadHeaders, Origin: source },
+      body: '{}',
+    })
+    assert.equal(res.status, 403)
+  }
+})

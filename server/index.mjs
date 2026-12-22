@@ -18,6 +18,8 @@ const cs = resolve(
   process.env.CS2_DIR ||
     'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo',
 )
+const managedHost = 'https://openbox-teams.openbox-sync-f19f2b.workers.dev'
+const ownerKey = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'managed-owner.key')
 const inbox = resolve('.data/demos')
 const comms = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'Recordings')
 for (const d of [inbox, '.data/cache']) fs.mkdirSync(d, { recursive: true })
@@ -284,6 +286,33 @@ const server = createServer(async (req, res) => {
     )
       return send({ error: 'Invalid origin' }, 403)
     const id = url.searchParams.get('id')
+    if (path === '/api/team-config' && req.method === 'GET')
+      return send({ host: managedHost, canCreate: fs.existsSync(ownerKey) })
+    if (path === '/api/team-create') {
+      if (req.method !== 'POST' || req.headers.origin !== url.origin || !fs.existsSync(ownerKey))
+        return send({ error: 'Team creation unavailable on this device' }, 403)
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        if ((size += chunk.length) > 2048) return send({ error: 'Name too long' }, 413)
+        chunks.push(chunk)
+      }
+      const { name, project } = JSON.parse(Buffer.concat(chunks).toString())
+      try {
+        const response = await fetch(managedHost + '/join', {
+          method: 'POST',
+          redirect: 'error',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(20000),
+          body: JSON.stringify({ name, project, code: fs.readFileSync(ownerKey, 'utf8').trim() }),
+        })
+        const result = await response.json()
+        if (!response.ok) return send({ error: result.error || 'Could not create team' }, response.status)
+        return send({ ...result, url: managedHost })
+      } catch {
+        return send({ error: 'Could not reach Openbox Teams. Check your connection.' }, 502)
+      }
+    }
     if (path === '/api/analyst') {
       if (req.method === 'GET') return send(await account())
       if (req.method !== 'POST' || req.headers.origin !== url.origin)
