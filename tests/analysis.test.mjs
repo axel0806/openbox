@@ -158,6 +158,7 @@ test('animated plans interpolate independent tracks, replace cues and reject mal
   plan = putCue(plan, { slot: 0, at: 5, kind: 'Move', point: [100, 200] })
   plan = putCue(plan, { slot: 0, at: 2, kind: 'Smoke', point: [320, 200] })
   assert.deepEqual(position(plan, 0, 2), [40, 80])
+  assert.deepEqual(position(plan, 0, -0.001), [0, 0])
   assert.deepEqual(position(plan, 1, 2), [400, 400])
   plan = putCue(plan, { slot: 0, at: 5, kind: 'Move', point: [200, 200] })
   assert.equal(plan.cues.length, 2)

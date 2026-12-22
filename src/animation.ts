@@ -40,6 +40,7 @@ export function track(plan: Plan, slot: number) {
   return moves[0]?.at === 0 ? moves : [{ at: 0, point: plan.starts[slot] }, ...moves]
 }
 export function position(plan: Plan, slot: number, t: number): Vec {
+  t = Math.max(0, t)
   let prev = { at: 0, point: plan.starts[slot] }
   for (const next of track(plan, slot)) {
     if (t < next.at) {

@@ -45,6 +45,9 @@ import {
   type Side,
 } from './patternEngine'
 import './patterns.css'
+import Habits from './HabitsPanel'
+import Analyst from './Analyst'
+import { modes, type Mode } from './habits'
 
 export type PatternsProps = {
   clips: PatternClip[]
@@ -52,7 +55,7 @@ export type PatternsProps = {
   time: number
   onJump: (index: number, time: number, event?: Moment) => void
   onOverlay: (indexes: number[]) => void
-  onQueue: (items: { index: number; time: number }[]) => void
+  onQueue: (items: { index: number; time: number; until?: number }[]) => void
   focus: Moment | null
 }
 
@@ -598,7 +601,8 @@ function MapPatterns({
   const meta = maps[map as keyof typeof maps]
   const index = useMemo(() => indexPatterns(clips, map), [clips, map])
   const reference = focus?.Kind === 'Utility' && clips[current]?.game.Map === map ? focus : null
-  const [tab, setTab] = useState<'grenades' | 'heat'>('grenades')
+  const [tab, setTab] = useState<'grenades' | 'heat' | 'analyst' | Mode>('grenades')
+  const [reset, clear] = useState(0)
   const [heatMode, setHeatMode] = useState<HeatMode>('positions')
   const [weapon, setWeapon] = useState(reference?.Weapon ?? '')
   const [areas, setAreas] = useState<Areas>(() => seedAreas(reference, meta))
@@ -672,6 +676,7 @@ function MapPatterns({
   }
 
   function clearFilters() {
+    clear((n) => n + 1)
     setTeam('')
     setSide('')
     setPlayer('')
@@ -697,6 +702,14 @@ function MapPatterns({
           </button>
           <button type="button" aria-pressed={tab === 'heat'} onClick={() => setTab('heat')}>
             <Flame size={16} /> Heatmaps
+          </button>
+          {modes.map((mode) => (
+            <button type="button" key={mode} aria-pressed={tab === mode} onClick={() => setTab(mode)}>
+              {mode}
+            </button>
+          ))}
+          <button type="button" aria-pressed={tab === 'analyst'} onClick={() => setTab('analyst')}>
+            Analyst
           </button>
         </div>
         <div className="pf-top-right">
@@ -800,185 +813,203 @@ function MapPatterns({
         </p>
       )}
 
-      <div className="pf-workspace">
-        <section className="pf-map" aria-label="Radar controls">
-          <div className="pf-map-bar">
-            {tab === 'grenades' ? (
-              <>
-                <div className="pf-area-controls" aria-label="Area filters" role="group">
-                  {(['origin', 'landing'] as const).map((key) => (
-                    <div
-                      key={key}
-                      className={
-                        'pf-area-control pf-area-' + key + (endpoint === key ? ' pf-area-active' : '')
-                      }
-                    >
-                      <button
-                        type="button"
-                        aria-pressed={endpoint === key}
-                        disabled={!meta}
-                        onClick={() => setEndpoint(endpoint === key ? null : key)}
+      {tab === 'analyst' ? (
+        <Analyst
+          key={JSON.stringify([reset, heatQuery])}
+          filters={heatQuery}
+          {...{ map, index, onQueue, onJump }}
+        />
+      ) : tab !== 'grenades' && tab !== 'heat' ? (
+        <Habits
+          key={tab + reset}
+          mode={tab}
+          filters={heatQuery}
+          {...{ map, meta, index, current, onQueue, onJump, onOverlay }}
+        />
+      ) : (
+        <div className="pf-workspace">
+          <section className="pf-map" aria-label="Radar controls">
+            <div className="pf-map-bar">
+              {tab === 'grenades' ? (
+                <>
+                  <div className="pf-area-controls" aria-label="Area filters" role="group">
+                    {(['origin', 'landing'] as const).map((key) => (
+                      <div
+                        key={key}
+                        className={
+                          'pf-area-control pf-area-' + key + (endpoint === key ? ' pf-area-active' : '')
+                        }
                       >
-                        {key === 'origin' ? <Crosshair size={14} /> : <MapPin size={14} />}
-                        {key === 'origin' ? 'Origin' : 'Landing'}
-                        {areas[key] && <i />}
-                      </button>
-                      {areas[key] && (
                         <button
                           type="button"
-                          aria-label={'Clear ' + key + ' area'}
-                          onClick={() => setAreas((prev) => ({ ...prev, [key]: null }))}
+                          aria-pressed={endpoint === key}
+                          disabled={!meta}
+                          onClick={() => setEndpoint(endpoint === key ? null : key)}
                         >
-                          <X size={12} />
+                          {key === 'origin' ? <Crosshair size={14} /> : <MapPin size={14} />}
+                          {key === 'origin' ? 'Origin' : 'Landing'}
+                          {areas[key] && <i />}
                         </button>
-                      )}
-                    </div>
+                        {areas[key] && (
+                          <button
+                            type="button"
+                            aria-label={'Clear ' + key + ' area'}
+                            onClick={() => setAreas((prev) => ({ ...prev, [key]: null }))}
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <label
+                    className="pf-tolerance"
+                    title="Distance tolerance for grouping similar flight paths"
+                  >
+                    <SlidersHorizontal size={14} />
+                    <select
+                      aria-label="Path similarity"
+                      value={tolerance}
+                      onChange={(e) => {
+                        setTolerance(Number(e.target.value))
+                        setGroupPage(0)
+                      }}
+                    >
+                      {TOLERANCES.map(([value, name]) => (
+                        <option key={value} value={value}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <div className="pf-heat-modes" role="group" aria-label="Heatmap type">
+                  {MODES.map(([key, name]) => (
+                    <button
+                      type="button"
+                      aria-pressed={heatMode === key}
+                      key={key}
+                      onClick={() => setHeatMode(key)}
+                    >
+                      {name}
+                    </button>
                   ))}
                 </div>
-                <label className="pf-tolerance" title="Distance tolerance for grouping similar flight paths">
-                  <SlidersHorizontal size={14} />
-                  <select
-                    aria-label="Path similarity"
-                    value={tolerance}
-                    onChange={(e) => {
-                      setTolerance(Number(e.target.value))
-                      setGroupPage(0)
-                    }}
-                  >
-                    {TOLERANCES.map(([value, name]) => (
-                      <option key={value} value={value}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            ) : (
-              <div className="pf-heat-modes" role="group" aria-label="Heatmap type">
-                {MODES.map(([key, name]) => (
-                  <button
-                    type="button"
-                    aria-pressed={heatMode === key}
-                    key={key}
-                    onClick={() => setHeatMode(key)}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <PatternRadar
-            key={tab === 'grenades' ? (endpoint ?? 'grenades') : 'heat'}
-            map={map}
-            meta={meta}
-            areas={tab === 'grenades' ? areas : EMPTY_AREAS}
-            endpoint={tab === 'grenades' ? endpoint : null}
-            onArea={setArea}
-            groups={groups}
-            group={group}
-            selected={selected}
-            heat={heat}
-          />
-          {tab === 'grenades' && (
-            <div className="pf-radar-foot">
-              {endpoint ? (
-                <span>Click for a circle or drag to mark the {endpoint} area.</span>
-              ) : (
-                <>
-                  <span>
-                    <i className="pf-origin-dot" /> Throw origin
-                  </span>
-                  <span>
-                    <i className="pf-landing-dot" /> Landing point
-                  </span>
-                </>
               )}
             </div>
-          )}
-        </section>
-
-        {grenades ? (
-          <div className="pf-results">
-            <div className="pf-results-head">
-              <div>
-                <strong>
-                  {formatNumber(groups.length)} {groups.length === 1 ? 'pattern' : 'patterns'}
-                </strong>
-                <span aria-live="polite">
-                  {formatNumber(grenades.total)} {grenades.total === 1 ? 'throw' : 'throws'} in{' '}
-                  {grenades.matchingRounds} of {grenades.eligibleRounds} eligible rounds
-                </span>
-              </div>
-              <Pager page={page} pages={pages} change={setGroupPage} label="pattern" />
-            </div>
-            {groups.length ? (
-              <>
-                <div className="pf-groups" aria-label="Grenade patterns">
-                  {visibleGroups.map((item) => {
-                    const name = grenadeName(item.representative.event.Weapon)
-                    return (
-                      <button
-                        type="button"
-                        key={item.id}
-                        aria-pressed={item === group}
-                        onClick={() => {
-                          setGroupId(item.id)
-                          setThrowId(null)
-                        }}
-                      >
-                        <span className="pf-grenade-icon">
-                          <GrenadeIcon weapon={name} />
-                        </span>
-                        <span>
-                          <strong>{name}</strong>
-                          <small>
-                            {item.throws.length} {item.throws.length === 1 ? 'throw' : 'throws'} ·{' '}
-                            {item.demos} {item.demos === 1 ? 'demo' : 'demos'}
-                          </small>
-                        </span>
-                        <span className="pf-rate" title="Rounds with this pattern / eligible rounds">
-                          <strong>
-                            {item.rounds}
-                            <small> / {grenades.eligibleRounds}</small>
-                          </strong>
-                          <small>rounds</small>
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-                {group && (
-                  <ThrowDetails
-                    key={group.id}
-                    group={group}
-                    selected={selected}
-                    current={current}
-                    onSelect={(row) => setThrowId(row.key)}
-                    onJump={onJump}
-                    onQueue={onQueue}
-                    onOverlay={onOverlay}
-                  />
+            <PatternRadar
+              key={tab === 'grenades' ? (endpoint ?? 'grenades') : 'heat'}
+              map={map}
+              meta={meta}
+              areas={tab === 'grenades' ? areas : EMPTY_AREAS}
+              endpoint={tab === 'grenades' ? endpoint : null}
+              onArea={setArea}
+              groups={groups}
+              group={group}
+              selected={selected}
+              heat={heat}
+            />
+            {tab === 'grenades' && (
+              <div className="pf-radar-foot">
+                {endpoint ? (
+                  <span>Click for a circle or drag to mark the {endpoint} area.</span>
+                ) : (
+                  <>
+                    <span>
+                      <i className="pf-origin-dot" /> Throw origin
+                    </span>
+                    <span>
+                      <i className="pf-landing-dot" /> Landing point
+                    </span>
+                  </>
                 )}
-              </>
-            ) : (
-              <div className="pf-empty">
-                <Radar size={24} />
-                <strong>No matching throws</strong>
-                <p>Clear an area or widen the time window to search more rounds.</p>
               </div>
             )}
-            {grenades.missingPaths > 0 && (
-              <p className="pf-note">
-                {grenades.missingPaths} {grenades.missingPaths === 1 ? 'throw has' : 'throws have'} no
-                complete path in this time window.
-              </p>
-            )}
-          </div>
-        ) : (
-          <HeatDetails heat={heat} mode={heatMode} />
-        )}
-      </div>
+          </section>
+
+          {grenades ? (
+            <div className="pf-results">
+              <div className="pf-results-head">
+                <div>
+                  <strong>
+                    {formatNumber(groups.length)} {groups.length === 1 ? 'pattern' : 'patterns'}
+                  </strong>
+                  <span aria-live="polite">
+                    {formatNumber(grenades.total)} {grenades.total === 1 ? 'throw' : 'throws'} in{' '}
+                    {grenades.matchingRounds} of {grenades.eligibleRounds} eligible rounds
+                  </span>
+                </div>
+                <Pager page={page} pages={pages} change={setGroupPage} label="pattern" />
+              </div>
+              {groups.length ? (
+                <>
+                  <div className="pf-groups" aria-label="Grenade patterns">
+                    {visibleGroups.map((item) => {
+                      const name = grenadeName(item.representative.event.Weapon)
+                      return (
+                        <button
+                          type="button"
+                          key={item.id}
+                          aria-pressed={item === group}
+                          onClick={() => {
+                            setGroupId(item.id)
+                            setThrowId(null)
+                          }}
+                        >
+                          <span className="pf-grenade-icon">
+                            <GrenadeIcon weapon={name} />
+                          </span>
+                          <span>
+                            <strong>{name}</strong>
+                            <small>
+                              {item.throws.length} {item.throws.length === 1 ? 'throw' : 'throws'} ·{' '}
+                              {item.demos} {item.demos === 1 ? 'demo' : 'demos'}
+                            </small>
+                          </span>
+                          <span className="pf-rate" title="Rounds with this pattern / eligible rounds">
+                            <strong>
+                              {item.rounds}
+                              <small> / {grenades.eligibleRounds}</small>
+                            </strong>
+                            <small>rounds</small>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {group && (
+                    <ThrowDetails
+                      key={group.id}
+                      group={group}
+                      selected={selected}
+                      current={current}
+                      onSelect={(row) => setThrowId(row.key)}
+                      onJump={onJump}
+                      onQueue={onQueue}
+                      onOverlay={onOverlay}
+                    />
+                  )}
+                </>
+              ) : (
+                <div className="pf-empty">
+                  <Radar size={24} />
+                  <strong>No matching throws</strong>
+                  <p>Clear an area or widen the time window to search more rounds.</p>
+                </div>
+              )}
+              {grenades.missingPaths > 0 && (
+                <p className="pf-note">
+                  {grenades.missingPaths} {grenades.missingPaths === 1 ? 'throw has' : 'throws have'} no
+                  complete path in this time window.
+                </p>
+              )}
+            </div>
+          ) : (
+            <HeatDetails heat={heat} mode={heatMode} />
+          )}
+        </div>
+      )}
     </div>
   )
 }

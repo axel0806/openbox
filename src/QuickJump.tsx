@@ -9,7 +9,7 @@ const sections = [
   ['Match prep', 'Analysis', 'scouting report leaderboard map pool comparison'],
   ['Search rounds', 'Q', 'utility kills sequence economy'],
   ['Round filters', 'Shift Q', 'buy weapon enemy bomb'],
-  ['Pattern finder', 'Analysis', 'heatmaps grenades utility'],
+  ['Pattern finder', 'Analysis', 'heatmaps grenades utility pairs rotations routes pathing holds positioning AI analyst scouting brief'],
   ['Statistics', 'Analysis', 'opponent tendencies scouting'],
   ['Demo library', 'Library', 'matches folders favorites'],
   ['Import demo', 'Library', 'upload archive rar zip'],

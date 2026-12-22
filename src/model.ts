@@ -57,6 +57,7 @@ export type Round = {
   Voice?: { T: number; P: number; Data: string }[]
   IDs?: string[]
   Damage?: number[]
+  Contacts?: { Time: number; Player: string; Victim: string }[]
   Start: number
   Duration: number
   Teams: string[]

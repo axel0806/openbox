@@ -10,6 +10,7 @@ import { homedir } from 'node:os'
 import { binary } from './build.mjs'
 import { sync, autoSync } from './faceit.mjs'
 import { openWorkspace } from './workspace.mjs'
+import { brief, account, login } from './analyst.mjs'
 
 const dev = process.argv.includes('--dev')
 const port = Number(process.env.PORT || 5274)
@@ -21,7 +22,7 @@ const inbox = resolve('.data/demos')
 const comms = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'Recordings')
 for (const d of [inbox, '.data/cache']) fs.mkdirSync(d, { recursive: true })
 const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 20)
-const cache = (id) => '.data/cache/v6-' + id + '.json.gz'
+const cache = (id) => '.data/cache/v7-' + id + '.json.gz'
 const workspace = openWorkspace('.data/workspace.sqlite')
 const voiceDir = resolve('.data/voice')
 fs.mkdirSync(voiceDir, { recursive: true })
@@ -62,7 +63,7 @@ async function scan(uploads) {
           file,
           stat,
           legacy,
-          !['v1', 'v2', 'v3', 'v4', 'v5', 'v6'].some((v) =>
+          !['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'].some((v) =>
             fs.existsSync('.data/cache/' + v + '-' + legacy + '.json.gz'),
           ),
         )
@@ -276,6 +277,21 @@ const server = createServer(async (req, res) => {
     )
       return send({ error: 'Invalid origin' }, 403)
     const id = url.searchParams.get('id')
+    if (path === '/api/analyst') {
+      if (req.method === 'GET') return send(await account())
+      if (req.method !== 'POST' || req.headers.origin !== url.origin)
+        return send({ error: 'Local browser only' }, 403)
+      const controller = new AbortController()
+      res.on('close', () => controller.abort())
+      if (url.searchParams.get('action') === 'login') return send(await login(controller.signal))
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        if ((size += chunk.length) > 24000) throw Error('Report too large')
+        chunks.push(chunk)
+      }
+      return send(await brief(JSON.parse(Buffer.concat(chunks).toString()), controller.signal))
+    }
     if (path === '/api/voice') {
       if (req.headers['x-openbox'] !== '1' || !id || !/^(example|[a-f0-9]{20})$/.test(id))
         return send({ error: 'Invalid recording request' }, 403)
@@ -303,7 +319,8 @@ const server = createServer(async (req, res) => {
           duration <= 0 ||
           !Number.isFinite(offset) ||
           (anchor !== undefined && !Number.isFinite(anchor)) ||
-          (rate !== undefined && (!Number.isFinite(rate) || rate < 0.95 || rate > 1.05 || anchor === undefined)) ||
+          (rate !== undefined &&
+            (!Number.isFinite(rate) || rate < 0.95 || rate > 1.05 || anchor === undefined)) ||
           typeof muted !== 'boolean' ||
           typeof type !== 'string' ||
           type.length > 128

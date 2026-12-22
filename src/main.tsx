@@ -529,8 +529,8 @@ function App() {
       last = performance.now(),
       t = time
     function step(now: number) {
-      t += ((now - last) * speed) / 1000
-      last = now
+      t += (Math.max(0, now - last) * speed) / 1000
+      last = Math.max(last, now)
       if (t >= endOfHit) {
         if (loop) t = startOfHit
         else if (!(present && pauseAfter) && reviewIndex + 1 < reviewClips.length) {

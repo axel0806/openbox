@@ -25,9 +25,14 @@ type Round struct {
 	Score, Value    [2]int
 	Players         []string
 	Damage          []int
+	Contacts        []Contact
 	Frames          []Frame
 	Events          []*Event
 	Winner, CT      int
+}
+type Contact struct {
+	Time           float64
+	Player, Victim string
 }
 type Frame struct {
 	Time    float64
@@ -161,6 +166,7 @@ func main() {
 			}
 		}
 		r.Damage = make([]int, len(players))
+		r.Contacts = []Contact{}
 	})
 	p.RegisterEventHandler(func(h e.PlayerHurt) {
 		if r == nil || h.Attacker == nil || h.Player == nil || h.Attacker.Team == h.Player.Team {
@@ -169,6 +175,9 @@ func main() {
 		for i, player := range players {
 			if player == h.Attacker {
 				r.Damage[i] += h.HealthDamageTaken
+				if h.HealthDamageTaken > 0 {
+					r.Contacts = append(r.Contacts, Contact{elapsed(), name(h.Attacker), name(h.Player)})
+				}
 				break
 			}
 		}

@@ -1,0 +1,203 @@
+import { callouts, placeName } from './callouts.ts'
+import { utilityType } from './statsEngine.ts'
+import { detect, modes } from './habits.ts'
+import type { Filters, PatternIndex } from './patternEngine.ts'
+import type { Moment, Vec } from './model.ts'
+
+type Evidence = {
+  index: number
+  demo: number
+  n: number
+  time: number
+  until: number
+  player: string
+  event?: Moment
+}
+export type Finding = {
+  kind: string
+  label: string
+  side: string
+  scenario: string
+  yes: Evidence[]
+  no: Evidence[]
+}
+const distance = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1])
+export function scout(index: PatternIndex, map: string, f: Filters) {
+  const places = callouts(
+    map,
+    index.rounds.map((c) => c.round),
+  )
+  const findings: Finding[] = []
+  const flashes: { point: Vec; label: string }[] = []
+  const context = new Map<
+    string,
+    { scenario: string; side: string; cases: { base: Evidence; seen: Map<string, Evidence> }[] }
+  >()
+  for (const c of index.rounds) {
+    const r = c.round
+    for (const site of ['A', 'B']) {
+      const location = site + ' Site'
+      const center = places.find((p) => p.name === location)?.center
+      if (!center) continue
+      const plant = r.Events.find((e) => e.Kind === 'Plant')
+      const entries = new Map<number, number>()
+      let at: number | undefined
+      for (const frame of r.Frames) {
+        if (plant && frame.Time > plant.Time) break
+        frame.P.forEach((p, i) => {
+          if (i >= r.CT && p.HP > 0 && placeName(p.Place, map) === location && !entries.has(i))
+            entries.set(i, frame.Time)
+        })
+        if ([...entries.values()].filter((t) => frame.Time - t <= 6).length >= 2) {
+          at = frame.Time
+          break
+        }
+      }
+      if (at === undefined || at < f.from || at > f.to) continue
+      const t = at
+      const near = (p: Vec) => distance(p, center) <= 1000
+      const utility = r.Events.filter(
+        (e) =>
+          e.Kind === 'Utility' &&
+          e.Path?.length &&
+          e.Land >= t - 10 &&
+          e.Land <= t + 2 &&
+          near(e.Path.at(-1)!),
+      )
+      const setup = utility.filter((e) => c.actors.get(e.Player)?.side === 'T').length >= 2
+      const scenario = site + (setup ? ' execute' : ' fast entry')
+      const kill = (r.Contacts ?? r.Events.filter((e) => e.Kind === 'Kill')).find((e) => {
+        if (e.Time < t - 5 || e.Time > t + 5) return false
+        const a = c.actors.get(e.Player),
+          b = c.actors.get(e.Victim)
+        if (!a || !b || a.side === b.side) return false
+        const p = r.Frames.findLast((s) => s.Time <= e.Time)?.P[b.slot]
+        return p && near([p.X, p.Y])
+      })
+      const role = (slot: number, time: number) => {
+        const freq = new Map<string, number>()
+        for (const snap of r.Frames) {
+          if (snap.Time > time) break
+          const p = snap.P[slot]
+          if (snap.Time < time - 5 || !p?.HP || !p.Place) continue
+          const place = placeName(p.Place, map)
+          freq.set(place, (freq.get(place) ?? 0) + 1)
+        }
+        return [...freq].sort((a, b) => b[1] - a[1])[0]?.[0]
+      }
+      for (const side of ['CT', 'T'] as const) {
+        if (
+          (f.side && side !== f.side) ||
+          (f.team && r.Teams[side === 'CT' ? 0 : 1] !== f.team) ||
+          (f.player && c.actors.get(f.player)?.side !== side)
+        )
+          continue
+        const key = side + scenario
+        if (!context.has(key)) context.set(key, { scenario, side, cases: [] })
+        const base = {
+          index: c.index,
+          n: c.n,
+          demo: c.demo,
+          time: Math.max(0, t - 5),
+          until: Math.min(t + 5, r.Duration),
+          player: '',
+        }
+        const seen = new Map<string, Evidence>()
+        context.get(key)!.cases.push({ base, seen })
+        if (kill) {
+          const player = c.actors.get(kill.Player)?.side === side ? kill.Player : kill.Victim
+          const place = role(c.actors.get(player)!.slot, kill.Time)
+          if (place && (!f.player || player === f.player))
+            seen.set(place + ' player involved in first nearby ' + (r.Contacts ? 'damage' : 'kill'), {
+              ...base,
+              time: kill.Time,
+              player,
+            })
+        }
+        for (const e of utility) {
+          const actor = c.actors.get(e.Player)
+          if (
+            actor?.side !== side ||
+            (f.player && e.Player !== f.player) ||
+            utilityType(e.Weapon) !== 'Flash'
+          )
+            continue
+          const place = role(actor.slot, e.Time)
+          if (!place) continue
+          const point = e.Path!.at(-1)!
+          let cluster = flashes.find((v) => distance(v.point, point) < 240)
+          if (!cluster) {
+            const nearest = [...places].sort(
+              (a, b) => distance(a.center, point) - distance(b.center, point),
+            )[0]
+            cluster = { point, label: nearest.name + ' #' + (flashes.length + 1) }
+            flashes.push(cluster)
+          }
+          const label = place + ' player flashes ' + cluster.label
+          if (!seen.has(label))
+            seen.set(label, { ...base, time: e.Time, until: Math.max(e.Land, t), player: e.Player, event: e })
+        }
+      }
+    }
+  }
+  for (const { scenario, side, cases } of context.values()) {
+    const labels = new Set(cases.flatMap((c) => [...c.seen.keys()]))
+    for (const label of labels) {
+      const yes: Evidence[] = [],
+        no: Evidence[] = []
+      for (const c of cases) {
+        const hit = c.seen.get(label)
+        if (hit) yes.push(hit)
+        else no.push(c.base)
+      }
+      findings.push({ kind: 'Site response', label, scenario, side, yes, no })
+    }
+  }
+  for (const mode of modes) {
+    const groups = detect(index, map, f, mode)
+    for (const g of groups.filter((g) => g.rounds.length >= 2).slice(0, 10)) {
+      const ids = new Set(g.rounds.map((h) => h.index))
+      const no = index.rounds
+        .filter(
+          (c) =>
+            !ids.has(c.index) &&
+            c.round.Duration >= f.from &&
+            [...c.actors].some(
+              ([name, a]) =>
+                a.side === g.side && (!f.team || f.team === a.team) && (!f.player || f.player === name),
+            ),
+        )
+        .map((c) => ({
+          index: c.index,
+          n: c.n,
+          demo: c.demo,
+          time: f.from,
+          until: Math.min(c.round.Duration, f.to),
+          player: '',
+        }))
+      findings.push({
+        kind: mode,
+        label: g.label,
+        side: g.side,
+        scenario: 'filtered rounds',
+        yes: g.rounds,
+        no,
+      })
+    }
+  }
+  const score = (a: Finding) => a.yes.length / (a.yes.length + a.no.length + 3)
+  return findings.sort((a, b) => score(b) - score(a))
+}
+
+export function agentFacts(rows: Finding[]) {
+  return rows.map((r, id) => ({
+    id,
+    kind: r.kind,
+    side: r.side,
+    scenario: r.scenario,
+    label: r.label,
+    hits: r.yes.length,
+    total: r.yes.length + r.no.length,
+    matches: new Set([...r.yes, ...r.no].map((h) => h.demo)).size,
+  }))
+}

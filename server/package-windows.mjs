@@ -12,7 +12,14 @@ try {
   mkdirSync(join(root, 'server'))
   copyFileSync(process.execPath, join(root, 'runtime/node.exe'))
   copyFileSync(binary, join(root, 'runtime/parser.exe'))
-  for (const name of ['build.mjs', 'index.mjs', 'example.json.gz', 'faceit.mjs', 'workspace.mjs'])
+  for (const name of [
+    'build.mjs',
+    'index.mjs',
+    'example.json.gz',
+    'faceit.mjs',
+    'workspace.mjs',
+    'analyst.mjs',
+  ])
     copyFileSync(join('server', name), join(root, 'server', name))
   cpSync('dist', join(root, 'dist'), { recursive: true })
   for (const file of ['README.md', 'RESEARCH.md']) copyFileSync(file, join(root, file))

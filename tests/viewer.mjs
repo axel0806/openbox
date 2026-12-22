@@ -28,6 +28,13 @@ try {
       if (request.method() === 'POST')
         saved = { ...saved, rev: saved.rev + 1, data: request.postDataJSON().data }
       await route.fulfill({ json: saved })
+    } else if (pathname === '/api/analyst') {
+      if (request.method() === 'GET') await route.fulfill({ json: { state: 'connected' } })
+      else {
+        const facts = JSON.parse(request.postData())
+        assert.ok(facts.length && facts.every((f) => !('player' in f) && !('event' in f)))
+        await route.fulfill({ json: { picks: [{ id: 0, advice: 'Check the next approach.' }] } })
+      }
     } else if (pathname === '/api/voice') {
       await route.fulfill({ json: { removed: false } })
     } else if (request.method() === 'GET' && pathname === '/api/library') {
@@ -300,6 +307,35 @@ try {
   assert.equal(await exit.innerText(), 'Review 1/9')
   await exit.click()
   await action('Pattern finder').click()
+  await action('Analyst').click()
+  await page.getByLabel('Analyst topic').selectOption('Site response')
+  await action('Generate brief').click()
+  await page.locator('.scout-advice').filter({ hasText: 'Check the next approach' }).waitFor()
+  await page.locator('.brief-summary summary').click()
+  await page.locator('.brief-summary button').first().click()
+  await action('Review hits').click()
+  await exit.click()
+  await action('Pattern finder').click()
+  await action('Rotations').click()
+  await page.getByLabel('Rotation timing').selectOption('switch')
+  const ranking = page.getByLabel('Ranked patterns')
+  await ranking.getByText('B Site → A Site', { exact: false }).first().click()
+  await page.getByLabel('Minimum rounds').selectOption('2')
+  const evidence = page.getByLabel('Pattern evidence').locator('button')
+  assert.ok((await evidence.count()) >= 2)
+  await evidence.first().hover()
+  assert.ok((await page.locator('.habit-preview path').count()) >= 2)
+  for (const name of ['Routes', 'Holds', 'Utility pairs']) {
+    await action(name).click()
+    assert.ok((await ranking.locator('button').count()) > 0)
+    assert.ok((await evidence.count()) > 0)
+  }
+  await action('Rotations').click()
+  await page.getByLabel('Rotation timing').selectOption('switch')
+  await page.locator('.habit-actions button').first().click()
+  await exit.click()
+  await action('Pattern finder').click()
+  await action('Grenades').click()
   await action('Origin').click()
   await page.locator('.pf-radar').click()
   await page.locator('.pf-area-mark').first().waitFor()

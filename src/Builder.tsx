@@ -61,7 +61,7 @@ export default function Builder({
     const origin = performance.now(),
       from = time >= end ? 0 : time
     const step = (now: number) => {
-      const t = from + ((now - origin) * speed) / 1000
+      const t = from + (Math.max(0, now - origin) * speed) / 1000
       seek(Math.min(end, t))
       if (t >= end) play(false)
       else handle = requestAnimationFrame(step)
