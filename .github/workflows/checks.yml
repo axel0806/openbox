@@ -19,6 +19,7 @@ jobs:
       - run: npx playwright install chromium --only-shell
       - run: npm run check
       - run: go vet ./...
+      - run: go test ./parser
       - run: npm test
       - run: npm run package:windows
       - run: node tests/portable.mjs

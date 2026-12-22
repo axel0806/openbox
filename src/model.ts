@@ -1,6 +1,7 @@
 import { stored, snapshot, persist } from './workspace.ts'
 export type Vec = [number, number]
 export type Player = {
+  Pitch?: number
   Place?: string
   X: number
   Y: number
@@ -20,6 +21,7 @@ export type Player = {
 }
 export type Frame = { Time: number; P: Player[]; Bomb: Vec; Carrier: string }
 export type Moment = {
+  ThrowView?: number[]
   Site?: string
   Headshot?: boolean
   Assister?: string
@@ -33,6 +35,8 @@ export type Moment = {
   Samples?: number[]
 }
 export type Round = {
+  Voice?: { T: number; P: number; Data: string }[]
+  IDs?: string[]
   Damage?: number[]
   Start: number
   Duration: number
@@ -45,7 +49,7 @@ export type Round = {
   Winner: number
   CT: number
 }
-export type Match = { Map: string; Rounds: Round[]; id: string }
+export type Match = { Map: string; Rounds: Round[]; id: string; VoiceSkipped?: number }
 export type Entry = {
   name: string
   id: string

@@ -13,10 +13,13 @@ import (
 )
 
 type Match struct {
-	Map    string
-	Rounds []*Round
+	VoiceSkipped int `json:",omitempty"`
+	Map          string
+	Rounds       []*Round
 }
 type Round struct {
+	Voice           []Packet `json:",omitempty"`
+	IDs             []string `json:",omitempty"`
 	Start, Duration float64
 	Teams           [2]string
 	Score, Value    [2]int
@@ -33,6 +36,7 @@ type Frame struct {
 	Carrier string
 }
 type State struct {
+	Pitch                                                 float64
 	Place                                                 string `json:",omitempty"`
 	X, Y, Z, Yaw, HP, Armor, Cash, Kills, Deaths, Assists int
 	Gun, Active                                           string
@@ -40,8 +44,9 @@ type State struct {
 	Kit, Helmet                                           bool
 }
 type Event struct {
-	Site, Assister               string `json:",omitempty"`
-	Headshot                     bool   `json:",omitempty"`
+	ThrowView                    []float64 `json:",omitempty"`
+	Site, Assister               string    `json:",omitempty"`
+	Headshot                     bool      `json:",omitempty"`
 	Time, Land                   float64
 	Kind, Player, Victim, Weapon string
 	Path                         [][2]int
@@ -69,6 +74,7 @@ func pos(x, y float64) [2]int { return [2]int{int(x), int(y)} }
 func state(p *c.Player) State {
 	v := p.Position()
 	s := State{X: int(v.X), Y: int(v.Y), Z: int(v.Z), Yaw: int(p.ViewDirectionX()), HP: p.Health(), Armor: p.Armor(), Cash: p.Money(), Kills: p.Kills(), Deaths: p.Deaths(), Assists: p.Assists(), Kit: p.HasDefuseKit(), Helmet: p.HasHelmet()}
+	s.Pitch = float64(p.ViewDirectionY())
 	if !p.IsAlive() {
 		s.HP = 0
 		return s
@@ -115,6 +121,12 @@ func main() {
 	grenades := map[*c.GrenadeProjectile]*Event{}
 	now := func() float64 { return math.Round(p.CurrentTime().Seconds()*1000) / 1000 }
 	elapsed := func() float64 { return math.Round((now()-r.Start)*1000) / 1000 }
+	var budget voiceBudget
+	p.RegisterNetMessageHandler(func(v *msg.CSVCMsg_VoiceData) {
+		if r != nil && !v.GetCaster() && !budget.capture(r, elapsed(), v) {
+			m.VoiceSkipped++
+		}
+	})
 	p.RegisterNetMessageHandler(func(h *msg.CDemoFileHeader) { m.Map = h.GetMapName() })
 	p.RegisterEventHandler(func(e.RoundStart) { r = nil })
 	p.RegisterEventHandler(func(e.RoundFreezetimeEnd) {
@@ -139,6 +151,7 @@ func main() {
 				if q.IsConnected {
 					players = append(players, q)
 					r.Players = append(r.Players, q.Name)
+					r.IDs = append(r.IDs, fmt.Sprint(q.SteamID64))
 				}
 			}
 
@@ -220,6 +233,7 @@ func main() {
 		v := g.Thrower.Position()
 		ev := &Event{Time: elapsed(), Kind: "Utility", Player: name(g.Thrower), Weapon: g.WeaponInstance.String(), Path: [][2]int{pos(v.X, v.Y)}}
 		ev.Land = ev.Time
+		ev.ThrowView = []float64{v.X, v.Y, v.Z, float64(g.Thrower.ViewDirectionY()), float64(g.Thrower.ViewDirectionX())}
 		ev.Samples = []float64{ev.Time}
 		grenades[g] = ev
 		r.Events = append(r.Events, ev)

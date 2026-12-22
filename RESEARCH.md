@@ -31,6 +31,13 @@ Times are approximate and come from the local automatic transcripts. Each link o
 
 - Search for a sequence of events or user-defined radar zones completed by one player. Isolate that player across overlays, or save a review queue with coaching notes. Playlist sharing uses JSON and requires access to the same demos.
 
+## Review workflow follow-up
+
+- [CS Demo Manager audio guide](https://cs-demo-manager.com/docs/guides/2d-viewer) and [voice controls](https://cs-demo-manager.com/changelog) highlight two separate needs. Identify what was actually recorded and let a reviewer isolate specific speakers. Openbox now groups calls into playable conversations and keeps a separate attached recording available. When no voice is present, the viewer explains the fallback.
+- [CS2 voice extractor](https://github.com/akiver/csgo-voice-extractor/tree/main/cs2), [CS2VoiceData](https://github.com/DandrewsDev/CS2VoiceData) and the [WebCodecs Opus registration](https://www.w3.org/TR/webcodecs-opus-codec-registration/) informed the packet format and local decoding path. A synthetic tone inserted into a copy of the test demo covers current Opus end to end. Older Steam envelopes have parser tests. A real team recording remains a separate validation target.
+- [SCL viewer guide](https://help.scl.gg/article/33-2d-demo-viewer-documentation) describes taking positions from review into practice. The local viewer offers manual position and angle copying from player and grenade snapshots. [Practice command reference](https://dknades.com/en/guides/setpos-cs2-lineups). Verify placement in a live practice session before treating these snapshots as lineup instructions.
+- Two workflow hypotheses for pilot testing are reducing time spent hunting for tools with Quick jump, and reducing outcome bias by hiding future timeline markers. Ask coaches to find a specific round and time, then predict the decision before revealing later events. Measure time, wrong turns and accidental spoilers.
+
 ## Credits
 
 - Radar PNGs in `public/radars/` come from `images.zip`. The coordinate transform in `src/Radar.tsx` uses `pos_x`, `pos_y`, and `scale` from `map_data.json`, stored in `src/maps.json`. [pnxenopoulos/awpy-data release 2000952](https://github.com/pnxenopoulos/awpy-data/releases/tag/2000952)

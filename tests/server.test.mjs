@@ -75,9 +75,14 @@ before(async () => {
   workspace = await mkdtemp(join(tmpdir(), 'openbox-test-'))
   await Promise.all(['parser', 'server'].map((dir) => mkdir(join(workspace, dir))))
   await Promise.all(
-    ['go.mod', 'go.sum', 'parser/main.go', 'parser/archive.go', 'server/example.json.gz'].map((file) =>
-      copyFile(new URL(file, root), join(workspace, file)),
-    ),
+    [
+      'go.mod',
+      'go.sum',
+      'parser/main.go',
+      'parser/archive.go',
+      'parser/voice.go',
+      'server/example.json.gz',
+    ].map((file) => copyFile(new URL(file, root), join(workspace, file))),
   )
   for (let attempt = 0; attempt < 3; attempt++) {
     const port = await ephemeralPort()

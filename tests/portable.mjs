@@ -113,7 +113,27 @@ try {
     assert.ok(response.ok)
     const { id } = await response.json()
     const match = await fetch(address + '/api/demo?id=' + id)
-    assert.ok((await match.json()).Rounds.length)
+    const data = await match.json()
+    assert.ok(data.Rounds.length)
+    if (process.env.OPENBOX_TEST_VOICE) {
+      assert.equal(data.Rounds[0].Voice.length, 100)
+      assert.equal(data.Rounds[0].Voice[0].P, 0)
+      assert.ok(Math.abs(data.Rounds[0].Voice[0].T - 5.3) < 0.03)
+      await clean.addInitScript(() => {
+        const start = AudioBufferSourceNode.prototype.start
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if (this.buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.001)) window.started = true
+          return start.apply(this, args)
+        }
+      })
+      await clean.evaluate((id) => localStorage.setItem('ob:last', JSON.stringify(id)), id)
+      await clean.reload()
+      await clean.getByRole('button', { name: 'Voice comms', exact: true }).click()
+      await clean.getByRole('button', { name: 'Enable voice' }).click()
+      await clean.locator('.calls button').first().click()
+      await clean.waitForFunction(() => window.started)
+      console.log('Verified embedded Opus from DEM through packaged browser playback')
+    }
   }
   console.log('Portable build passed clean-profile recovery and audio checks')
 } finally {

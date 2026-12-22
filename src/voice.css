@@ -178,3 +178,116 @@
   font-size: 12px;
   min-height: 30px;
 }
+.embedded {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 16px;
+  background: #151c21;
+  border: 1px solid #35444d;
+  border-radius: 9px;
+  color: #e7edf3;
+  font-size: 13px;
+}
+.embedded p,
+.voice-priority {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #adbcc6;
+  margin: 0;
+}
+.voice-priority {
+  margin-bottom: 14px;
+  color: var(--lime);
+}
+.embedded strong {
+  flex: 1;
+}
+.embedded button,
+.speaker-grid label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.embedded button {
+  border: 1px solid #384752;
+  background: #202931;
+}
+.embedded button:hover {
+  border-color: var(--lime);
+}
+.embedded .ob-voice__accent {
+  color: var(--lime);
+}
+.embedded input {
+  accent-color: var(--lime);
+}
+.embedded input[type='range'] {
+  flex: 1;
+}
+.speaker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.speaker-grid button {
+  width: 100%;
+}
+.speaker-grid label {
+  cursor: pointer;
+  justify-content: flex-start;
+}
+.speaker-grid label:hover {
+  background: #ffffff09;
+}
+.embedded .calls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 110px;
+  overflow: auto;
+}
+.voice-dot {
+  background: var(--lime);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.speech-band {
+  height: 3px;
+  min-width: 2px;
+  position: absolute;
+  top: 15px;
+  pointer-events: none;
+  background: #79dcec;
+  border-radius: 2px;
+}
+.player.live-speaker {
+  box-shadow: inset 3px 0 var(--lime);
+  background: #bbff6012;
+  opacity: 1;
+}
+.live-speaker .row strong,
+.live-call {
+  color: var(--lime);
+}
+.live-call {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+.live-call::before {
+  content: '●';
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 10px;
+}
+.embedded button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

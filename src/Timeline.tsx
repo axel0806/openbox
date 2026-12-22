@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
+  Command,
+  EyeOff,
   Presentation,
   Scissors,
   Keyboard,
@@ -28,6 +30,9 @@ import { clock, clamp, ct, tt, type Pin, type Match, type Moment } from './model
 import { utilityIcon } from './Radar'
 export type Clip = { game: Match; n: number }
 export function Timeline({
+  blind,
+  toggleBlind,
+  embedded,
   clips,
   index,
   time,
@@ -56,6 +61,9 @@ export function Timeline({
   mark,
   preview,
 }: {
+  embedded: boolean
+  blind: boolean
+  toggleBlind: () => void
   draft?: { start: number; end?: number }
   present: boolean
   presentMode: () => void
@@ -90,6 +98,15 @@ export function Timeline({
     pos = (s: number) => clamp(s / total, 1) * 100 + '%'
   const [hover, hoverAt] = useState<number>()
   const strip = useRef<HTMLDivElement>(null)
+  const speech = useMemo(() => {
+    const calls: { start: number; end: number }[] = []
+    for (const v of r.Voice ?? []) {
+      const last = calls.at(-1)
+      if (last && v.T - last.end < 0.2) last.end = v.T + 0.04
+      else calls.push({ start: v.T, end: v.T + 0.04 })
+    }
+    return calls
+  }, [r])
   const [width, resize] = useState(innerWidth - 54)
   const [group, expand] = useState<Moment[]>([])
   const pop = useRef<HTMLDivElement>(null)
@@ -188,9 +205,12 @@ export function Timeline({
                   (index === k ? 'now ' : '') + (j === 12 || (k && clips[k - 1].game !== g) ? 'half' : '')
                 }
                 onClick={() => change(k)}
-                style={{ '--winner': round.Winner ? tt : ct } as React.CSSProperties}
+                style={{ '--winner': blind ? 'transparent' : round.Winner ? tt : ct } as React.CSSProperties}
                 title={
-                  round.Teams.join(' vs ') + ' · R' + (j + 1) + ' · ' + round.Teams[round.Winner] + ' won'
+                  round.Teams.join(' vs ') +
+                  ' · R' +
+                  (j + 1) +
+                  (blind ? '' : ' · ' + round.Teams[round.Winner] + ' won')
                 }
               >
                 {j + 1}
@@ -248,6 +268,15 @@ export function Timeline({
           </div>
         )}
         <div className="ticks" />
+        {embedded &&
+          !blind &&
+          speech.map((v, i) => (
+            <div
+              key={i}
+              className="speech-band"
+              style={{ left: pos(v.start), width: pos(Math.min(total, v.end) - v.start) }}
+            />
+          ))}
         {Array.from({ length: Math.ceil(total / step) }, (_, i) => i * step)
           .filter((t) => t < total - step * 0.58)
           .map((t) => (
@@ -277,7 +306,9 @@ export function Timeline({
             style={{ left: pos(draft.start), width: pos(Math.max(0, (draft.end ?? time) - draft.start)) }}
           />
         )}
-        {groups.map((events, i) => {
+        {groups.map((groupEvents, i) => {
+          const events = blind ? groupEvents.filter((evt) => evt.Time <= time) : groupEvents
+          if (!events.length) return null
           const e = events.find((e) => e.Kind !== 'Utility') || events[0]
           const util = e.Kind === 'Utility',
             Icon = util
@@ -313,18 +344,20 @@ export function Timeline({
             </button>
           )
         })}
-        {pins.map((p) => (
-          <button
-            key={p.id}
-            style={{ left: pos(p.time) }}
-            title={p.text}
-            className="event note"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => openPin(p)}
-          >
-            <MessageSquare size={14} />
-          </button>
-        ))}
+        {pins
+          .filter((p) => !blind || p.time <= time)
+          .map((p) => (
+            <button
+              key={p.id}
+              style={{ left: pos(p.time) }}
+              title={p.text}
+              className="event note"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => openPin(p)}
+            >
+              <MessageSquare size={14} />
+            </button>
+          ))}
         <div className="playhead" style={{ left: pos(time) }} />
       </div>
       {group.length > 0 && (
@@ -414,6 +447,14 @@ export function Timeline({
           </label>
         </div>
         <div className="extras">
+          {blind && (
+            <button className="icon accent" title="Reveal timeline spoilers" onClick={toggleBlind}>
+              <EyeOff size={17} />
+            </button>
+          )}
+          <button className="icon" title="Quick jump (Ctrl + K)" onClick={() => show('Quick jump')}>
+            <Command size={17} />
+          </button>
           <button
             className={'icon ' + (present ? 'accent' : '')}
             title={present ? 'Exit presentation (F)' : 'Presentation mode (F)'}
@@ -425,9 +466,16 @@ export function Timeline({
           <button className="icon" title="Keyboard shortcuts (?)" onClick={() => show('Keyboard shortcuts')}>
             <Keyboard size={18} />
           </button>
-          <button className="textBtn" onClick={() => show('Voice comms')}>
+          <button
+            className={'textBtn ' + (embedded ? 'accent' : '')}
+            title={
+              embedded ? 'In-game voice enabled' : speech.length ? 'In-game voice available' : 'Voice comms'
+            }
+            onClick={() => show('Voice comms')}
+          >
             <AudioLines size={17} />
             Voice comms
+            {!!speech.length && <i className="voice-dot" aria-hidden="true" />}
           </button>
           <button
             className="icon"

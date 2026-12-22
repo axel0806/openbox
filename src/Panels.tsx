@@ -40,6 +40,7 @@ export function Gear({ name }: { name: string }) {
   )
 }
 export function Roster({
+  activePlayers,
   r,
   f,
   side,
@@ -47,6 +48,7 @@ export function Roster({
   select,
 }: {
   r: Round
+  activePlayers: number[]
   f: Frame
   side: number
   selected: number
@@ -71,7 +73,12 @@ export function Roster({
           Number(i >= r.CT) === side && (
             <button
               key={i}
-              className={'player ' + (selected === i ? 'picked ' : '') + (p.HP ? '' : 'out')}
+              className={
+                'player ' +
+                (selected === i ? 'picked ' : '') +
+                (p.HP ? '' : 'out') +
+                (activePlayers.includes(i) ? ' live-speaker' : '')
+              }
               onClick={() => select(i)}
             >
               <div className="row">

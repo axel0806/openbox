@@ -11,7 +11,7 @@ fs.mkdirSync('.data', { recursive: true })
 if (
   !portable &&
   (!fs.existsSync(binary) ||
-    ['parser/main.go', 'parser/archive.go', 'go.mod', 'go.sum'].some(
+    ['parser/main.go', 'parser/archive.go', 'parser/voice.go', 'go.mod', 'go.sum'].some(
       (f) => fs.statSync(f).mtimeMs > fs.statSync(binary).mtimeMs,
     ))
 ) {

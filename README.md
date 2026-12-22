@@ -67,6 +67,10 @@ Try `flash then death` or `T smoke then kill` in **Search rounds**. Use **Sequen
 
 ### Share a review
 
+New demos open at the first playable round. Reopening from the library resumes the last paused position saved in this browser. Press **Ctrl + K** or click the command icon near the playback controls to jump to a tool, player, comment or round. Try `R2 0:15`. **Viewer settings → Hide timeline spoilers** hides round winner colors, future event and comment markers, and the voice activity strip. It leaves the score, analysis panels and map layers unchanged.
+
+Select a living player or a recorded grenade, then click **Practice position** to copy a console command for a local practice server on the same map. It uses recorded coordinates and, where available, view angles. A sampled position or release point is approximate. It cannot reproduce movement, jumping, crouching or release timing.
+
 Open **Playlists** beside the timeline and create a playlist for the current map. Add a moment, a round or the active review queue. Reorder clips and enter coaching notes to display during playback. Edits save in the local workspace.
 
 For precise cuts, click **Clip** or press `[`, seek forward within the round and click **Set end** or press `]`. Preview the selection, then choose **Save → Add selection** in a playlist. These clips play between the marked times. Search results and moments keep their lead-in and follow-through. Press `\` to clear the selection.
@@ -76,6 +80,12 @@ Assign clips to a player or role, check off completed work and filter by assignm
 Press **F** for presentation mode. The sides of the radar show the assignment, alive counts and recent kills and bomb events. Click an event to rewind. Enable **Pause after each clip** for discussion, then use **J** and **K** to navigate. Press **?** for shortcuts, including event jumps and drawing undo and redo. Escape exits presentation mode.
 
 Export a playlist as JSON and send it separately to your teammates. It contains team names, round timings, clip references and notes. Demos, drawings and voice recordings stay local. Teammates should open the same recordings in **Multi-view**, then import the file and click **Review**. The viewer matches recordings by map, opening teams and round start times. Opening a playlist can reset filters to include its rounds.
+
+### Listen to in-game comms
+
+Open **Voice comms → Enable voice** on a demo with recorded player audio. Choose a team or individual speakers, adjust volume or click a call to play from just before it. **Review conversations** builds a queue from that match's filtered rounds, with a lead-in and follow-through. You can save the queue in Playlists. A lime dot indicates recorded voice in this round and a blue strip marks activity when enabled. The speaker selection follows the selected Steam IDs across side changes. An attached track is paused while in-game voice is enabled. Re-enable in-game voice after switching matches or reloading.
+
+The local parser stores compressed voice packets and roster IDs in the v5 demo cache. Existing demos reparse once. Treat the cache as private. JSON workspace and playlist exports omit the audio, though notes can include player names. Use a current desktop Chromium browser with WebCodecs Opus support. Only playable rounds after freeze time are captured. The parser accepts raw Opus and supported Steam Voice Opus frames associated with roster players. It skips casters, unknown speakers and unsupported packets. Limits are 20,000 packets per round, 300,000 packets or 64 MiB per demo. Packet timestamps are approximate. Matchmaking demos often lack voice, and external TeamSpeak or Discord audio needs a separate recording.
 
 ### Scout an opponent
 

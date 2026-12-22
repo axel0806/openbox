@@ -1,0 +1,62 @@
+.quick > div:first-child,
+.quick button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  color: #b5c2cf;
+}
+.quick > div:first-child {
+  background: #121519;
+  border: 1px solid #57644c;
+  border-radius: 8px;
+  color: var(--lime);
+}
+.quick input {
+  background: transparent;
+  outline: 0;
+  min-width: 0;
+  flex: 1;
+  color: white;
+  font: inherit;
+  border: 0;
+  font-size: 14px;
+}
+.quick > div:nth-child(2) {
+  max-height: min(48vh, 440px);
+  overflow: auto;
+  margin-block: 12px;
+  scrollbar-width: thin;
+}
+.quick button {
+  border-radius: 6px;
+  text-align: left;
+  font-size: 13px;
+}
+.quick button span {
+  flex: 1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.quick small {
+  color: #a1adba;
+  font-size: 11.5px;
+}
+.quick button:hover {
+  background: #262c33;
+}
+.quick button[aria-current='true'] {
+  background: #bafb6212;
+  color: var(--lime);
+}
+.quick p {
+  font-size: 13px;
+  padding: 12px;
+  color: #bac4ce;
+}
+.quick button svg,
+.quick small {
+  flex: none;
+}

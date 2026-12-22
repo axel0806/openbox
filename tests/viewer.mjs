@@ -11,6 +11,7 @@ const errors = []
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH })
 try {
   const page = await browser.newPage({ viewport: wide, serviceWorkers: 'block' })
+  let withVoice = false
   page.setDefaultTimeout(5000)
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
@@ -42,7 +43,16 @@ try {
       pathname === '/api/demo' &&
       searchParams.get('id') === 'example'
     ) {
-      await route.continue()
+      if (!withVoice) return route.continue()
+      const demo = await (await route.fetch()).json()
+      // One 20ms Opus test tone, repeated for two independently selectable speakers.
+      const Data =
+        'eIIA3uB5j2n5MHMa4aUmdTo2kGPzonP+s8zNjx3Gj+8wsxGmvKf2prAkxbbHTycHE/j2aBa+TvaWjrTRqnyazrVNeIjOo1WUIznbVg=='
+      for (const round of demo.Rounds)
+        round.Voice = Array.from({ length: 50 }, (_, i) =>
+          [0, 5].map((P) => ({ P, T: 3 + i * 0.02, Data })),
+        ).flat()
+      await route.fulfill({ json: demo })
     } else {
       errors.push('Unexpected viewer API request')
       await route.abort()
@@ -77,6 +87,12 @@ try {
   assert.equal(await paths.count(), 0)
   await page.locator('.roster.left .player').first().click()
   await page.locator('.dot.selected').waitFor()
+  await page.getByTitle('Practice position').click()
+  assert.match(
+    await page.getByRole('dialog', { name: 'Practice position' }).locator('code').innerText(),
+    /^setpos /,
+  )
+  await page.keyboard.press('Escape')
   assert.equal(await paths.count(), 10)
   await page.getByTitle('Dismiss', { exact: true }).click()
 
@@ -347,6 +363,48 @@ try {
   await page.locator('.lib-tags').filter({ hasText: 'Practice' }).waitFor()
   await page.keyboard.press('Escape')
   await page.locator('.toast').waitFor({ state: 'hidden' })
+  await page.keyboard.press('Control+k')
+  const quick = page.getByLabel('Find a tool, player or round')
+  await quick.fill('r2 0:09')
+  await quick.press('Enter')
+  assert.equal(await timeline.getAttribute('aria-valuenow'), '9')
+  assert.equal(await round.innerText(), '2')
+  await page.getByTitle('Quick jump (Ctrl + K)').click()
+  await quick.fill('spoilers')
+  await quick.press('Enter')
+  assert.equal(await page.locator('.strip [title*=" won"]').count(), 0)
+  await page.getByTitle('Reveal timeline spoilers').click()
+  assert.ok((await page.locator('.strip [title*=" won"]').count()) > 0)
+  await action('Voice comms').click()
+  await page.getByText(/No in-game voice found/).waitFor()
+  await page.keyboard.press('Escape')
+  withVoice = true
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.001))
+        window.started = (window.started || 0) + 1
+      return start.apply(this, args)
+    }
+  })
+  await page.reload()
+  await action('Voice comms').click()
+  await action('Enable voice').click()
+  await page.locator('.calls button').nth(1).waitFor()
+  await page.locator('.speaker-grid button').first().click()
+  assert.equal(await page.locator('.calls button').count(), 1)
+  await page.locator('.calls button').first().click()
+  await page.waitForFunction(() => window.started > 0)
+  await page.locator('.roster.left .live-speaker').first().waitFor()
+  assert.equal(await page.evaluate(() => window.started), 1)
+  await page.locator('.speech-band').first().waitFor()
+  await action('Voice comms').click()
+  await action('Review conversations · 9').click()
+  await page.locator('.pl-caption').filter({ hasText: 'Comms' }).waitFor()
+  await exit.click()
+  await action('Voice comms').click()
+  await action('Turn off').click()
+  await page.keyboard.press('Escape')
 } catch (error) {
   if (errors.length) console.error('Browser errors:', errors)
   throw error

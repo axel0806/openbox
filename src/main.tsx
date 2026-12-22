@@ -61,6 +61,8 @@ import { indexMatch } from './Library'
 import { Recovery, SaveWarning, migrate } from './Recovery'
 import { init, seed } from './workspace'
 import Voice from './Voice'
+import { Embedded } from './Embedded'
+import QuickJump from './QuickJump'
 import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
 import Playlists from './Playlists'
 import { bounds, matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
@@ -75,6 +77,7 @@ import './interaction.css'
 import './review.css'
 
 const panelWidths: Record<string, number> = {
+  'Quick jump': 560,
   'Backup & restore': 650,
   'Round filters': 680,
   Playlists: 860,
@@ -138,6 +141,11 @@ function App() {
   const [cursor, setCursor] = useState(0)
   const [solo, isolate] = useState('')
   const keyboard = useRef(false)
+  const [blind, hideFuture] = useState(() => read('hideFuture', false))
+  function toggleBlind() {
+    save('hideFuture', !blind)
+    hideFuture(!blind)
+  }
   const clips = useMemo(
     () => games.flatMap((game) => game.Rounds.flatMap((r, n) => (matches(r, filters) ? [{ game, n }] : []))),
     [games, filters],
@@ -149,7 +157,12 @@ function App() {
     key = m?.id + '/' + n
   const reviewClips = useMemo(() => (queue.length ? queue.map((h) => clips[h.index]) : clips), [clips, queue])
   const currentHit = queue[cursor]
+  const available = useMemo(() => clips.filter((c) => c.game === m).map((c) => m.Rounds[c.n]), [clips, m])
   const [present, presentMode] = useState(false)
+  const [embedded, enableVoice] = useState(false)
+  const [speaking, setSpeaking] = useState('')
+  const activePlayers = speaking ? speaking.split(',').map(Number) : []
+  useEffect(() => enableVoice(false), [m?.id])
   const [pauseAfter, stopAfter] = useState(false)
   const [trim, setTrim] = useState<{ key: string; start: number; end?: number }>()
   const draft = trim?.key === key ? trim : undefined
@@ -343,6 +356,21 @@ function App() {
     open('Comments')
     place([p.x, p.y])
   }
+  function resume(game: Match) {
+    const position = read<{ round: number; time: number } | null>('position:' + game.id, null)
+    const j = clamp(
+      Number.isInteger(position?.round) ? position!.round : game.id === 'example' ? 5 : 0,
+      game.Rounds.length - 1,
+    )
+    load(
+      game,
+      j,
+      clamp(
+        Number.isFinite(position?.time) ? position!.time : game.id === 'example' ? 15 : 0,
+        game.Rounds[j].Duration,
+      ),
+    )
+  }
   function load(game: Match, j = 0, t = 0) {
     isolate('')
     setGames([game])
@@ -377,23 +405,10 @@ function App() {
       const d =
         l.demos.find((d) => d.id === read('last', '')) ||
         l.demos.find((d) => d.cached && d.source !== 'Example') ||
-        l.demos.find((d) => d.name.toLowerCase().includes('mirage')) ||
         l.demos.at(-1)!
       try {
         const game = await fetchMatch(d.id)
-        const position = read<{ round: number; time: number } | null>('position:' + game.id, null)
-        const j = clamp(
-          position?.round ?? (game.id === 'example' ? 5 : game.Map === 'de_mirage' ? 9 : 0),
-          game.Rounds.length - 1,
-        )
-        load(
-          game,
-          j,
-          clamp(
-            position?.time ?? (game.id === 'example' ? 15 : Math.min(game.Rounds[j].Duration * 0.36, 35)),
-            game.Rounds[j].Duration,
-          ),
-        )
+        resume(game)
       } catch (err) {
         load(await fetchMatch('example'), 5, 15)
         warn((err as Error).message)
@@ -457,6 +472,11 @@ function App() {
       }
       if (modal || busy || !r || ['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName))
         return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        open('Quick jump')
+        return
+      }
       if (e.code === 'Space' && keyboard.current && (e.target as HTMLElement)?.closest('button')) return
       if (e.code === 'Space') {
         e.preventDefault()
@@ -513,7 +533,7 @@ function App() {
         setGames([...games, game])
         compare([...overlay, game.id + '/' + game.Rounds.findIndex((r) => matches(r, filters))])
         show('Multi-view')
-      } else load(game)
+      } else resume(game)
     })
   }
   function upload(files: File[]) {
@@ -541,7 +561,7 @@ function App() {
       await refresh()
       if (batch.length === 1 && !failures.length) {
         wait('Parsing ' + batch[0].name)
-        load(await fetchMatch(batch[0].id))
+        resume(await fetchMatch(batch[0].id))
       } else if (batch.length) {
         setImports(batch)
         show('Imported demos')
@@ -628,6 +648,8 @@ function App() {
   }
   const showOverlays = overlay.filter((k) => clips.some((c) => k === c.game.id + '/' + c.n))
   const chosen = selected >= 0 ? f.P[selected] : null
+  const practice =
+    chosen && chosen.HP > 0 ? [chosen.X, chosen.Y, chosen.Z, chosen.Pitch, chosen.Yaw] : focus?.ThrowView
   return (
     <main className={present ? 'app presenting' : 'app'}>
       <nav>
@@ -762,6 +784,9 @@ function App() {
               </label>
             </aside>
             <aside className="present-feed">
+              {activePlayers.length > 0 && (
+                <div className="live-call">{activePlayers.map((i) => r.Players[i]).join(' · ')}</div>
+              )}
               <small>Recent events</small>
               {r.Events.filter(
                 (e) => e.Kind !== 'Utility' && e.Time <= time && (!currentHit?.exact || e.Time >= startOfHit),
@@ -805,7 +830,7 @@ function App() {
           </button>
         </div>
         {[0, 1].map((side) => (
-          <Roster {...{ side, r, f, selected, select }} key={side} />
+          <Roster {...{ side, r, f, selected, select, activePlayers }} key={side} />
         ))}
         <div className="drawing toolbar">
           {tools.map(([name, Icon, label]) => (
@@ -893,6 +918,27 @@ function App() {
                 See landing
               </button>
             )}
+            {practice && (
+              <button
+                className="icon"
+                title="Practice position"
+                onClick={() => {
+                  const [x, y, z, pitch, yaw] = practice
+                  if (![x, y, z, yaw, pitch ?? 0].every(Number.isFinite)) return warn('Position unavailable.')
+                  cmd(
+                    'setpos ' +
+                      [x, y, z].map((v) => v!.toFixed(3)).join(' ') +
+                      (pitch !== undefined
+                        ? ' ; setang ' + pitch.toFixed(3) + ' ' + yaw!.toFixed(3) + ' 0'
+                        : ''),
+                  )
+                  copy(false)
+                  open('Practice position')
+                }}
+              >
+                <Copy />
+              </button>
+            )}
             {chosen && (
               <button
                 className={'icon ' + (solo ? 'accent' : '')}
@@ -924,6 +970,9 @@ function App() {
         )}
       </section>
       <Timeline
+        blind={blind}
+        toggleBlind={toggleBlind}
+        embedded={embedded}
         {...{ time, playing, speed, loop, seek, toggle, rate, pins, openPin, inspect }}
         clips={reviewClips}
         index={reviewIndex}
@@ -955,19 +1004,88 @@ function App() {
         multi={compared.length}
       />
       <div hidden={modal !== 'Voice comms'}>
-        <Dialog title={modal === 'Voice comms' ? 'Voice comms' : ''} close={close}>
+        <Dialog title={modal === 'Voice comms' ? 'Voice comms' : ''} close={close} width={525}>
+          <Embedded
+            key={m.id}
+            game={m}
+            round={r}
+            time={time}
+            playing={playing}
+            speed={speed}
+            enabled={embedded}
+            enable={enableVoice}
+            onSpeaking={setSpeaking}
+            open={modal === 'Voice comms'}
+            available={available}
+            review={(items) =>
+              analysis.onQueue(
+                items.map(({ round, ...hit }) => ({
+                  ...hit,
+                  index: clips.findIndex((c) => c.game === m && m.Rounds[c.n] === round),
+                })),
+              )
+            }
+            go={(target, s) => {
+              const i = clips.findIndex((c) => c.game === m && m.Rounds[c.n] === target)
+              if (i < 0) {
+                close()
+                warn('This round is outside your filters. Clear filters to review it.')
+                return
+              }
+              change(i, Math.max(0, s - 0.3))
+              close()
+              play(true)
+            }}
+          />
+          {embedded && (
+            <p className="voice-priority">
+              In-game voice is on. Turn it off to hear an attached recording during replay.
+            </p>
+          )}
           <Voice
             id={m.id}
             demoTime={r.Start + time}
             open={modal === 'Voice comms'}
             recordings={lib.recordings}
             plugin={lib.plugin}
-            {...{ playing, speed, close, pause }}
+            playing={playing && !embedded}
+            {...{ speed, close, pause }}
           />
         </Dialog>
       </div>
       {modal && modal !== 'Voice comms' && (
         <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 880 : 460)}>
+          {modal === 'Quick jump' && (
+            <QuickJump
+              game={m}
+              round={n}
+              notes={allNotes}
+              open={open}
+              hidden={blind}
+              hide={() => {
+                toggleBlind()
+                close()
+              }}
+              present={() => {
+                presentMode(!present)
+                close()
+              }}
+              player={(i) => {
+                close()
+                if (i !== selected) select(i)
+              }}
+              jump={(j, t) => {
+                const target = clips.findIndex((c) => c.game === m && c.n === j)
+                if (target < 0) {
+                  close()
+                  warn('That round is hidden by the current filters. Use Shift + Q to change them.')
+                  return
+                }
+                change(target, clamp(t, m.Rounds[j].Duration))
+                close()
+              }}
+            />
+          )}
           {modal === 'Keyboard shortcuts' && (
             <div className="shortcuts">
               {[
@@ -975,6 +1093,8 @@ function App() {
                   'Playback',
                   'Space',
                   'Play or pause',
+                  'Ctrl + K',
+                  'Quick jump',
                   'F',
                   'Presentation mode',
                   '← / →',
@@ -1096,30 +1216,47 @@ function App() {
               }}
             />
           )}
-          {modal === 'Open in CS2' && command && (
+          {(modal === 'Open in CS2' || modal === 'Practice position') && command && (
             <div className="stack">
-              <p>
-                Round {n + 1} · {clock(time)} elapsed. Launch via Steam, or paste this command into the CS2
-                console if the game is already running.
-              </p>
+              {modal === 'Practice position' ? (
+                <p>
+                  {mapName(m.Map)} · {chosen ? r.Players[selected] : focus?.Player} · R{n + 1}. Paste into the
+                  console on a practice server with position commands enabled.{' '}
+                  {chosen
+                    ? 'Uses the sampled player position.'
+                    : 'Uses the thrower’s position and aim at grenade release.'}{' '}
+                  Movement, crouch and jump timing need to be recreated manually.
+                </p>
+              ) : (
+                <p>
+                  Round {n + 1} · {clock(time)} elapsed. Launch via Steam, or paste this command into the CS2
+                  console if the game is already running.
+                </p>
+              )}
               <code>{command}</code>
               <div className="actions">
                 <button
                   className="btn"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(command)
-                    copy(true)
+                    try {
+                      await navigator.clipboard.writeText(command)
+                      copy(true)
+                    } catch {
+                      warn('Select the displayed command and copy it manually.')
+                    }
                   }}
                 >
                   {copied ? <Check size={16} /> : <Copy size={16} />}
                   {copied ? 'Copied' : 'Copy command'}
                 </button>
-                <a
-                  className="btn primary"
-                  href={'steam://run/730//' + encodeURIComponent('+' + command) + '/'}
-                >
-                  Launch CS2 <ArrowUpRight size={16} />
-                </a>
+                {modal === 'Open in CS2' && (
+                  <a
+                    className="btn primary"
+                    href={'steam://run/730//' + encodeURIComponent('+' + command) + '/'}
+                  >
+                    Launch CS2 <ArrowUpRight size={16} />
+                  </a>
+                )}
               </div>
             </div>
           )}
@@ -1204,6 +1341,12 @@ function App() {
           )}
           {['Viewer settings', 'Map layers'].includes(modal) && (
             <div className="stack">
+              {modal === 'Viewer settings' && (
+                <label className="setting">
+                  Hide timeline spoilers
+                  <input type="checkbox" checked={blind} onChange={toggleBlind} />
+                </label>
+              )}
               {modal === 'Viewer settings' && (
                 <button className="btn" onClick={() => open('Backup & restore')}>
                   Backup & restore

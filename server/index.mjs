@@ -21,7 +21,7 @@ const inbox = resolve('.data/demos')
 const comms = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'Recordings')
 for (const d of [inbox, '.data/cache']) fs.mkdirSync(d, { recursive: true })
 const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 20)
-const cache = (id) => '.data/cache/v4-' + id + '.json.gz'
+const cache = (id) => '.data/cache/v5-' + id + '.json.gz'
 const workspace = openWorkspace('.data/workspace.sqlite')
 const voiceDir = resolve('.data/voice')
 fs.mkdirSync(voiceDir, { recursive: true })
@@ -62,7 +62,7 @@ async function scan(uploads) {
           file,
           stat,
           legacy,
-          !['v1', 'v2', 'v3', 'v4'].some((v) =>
+          !['v1', 'v2', 'v3', 'v4', 'v5'].some((v) =>
             fs.existsSync('.data/cache/' + v + '-' + legacy + '.json.gz'),
           ),
         )
