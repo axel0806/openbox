@@ -4,6 +4,9 @@
 :root {
   color-scheme: dark;
   --accent: #fff;
+  --action: #2a2a2c;
+  --action-hover: #38383b;
+  --action-line: #454549;
   --text: #fafafa;
   --muted: #b4b4b6;
   --line: #2f2f30;
@@ -153,7 +156,7 @@ nav {
 }
 .tabs .active,
 .tabs button:hover {
-  background: #ffffff18;
+  background: #ffffff0f;
 }
 .tabs button.active {
   box-shadow: inset 0 0 0 1px #ffffff12;
@@ -179,9 +182,9 @@ nav {
   justify-content: center;
   padding: 0 14px;
   border: 1px solid #373738;
-  background: #1e1e1f;
+  background: #ffffff04;
   color: #e5e5e6;
-  font-weight: 580;
+  font-weight: 500;
   font-size: 12px;
 }
 .btn:hover:not(:disabled) {
@@ -190,14 +193,15 @@ nav {
 }
 .btn.primary,
 .play {
-  color: #090909;
-  background: var(--accent);
-  font-weight: 680;
-  border: 0;
+  color: var(--text);
+  background: var(--action);
+  font-weight: 550;
+  border: 1px solid var(--action-line);
 }
 .btn.primary:hover:not(:disabled),
 .play:hover {
-  background: #ffffff;
+  background: var(--action-hover);
+  border-color: #606065;
 }
 .icon,
 .arr {
@@ -790,8 +794,9 @@ nav {
 }
 .strip button.now,
 .gridrounds .on {
-  background: var(--accent);
-  color: #090909;
+  background: #37373a;
+  box-shadow: inset 0 0 0 1px #808086;
+  color: #fff;
 }
 .strip button.now:after {
   display: none;
@@ -937,10 +942,10 @@ nav {
   height: 16px;
 }
 .play {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  margin: 0 4px;
+  margin: 0 6px;
 }
 .play svg {
   width: 18px;

@@ -72,15 +72,15 @@
 }
 
 .stratbook .sb-primary {
-  background: var(--sb-accent);
-  border-color: var(--sb-accent);
-  color: #161617;
-  font-weight: 700;
+  background: var(--action);
+  border-color: var(--action-line);
+  color: var(--text);
+  font-weight: 550;
 }
 
 .stratbook .sb-primary:hover:enabled {
-  background: color-mix(in srgb, var(--sb-accent), white 16%);
-  border-color: color-mix(in srgb, var(--sb-accent), white 16%);
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
 
 .stratbook :is(button, input, select, textarea):focus-visible {

@@ -74,13 +74,14 @@
 }
 :is(.round-search-actions, .pf-detail-actions) button:first-child,
 .st-action.st-primary {
-  color: #1b1b1c;
-  background: var(--accent);
+  color: var(--text);
+  background: var(--action);
+  box-shadow: inset 0 0 0 1px var(--action-line);
 }
 :is(.round-search-actions, .pf-detail-actions) button:first-child:enabled:hover,
 .ob-stats .st-action.st-primary:enabled:hover {
-  background: #ffffff;
-  color: #141415;
+  background: var(--action-hover);
+  color: white;
 }
 .analysisTools {
   display: flex;
