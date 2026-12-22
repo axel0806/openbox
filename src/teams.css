@@ -154,3 +154,63 @@
 .teams .team-row > span {
   overflow-wrap: anywhere;
 }
+
+.web-lobby {
+  height: 100dvh;
+  overflow: auto;
+  background: var(--inset);
+  padding: clamp(24px, 7vh, 80px) 24px;
+}
+.web-lobby > section {
+  max-width: 760px;
+  margin: auto;
+}
+.web-lobby > section:has(.team-connect) {
+  max-width: 376px;
+  padding-top: 9vh;
+}
+.web-lobby header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  letter-spacing: -0.4px;
+  font-weight: 600;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+}
+.web-lobby header span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.web-lobby .team-connect {
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+}
+.web-lobby .team-connect h3 {
+  font-size: 23px;
+}
+.web-lobby .team-connect form {
+  gap: 16px;
+  margin-block: 10px;
+}
+.web-lobby .team-connect label {
+  gap: 5px;
+}
+.web-lobby .team-connect :is(input, button) {
+  height: 36px;
+  font-size: 13px;
+}
+.web-lobby .team-connect input {
+  background: var(--canvas);
+}
+.web-lobby .team-connect p {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.web-lobby .team-connect .team-message {
+  color: var(--warning-fg);
+}

@@ -1,3 +1,4 @@
+import { hosted, unavailable } from './browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -168,7 +169,7 @@ function App() {
   const [lib, setLib] = useState(blank),
     [games, setGames] = useState<Match[]>([])
   const [error, warn] = useState(''),
-    [busy, wait] = useState('Opening viewer')
+    [busy, wait] = useState(hosted ? '' : 'Opening viewer')
   const [notice, notify] = useState('')
   useEffect(() => {
     if (!notice) return
@@ -240,6 +241,17 @@ function App() {
     [m, layers.callouts],
   )
   const team = useTeam()
+  const [loadedProject, markProject] = useState('')
+  useEffect(() => {
+    if (hosted && loadedProject && (loadedProject !== team.project || !team.session)) {
+      pause()
+      setGames([])
+      markProject('')
+      showShared(undefined)
+      desktop.minimize()
+      show('')
+    }
+  }, [team.session, team.project, loadedProject])
   const [teamDraft, stage] = useState<Partial<Post>>()
   const [shared, showShared] = useState<{ key: string; body: Post; project: string }>()
   const teamItem = shared?.key === key && shared.project === team.project ? shared.body : undefined
@@ -334,6 +346,7 @@ function App() {
     play(false)
   }
   function open(s: string) {
+    if (hosted && unavailable.has(s)) s = 'Teams'
     if (!present && windowNames.includes(s)) {
       desktop.activate(s)
       show('')
@@ -378,15 +391,15 @@ function App() {
     const url = new URL(location.href)
     url.search = ''
     url.hash = new URLSearchParams({
-      demo: game.id,
+      ...(hosted ? { review: game.id.slice(5), project: team.project } : { demo: game.id }),
       round: String(n + 1),
       t: String(Math.round((i === reviewIndex ? time : (queue[i]?.time ?? 0)) * 1000) / 1000),
     }).toString()
     try {
       await navigator.clipboard.writeText(url.href)
-      notify('Local replay link copied · R' + (n + 1))
+      notify((hosted ? 'Team' : 'Local') + ' replay link copied · R' + (n + 1))
     } catch {
-      window.prompt('Copy this local replay link', url.href)
+      window.prompt('Copy this replay link', url.href)
     }
   }
   async function reviewPlaylist(list: Playlist, signal: AbortSignal) {
@@ -548,6 +561,7 @@ function App() {
     close()
   }
   async function refresh() {
+    if (hosted) return blank
     const l = await api<Library>('library')
     setLib(l)
     return l
@@ -598,6 +612,7 @@ function App() {
       window.history.replaceState(null, '', location.pathname + location.search)
   }
   useEffect(() => {
+    if (hosted) return
     function follow() {
       if (location.hash.startsWith('#demo=')) {
         play(false)
@@ -858,6 +873,60 @@ function App() {
       ),
     [m, n, clips, modal, present, pathRequest],
   )
+
+  const teamPanel = (
+    <Teams
+      key={team.project + JSON.stringify(teamDraft)}
+      game={hosted && loadedProject !== team.project ? undefined : m}
+      round={n}
+      time={time}
+      lib={lib}
+      notes={allNotes}
+      strokes={strokes}
+      draft={teamDraft}
+      fetchGame={fetchMatch}
+      importDemo={() => open('Import demo')}
+      review={(match, links, body) => {
+        if (body.strokes && (!Array.isArray(body.strokes) || !body.strokes.every(isStroke)))
+          throw Error('Invalid shared drawing')
+        if (
+          body.pin &&
+          (!Number.isFinite(body.pin.x) || !Number.isFinite(body.pin.y) || typeof body.pin.text !== 'string')
+        )
+          throw Error('Invalid shared pin')
+        const first = links[0]
+        if (!first) return
+        if (hosted) markProject(team.project)
+        load(match, first.n, first.time)
+        if (links.length > 1 || first.until !== undefined) {
+          setQueue(
+            links.map((l) => ({
+              index: l.n,
+              time: l.time,
+              until: l.until,
+              exact: l.until !== undefined,
+              note: l.note,
+            })),
+          )
+          setCursor(0)
+        }
+        showShared({ key: match.id + '/' + first.n, body, project: team.project })
+        layer((l) => ({ ...l, lower: !!body.pin?.lower, pins: true }))
+      }}
+    />
+  )
+  if (hosted && (!r || !team.session || !team.data || loadedProject !== team.project))
+    return (
+      <main className="web-lobby">
+        <section>
+          <header>
+            <img src="/mark.svg" alt="" width="24" />
+            Openbox <span>Teams</span>
+          </header>
+          {teamPanel}
+        </section>
+      </main>
+    )
   if (!r)
     return (
       <main className="loading">
@@ -958,48 +1027,52 @@ function App() {
         ).map(([section, items]) => (
           <div className="side-group" key={section}>
             <small>{section}</small>
-            {items.map(([name, Icon]) => {
-              const active = name === (desktop.top ?? '2D Viewer')
-              return (
-                <button
-                  key={name}
-                  title={name}
-                  aria-label={name}
-                  data-open={desktop.panes.some((p) => p.title === name) || undefined}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => {
-                    if (name === '2D Viewer') {
-                      if (desktop.top) desktop.minimize()
+            {items
+              .filter(([name]) => !hosted || !unavailable.has(name))
+              .map(([name, Icon]) => {
+                const active = name === (desktop.top ?? '2D Viewer')
+                return (
+                  <button
+                    key={name}
+                    title={name}
+                    aria-label={name}
+                    data-open={desktop.panes.some((p) => p.title === name) || undefined}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => {
+                      if (name === '2D Viewer') {
+                        if (desktop.top) desktop.minimize()
+                        else {
+                          setTool('pan')
+                          pick(-1)
+                          highlight(null)
+                          resetView()
+                        }
+                      } else if (name === desktop.top) desktop.minimize(name)
                       else {
-                        setTool('pan')
-                        pick(-1)
-                        highlight(null)
-                        resetView()
+                        open(name)
                       }
-                    } else if (name === desktop.top) desktop.minimize(name)
-                    else {
-                      open(name)
-                    }
-                  }}
-                >
-                  <Icon />
-                  <span>{name}</span>
-                </button>
-              )
-            })}
+                    }}
+                  >
+                    <Icon />
+                    <span>{name}</span>
+                  </button>
+                )
+              })}
           </div>
         ))}
         <div className="side-group side-bottom">
-          <button
-            aria-label="Import demo"
-            title="Import demo"
-            onClick={() => {
-              open('Import demo')
-            }}
-          >
-            <Upload />
-            <span>Import demo</span>
-          </button>
+          {!hosted && (
+            <button
+              aria-label="Import demo"
+              title="Import demo"
+              onClick={() => {
+                open('Import demo')
+              }}
+            >
+              <Upload />
+              <span>Import demo</span>
+            </button>
+          )}
           <button
             aria-label="Viewer settings"
             title="Viewer settings"
@@ -1203,15 +1276,17 @@ function App() {
             <MessageSquare size={16} />
             <span>Comments{allNotes.length ? ' · ' + allNotes.length : ''}</span>
           </button>
-          <button
-            className="btn"
-            title="Open in CS2"
-            onClick={launch}
-            disabled={m.id === 'example' || m.id.startsWith('team-')}
-          >
-            <span>Open in CS2</span>
-            <ArrowUpRight size={16} />
-          </button>
+          {!hosted && (
+            <button
+              className="btn"
+              title="Open in CS2"
+              onClick={launch}
+              disabled={m.id === 'example' || m.id.startsWith('team-')}
+            >
+              <span>Open in CS2</span>
+              <ArrowUpRight size={16} />
+            </button>
+          )}
           <button className="icon teamToggle" title="Players" onClick={() => roster(!mobile)}>
             <Users />
           </button>
@@ -1532,48 +1607,7 @@ function App() {
             }}
           />
         )}
-        {modal === 'Teams' && (
-          <Teams
-            key={team.project + JSON.stringify(teamDraft)}
-            game={m}
-            round={n}
-            time={time}
-            lib={lib}
-            notes={allNotes}
-            strokes={strokes}
-            draft={teamDraft}
-            fetchGame={fetchMatch}
-            importDemo={() => open('Import demo')}
-            review={(match, links, body) => {
-              if (body.strokes && (!Array.isArray(body.strokes) || !body.strokes.every(isStroke)))
-                throw Error('Invalid shared drawing')
-              if (
-                body.pin &&
-                (!Number.isFinite(body.pin.x) ||
-                  !Number.isFinite(body.pin.y) ||
-                  typeof body.pin.text !== 'string')
-              )
-                throw Error('Invalid shared pin')
-              const first = links[0]
-              if (!first) return
-              load(match, first.n, first.time)
-              if (links.length > 1 || first.until !== undefined) {
-                setQueue(
-                  links.map((l) => ({
-                    index: l.n,
-                    time: l.time,
-                    until: l.until,
-                    exact: l.until !== undefined,
-                    note: l.note,
-                  })),
-                )
-                setCursor(0)
-              }
-              showShared({ key: match.id + '/' + first.n, body, project: team.project })
-              layer((l) => ({ ...l, lower: !!body.pin?.lower, pins: true }))
-            }}
-          />
-        )}
+        {modal === 'Teams' && teamPanel}
         {modal === 'Match prep' && <Prep lib={lib} game={m} fetchGame={fetchMatch} review={reviewPlaylist} />}
         {modal === 'Keyboard shortcuts' && (
           <div className="shortcuts">
@@ -1932,7 +1966,7 @@ function App() {
             <p>
               Q search · Shift+Q filters · J/K previous or next round · Space play/pause · ← / → skip 5s
               (Shift 1s) · 1–0 inspect players · V pan · P pen · A arrow · O circle · C comment · Esc dismiss
-              · Z/X speed · R reset map · Shift+J/K switch matches · Right-click a round to copy a local link
+              · Z/X speed · R reset map · Shift+J/K switch matches · Right-click a round to copy a replay link
             </p>
           </div>
         )}

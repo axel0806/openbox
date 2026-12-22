@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, type ReactNode } from 'react'
+import { hosted, takeInvite } from './browser'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Users, RefreshCw, Radio, ArrowUpRight, Copy } from 'lucide-react'
 import {
   broadcast,
@@ -25,7 +26,7 @@ import { matchKey, type Playlist } from './playlist'
 import './teams.css'
 
 type Props = {
-  game: Match
+  game?: Match
   lib: Library
   round: number
   time: number
@@ -59,16 +60,21 @@ export default function Teams(props: Props) {
   const [thread, expand] = useState('')
   const [reply, respond] = useState('')
   const [url, host] = useState('http://127.0.0.1:5275')
+  const [invitation] = useState(takeInvite)
   const [mode, setMode] = useState('Join')
   const [config, configure] = useState<{ host: string; canCreate: boolean }>()
   useEffect(() => {
+    if (hosted) {
+      configure({ host: location.origin, canCreate: false })
+      return
+    }
     void api<{ host: string; canCreate: boolean }>('team-config')
       .then(configure)
       .catch(() => tell('Update or restart the local viewer to use managed Teams.'))
   }, [])
   const custom = mode === 'Custom host',
     creating = mode === 'Create'
-  const [kind, choose] = useState<Post['kind']>(draft?.kind ?? 'match')
+  const [kind, choose] = useState<Post['kind']>(draft?.kind ?? (hosted ? 'task' : 'match'))
   const [text, write] = useState(draft?.text || '')
   const [assignee, assign] = useState('')
   const [source, pick] = useState(draft?.pin?.id ?? '')
@@ -90,6 +96,25 @@ export default function Teams(props: Props) {
       wait(false)
     }
   }
+  useEffect(() => {
+    if (!hosted || !data || !session || busy || !location.hash.startsWith('#review=')) return
+    const params = new URLSearchParams(location.hash.slice(1))
+    const target = params.get('project')
+    if (target && target !== project && data.projects.some((p) => p.id === target)) {
+      switchProject(target)
+      return
+    }
+    const match = data.changes.find(
+      (c) =>
+        c.body.kind === 'match' && !c.body.deleted && c.body.bundle && c.body.digest === params.get('review'),
+    )
+    window.history.replaceState(null, '', location.pathname)
+    if (!match || target !== project) {
+      tell('This replay is unavailable in your project. Ask the sender to check access.')
+      return
+    }
+    void run(() => view(match.body, [{ n: Number(params.get('round')) - 1, time: Number(params.get('t')) }]))
+  }, [data, project, session, busy])
   const status = (
     <>
       {(message || error) && (
@@ -102,25 +127,33 @@ export default function Teams(props: Props) {
   if (!session)
     return (
       <div className="teams team-connect">
-        <Users size={25} />
-        <h3>Work with your team</h3>
+        {!hosted && <Users size={25} />}
+        <h3>{hosted ? 'Join your team' : 'Work with your team'}</h3>
 
-        <p>Only items you publish are shared. Your demos and voice recordings stay on this device.</p>
-        <div className="team-tabs">
-          {['Join', ...(config?.canCreate ? ['Create'] : []), 'Custom host'].map((m) => (
-            <button
-              key={m}
-              disabled={busy}
-              aria-pressed={mode === m}
-              onClick={() => {
-                setMode(m)
-                tell('')
-              }}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
+        <p>
+          {hosted
+            ? invitation
+              ? 'Invitation ready. Enter your name to join.'
+              : 'Open shared matches, review tasks and follow live playback.'
+            : 'Only items you publish are shared. Your demos and voice recordings stay on this device.'}
+        </p>
+        {!hosted && (
+          <div className="team-tabs">
+            {['Join', ...(config?.canCreate ? ['Create'] : []), 'Custom host'].map((m) => (
+              <button
+                key={m}
+                disabled={busy}
+                aria-pressed={mode === m}
+                onClick={() => {
+                  setMode(m)
+                  tell('')
+                }}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
         <form
           key={mode}
           onSubmit={(e) => {
@@ -150,6 +183,7 @@ export default function Teams(props: Props) {
               {custom ? 'Invitation or owner key' : 'Invitation or member key'}
               <input
                 name="code"
+                defaultValue={invitation}
                 type="password"
                 autoComplete="off"
                 required
@@ -164,7 +198,7 @@ export default function Teams(props: Props) {
             </label>
           )}
           <button className="btn primary" disabled={busy || (!custom && !config)}>
-            {busy ? 'Connecting…' : creating ? 'Create team' : 'Connect to team'}
+            {busy ? 'Connecting…' : creating ? 'Create team' : hosted ? 'Join team' : 'Connect to team'}
           </button>
         </form>
         {status}
@@ -173,7 +207,9 @@ export default function Teams(props: Props) {
             ? 'Use only a host you trust.'
             : creating
               ? 'Create a private team on Cloudflare. Invite teammates from Members and save your member key for recovery.'
-              : 'Ask your team owner for a single-use invitation. Returning members can paste their saved key.'}
+              : invitation
+                ? 'This invitation works once. Save your private access key from Members after joining.'
+                : 'Ask your team owner for a single-use invitation. Returning members can paste their saved key.'}
         </p>
       </div>
     )
@@ -195,16 +231,16 @@ export default function Teams(props: Props) {
     editor = me.role !== 'viewer'
   const name = (id?: string) => members.find((m) => m.id === id)?.name ?? 'Former member'
   const records = changes.filter((c) => !c.body.deleted).reverse()
-  const digest = fingerprint(game, lib.demos)
+  const digest = game ? fingerprint(game, lib.demos) : ''
   const shared = (d?: string) => records.find((c) => c.body.kind === 'match' && c.body.digest === d)
   const mine = records.filter((c) => c.body.kind === 'task' && c.body.assignee === me.id && !c.body.done)
   const queue = pending.filter((p) => p.project === project)
-  const lists = Object.values(read<Record<string, Playlist>>('playlists', {})).filter((l) =>
-    l.items.some((i) => i.match === matchKey(game)),
+  const lists = Object.values(read<Record<string, Playlist>>('playlists', {})).filter(
+    (l) => game && l.items.some((i) => i.match === matchKey(game)),
   )
   const book =
     read<{ entries: ReturnType<typeof parseBook> }>('strats', { entries: [] })?.entries?.filter(
-      (e) => e.snapshot.demo === game.id,
+      (e) => e.snapshot.demo === game?.id,
     ) ?? []
   const current = shared(digest)
   const save = (value: Post, prior?: Change) => {
@@ -218,11 +254,11 @@ export default function Teams(props: Props) {
     setReplace(undefined)
     edit(undefined)
     write('')
-    choose('match')
+    choose(hosted ? 'task' : 'match')
     filter('')
   }
   function build(): Post {
-    if (!digest) throw Error('Refresh the library to identify this match.')
+    if (!game || !digest) throw Error('Refresh the library to identify this match.')
     const base = { kind, digest, map: game.Map, n: round, time, text: text.trim() }
     if (kind === 'match')
       return {
@@ -295,6 +331,7 @@ export default function Teams(props: Props) {
           : manifest?.bundle
             ? await downloadReplay(manifest, tell)
             : null
+    if (!match && hosted) throw Error('Ask an editor to include the 2D replay first.')
     if (!match) throw Error('Import the matching demo or ask an editor to share its 2D replay.')
     const hits = links ?? [{ n: body.n ?? 0, time: body.time ?? 0 }]
     if (
@@ -309,6 +346,7 @@ export default function Teams(props: Props) {
     )
       throw Error('Replay timestamps do not match.')
     if (teamState().project !== project) throw Error('Project changed.')
+    tell('')
     props.review(match, hits, body)
   }
   function role(id: string, role: string, participate = false) {
@@ -359,6 +397,8 @@ export default function Teams(props: Props) {
                 : 'Open replay'}{' '}
               <ArrowUpRight size={13} />
             </button>
+          ) : hosted ? (
+            <small>Ask an editor to include the 2D replay.</small>
           ) : (
             <button className="btn" onClick={props.importDemo}>
               Import matching demo
@@ -418,7 +458,7 @@ export default function Teams(props: Props) {
               New revision
             </button>
           )}
-          {editor && (
+          {editor && game && (
             <button
               className="btn"
               onClick={() => {
@@ -497,7 +537,7 @@ export default function Teams(props: Props) {
       </article>
     )
   }
-  const tabs = ['Activity', 'Tasks', 'Matches', ...(editor ? ['Share'] : []), 'Members']
+  const tabs = ['Activity', 'Tasks', 'Matches', ...(editor && game ? ['Share'] : []), 'Members']
   const visible = records.filter(
     ({ body: b }) =>
       b.kind !== 'reply' &&
@@ -531,6 +571,33 @@ export default function Teams(props: Props) {
           <RefreshCw size={13} />
           {queue.length ? queue.length + ' pending' : error ? 'Retry' : 'Synced'}
         </button>
+        {!hosted && current?.body.bundle && session.url === config?.host && (
+          <button
+            className="btn"
+            title={'Copy browser link to R' + (round + 1) + ' at ' + clock(time)}
+            onClick={() =>
+              void run(async () => {
+                const params = new URLSearchParams({
+                  review: digest,
+                  project,
+                  round: String(round + 1),
+                  t: String(Math.round(time * 1000) / 1000),
+                })
+                await navigator.clipboard.writeText(session.url + '/#' + params)
+                tell(
+                  'Browser link copied for R' +
+                    (round + 1) +
+                    ' at ' +
+                    clock(time) +
+                    '. Only team members can open it.',
+                )
+              })
+            }
+          >
+            <Copy size={13} />
+            Copy browser link
+          </button>
+        )}
         {editor && current && !state.present && !live && (
           <button className="btn" onClick={() => broadcast(true)}>
             <Radio size={14} />
@@ -705,12 +772,26 @@ export default function Teams(props: Props) {
                   <input aria-label="Invitation code" readOnly value={invite} />
                   <button className="btn" onClick={() => void navigator.clipboard.writeText(invite)}>
                     <Copy size={14} />
-                    Copy
+                    Copy code
                   </button>
+                  {session.url === config?.host && (
+                    <button
+                      className="btn primary"
+                      onClick={() =>
+                        void run(async () => {
+                          await navigator.clipboard.writeText(session.url + '/#invite=' + invite)
+                          tell('Invitation link copied. Send it privately to one teammate.')
+                        })
+                      }
+                    >
+                      <Copy size={14} />
+                      Copy invite link
+                    </button>
+                  )}
                   <small>
                     Single use · 24 hours ·{' '}
                     {session.url === config?.host
-                      ? 'Send privately · Open Teams → Join'
+                      ? 'Opens directly in a browser'
                       : 'Send privately with ' + session.url}
                   </small>
                 </div>
@@ -772,7 +853,7 @@ export default function Teams(props: Props) {
             </button>
           </div>
         </>
-      ) : tab === 'Share' && editor ? (
+      ) : tab === 'Share' && editor && game ? (
         <section>
           <h3>
             {replace ? 'Replace ' + replace.body.text : editing ? 'Revise shared item' : 'Share with team'}
@@ -809,7 +890,7 @@ export default function Teams(props: Props) {
                     setReplace(undefined)
                   }}
                 >
-                  <option value="match">Current match</option>
+                  {!hosted && <option value="match">Current match</option>}
                   <option value="pin">Pinned comment</option>
                   <option value="task">Review task</option>
                   <option value="drawing">Current drawing</option>
@@ -824,7 +905,7 @@ export default function Teams(props: Props) {
               {!editing && kind === 'match' && (
                 <label>
                   <input type="checkbox" checked={bundle} onChange={(e) => include(e.target.checked)} />
-                  Include 2D replay for members without the demo
+                  Include 2D replay for browser access
                 </label>
               )}
               {!editing && ['pin', 'playlist', 'strat'].includes(kind) && (
@@ -897,6 +978,9 @@ export default function Teams(props: Props) {
                 Visible to all {members.length} team members in {projects.find((p) => p.id === project)?.name}
                 . Original files, voice and private workspace stay local.
               </p>
+              {preview.kind === 'match' && !preview.bundle && (
+                <p>Reference only. Browser viewers need the 2D replay to watch this match.</p>
+              )}
               {preview.bundle && !editing && (
                 <p>
                   All {game.Rounds.length} rounds including player names, positions, equipment and events ·{' '}
@@ -952,7 +1036,9 @@ export default function Teams(props: Props) {
             <p>
               {tab === 'Tasks'
                 ? 'No tasks in this view.'
-                : 'No shared items yet. Editors can publish a match, comment or finding from Share.'}
+                : hosted
+                  ? 'No shared items yet. Ask an editor to publish a match with its 2D replay.'
+                  : 'No shared items yet. Editors can publish a match, comment or finding from Share.'}
             </p>
           )}
           {visible.map(card)}

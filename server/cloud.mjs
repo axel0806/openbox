@@ -101,7 +101,11 @@ export default {
   fetch(req, env) {
     if (new URL(req.url).protocol !== 'https:') return new Response(null, { status: 403 })
     const origin = req.headers.get('Origin')
-    if (origin && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
+    if (
+      origin &&
+      origin !== new URL(req.url).origin &&
+      !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)
+    )
       return new Response(null, { status: 403 })
     const path = new URL(req.url).pathname
     if (req.method === 'OPTIONS')

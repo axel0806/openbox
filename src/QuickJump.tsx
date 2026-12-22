@@ -1,3 +1,4 @@
+import {hosted,unavailable} from './browser'
 import { useEffect, useRef, useState } from 'react'
 import { CornerDownLeft, Search, ArrowRight } from 'lucide-react'
 import { clock, type Match, type Pin } from './model'
@@ -51,7 +52,7 @@ export default function QuickJump({
   const [index, focus] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const options: Choice[] = [
-    ...sections.map(([label, detail, terms]) => ({ label, detail, terms, run: () => open(label) })),
+    ...sections.filter(([label])=>!hosted||!unavailable.has(label)).map(([label, detail, terms]) => ({ label, detail, terms, run: () => open(label) })),
     { label: 'Toggle presentation', detail: 'F', run: present },
     {
       label: hidden ? 'Reveal timeline spoilers' : 'Hide timeline spoilers',

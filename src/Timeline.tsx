@@ -1,3 +1,4 @@
+import { hosted } from './browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
@@ -312,7 +313,7 @@ export function Timeline({
                   (j + 1) +
                   (j === 12 ? ' · Second half' : j >= 24 ? ' · OT ' + (1 + Math.floor((j - 24) / 6)) : '') +
                   (blind || round.Winner < 0 ? '' : ' · ' + round.Teams[round.Winner] + ' won') +
-                  ' · Right-click to copy local link'
+                  ' · Right-click to copy replay link'
                 }
               >
                 {j + 1}
@@ -331,10 +332,12 @@ export function Timeline({
         <button className="textBtn" onClick={() => show('Playlists')} title="Save moments and review queues">
           <ListVideo size={16} /> Playlists
         </button>
-        <button className={'textBtn ' + (multi ? 'accent' : '')} onClick={() => show('Multi-view')}>
-          <Layers3 size={16} />
-          {multi ? 'Multi · ' + multi : 'Multi-view'}
-        </button>
+        {!hosted && (
+          <button className={'textBtn ' + (multi ? 'accent' : '')} onClick={() => show('Multi-view')}>
+            <Layers3 size={16} />
+            {multi ? 'Multi · ' + multi : 'Multi-view'}
+          </button>
+        )}
       </div>
       <div
         className="track"
@@ -549,7 +552,11 @@ export function Timeline({
           </label>
         </div>
         <div className="extras">
-          <button className="icon" title="Copy local link to this moment" onClick={() => copyLink(index)}>
+          <button
+            className="icon"
+            title={hosted ? 'Copy team link to this moment' : 'Copy local link to this moment'}
+            onClick={() => copyLink(index)}
+          >
             <Link2 size={17} />
           </button>
           {blind && (
@@ -571,17 +578,19 @@ export function Timeline({
           <button className="icon" title="Keyboard shortcuts (?)" onClick={() => show('Keyboard shortcuts')}>
             <Keyboard size={18} />
           </button>
-          <button
-            className={'textBtn ' + (embedded ? 'accent' : '')}
-            title={
-              embedded ? 'In-game voice enabled' : speech.length ? 'In-game voice available' : 'Voice comms'
-            }
-            onClick={() => show('Voice comms')}
-          >
-            <AudioLines size={17} />
-            Voice comms
-            {!!speech.length && <i className="voice-dot" aria-hidden="true" />}
-          </button>
+          {!hosted && (
+            <button
+              className={'textBtn ' + (embedded ? 'accent' : '')}
+              title={
+                embedded ? 'In-game voice enabled' : speech.length ? 'In-game voice available' : 'Voice comms'
+              }
+              onClick={() => show('Voice comms')}
+            >
+              <AudioLines size={17} />
+              Voice comms
+              {!!speech.length && <i className="voice-dot" aria-hidden="true" />}
+            </button>
+          )}
           <button
             className="icon"
             title="Fullscreen"

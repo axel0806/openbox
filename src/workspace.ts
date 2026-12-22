@@ -1,3 +1,4 @@
+import { hosted } from './browser.ts'
 export type Workspace = Record<string, Record<string, unknown>>
 export type Revision = { rev: number; created: number; size: number }
 export type CatalogItem = {
@@ -44,6 +45,8 @@ export function legacy() {
 export async function inspect(
   revision?: number,
 ): Promise<{ data: Workspace; rev: number; history: Revision[] }> {
+  if (hosted)
+    return { ...JSON.parse(localStorage.getItem('ob:web-workspace') || '{"rev":0,"data":{}}'), history: [] }
   const response = await fetch('/api/workspace' + (revision ? '?id=' + revision : ''), { cache: 'no-store' })
   const result = await response.json()
   if (!response.ok) throw Error(result.error || 'Workspace unavailable')
@@ -61,6 +64,14 @@ export async function init() {
   })
 }
 async function send(next: Workspace) {
+  if (hosted) {
+    const current = JSON.parse(localStorage.getItem('ob:web-workspace') || '{"rev":0}')
+    if (current.rev !== rev)
+      throw Error('Workspace changed in another tab. Export your edits before reloading.')
+    localStorage.setItem('ob:web-workspace', JSON.stringify({ rev: rev + 1, data: next }))
+    rev++
+    return
+  }
   const res = await fetch('/api/workspace', {
     method: 'POST',
     headers: { 'X-Openbox': '1' },
