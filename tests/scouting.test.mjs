@@ -93,6 +93,35 @@ test('site responses use the role before the play, preserve counterexamples and 
     0,
   )
 })
+test('utility cues keep teams separate, link teammate movement and reject a common baseline', () => {
+  const rounds = Array.from({ length: 12 }, (_, i) => {
+    const r = scenario(i < 3 || i >= 6, false)
+    if (i >= 6) r.Teams = ['Another team', 'Other attackers']
+    if (i < 3) for (const f of r.Frames.filter((f) => f.Time >= 18)) f.P[1].Place = 'Connector'
+    return r
+  })
+  const game = { Map: 'de_mirage', Rounds: rounds }
+  const read = () => scout(build(game), game.Map, { ...filters, side: 'CT' }).filter((f) => f.baseline)
+  const [cue] = read()
+  assert.equal(cue.team, 'Defenders')
+  assert.match(cue.label, /Connector 5.0s/)
+  assert.deepEqual(
+    cue.yes.map((h) => h.n),
+    [0, 1, 2],
+  )
+  assert.deepEqual(
+    cue.controls.map((h) => h.n),
+    [3, 4, 5],
+  )
+  assert.deepEqual(cue.baseline, { hits: 0, total: 3, at: 13 })
+  const payload = cleanFacts(agentFacts([cue]))
+  assert.doesNotMatch(JSON.stringify(payload), /Private|Defenders/)
+  rounds[5].Duration = 19
+  assert.equal(read().length, 0)
+  rounds[5].Duration = 23
+  for (const r of rounds) for (const f of r.Frames.filter((f) => f.Time >= 18)) f.P[1].Place = 'Connector'
+  assert.equal(read().length, 0)
+})
 test('agent accepts only references to observed patterns', () => {
   const picks = [{ id: 0, advice: 'Compare the setup.' }]
   assert.deepEqual(recommendations({ picks }, 1), picks)

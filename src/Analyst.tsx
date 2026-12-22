@@ -11,14 +11,21 @@ type Props = Pick<PatternsProps, 'onQueue' | 'onJump'> & {
 }
 type PickRow = { id: number; advice: string }
 type Status = { state: 'connected' | 'missing' | 'other' | 'disconnected' }
-const reports = new Map<string, PickRow[]>()
+function readReports() {
+  try {
+    return new Map<string, PickRow[]>(JSON.parse(localStorage.getItem('ob:analystBriefs') || '[]'))
+  } catch {
+    return new Map<string, PickRow[]>()
+  }
+}
+const reports = readReports()
 export default function Analyst({ filters, map, index, onQueue, onJump }: Props) {
   const rows = useMemo(() => scout(index, map, filters), [filters, map, index])
   const [account, setAccount] = useState<Status>()
   const [busy, wait] = useState('')
   const [error, warn] = useState('')
   const [focus, setFocus] = useState('')
-  const [selected, select] = useState(0)
+  const [selection, select] = useState<number>()
   const [version, redraw] = useState(0)
   const job = useRef<AbortController | null>(null)
   function status() {
@@ -31,20 +38,16 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
     status()
     return () => job.current?.abort()
   }, [])
-  const filtered = rows.filter((r) => !focus || r.kind === focus)
-  const sample = focus
-    ? filtered.slice(0, 60)
-    : [
-        ...filtered.filter((r) => r.kind === 'Site response').slice(0, 20),
-        ...filtered.filter((r) => r.kind !== 'Site response'),
-      ].slice(0, 60)
+  const filtered = rows.filter((r) => (!focus || r.kind === focus) && r.yes.length >= 2)
+  const sample = filtered.slice(0, 60)
   const facts = agentFacts(sample)
-  const reportKey = JSON.stringify([map, filters, focus, facts])
+  const reportKey = JSON.stringify([map, filters, focus, facts, sample.map((r) => [r.team, r.actor])])
   const picks = useMemo(() => reports.get(reportKey) ?? [], [reportKey, version])
   const order = [
     ...picks.map((p) => p.id),
     ...sample.map((_, i) => i).filter((i) => !picks.some((p) => p.id === i)),
   ]
+  const selected = selection ?? order[0]
   const row = sample[selected]
   const picked = picks.find((p) => p.id === selected)
   async function request(login = false) {
@@ -65,6 +68,11 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
       else {
         if (reports.size >= 20) reports.delete(reports.keys().next().value!)
         reports.set(reportKey, data.picks)
+        try {
+          localStorage.setItem('ob:analystBriefs', JSON.stringify([...reports]))
+        } catch {
+          warn('Brief generated. Browser storage is full, so it will disappear after refresh.')
+        }
         redraw((n) => n + 1)
         select(data.picks[0].id)
       }
@@ -98,12 +106,12 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
           disabled={!!busy}
           onChange={(e) => {
             setFocus(e.target.value)
-            select(0)
+            select(undefined)
             warn('')
           }}
         >
           <option value="">All topics</option>
-          {[...new Set(rows.map((r) => r.kind))].map((k) => (
+          {[...new Set(rows.filter((r) => r.yes.length >= 2).map((r) => r.kind))].map((k) => (
             <option key={k}>{k}</option>
           ))}
         </select>
@@ -126,7 +134,7 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
           </button>
         ) : account?.state === 'connected' ? (
           <button className="btn primary" disabled={!facts.length} onClick={() => request()}>
-            Generate brief
+            {picks.length ? 'Regenerate brief' : 'Generate brief'}
           </button>
         ) : account?.state === 'disconnected' ? (
           <button className="btn" onClick={() => request(true)}>
@@ -157,7 +165,8 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
                 }}
               >
                 <b>
-                  {f.side} · {f.scenario} · {f.label} ({f.hits}/{f.total})
+                  {sample[id].team} · {f.side} · {f.scenario} · {sample[id].actor && sample[id].actor + ' · '}
+                  {f.label} ({f.hits}/{f.total})
                 </b>
                 <span>{advice}</span>
               </button>
@@ -166,8 +175,8 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
         </details>
       )}
       <p className="habit-help">
-        Generate brief sends {facts.length} pattern labels and counts to OpenAI using your Codex allowance.
-        Names, demos and audio stay local. {filters.team ? '' : 'Select a team to avoid pooling opponents.'}
+        Generate brief sends {facts.length} anonymized patterns, timings and counts to OpenAI using your Codex
+        allowance. Names, demos and audio stay local. {filters.team ? '' : 'Teams are counted separately.'}
       </p>
       {row ? (
         <div className="habit-body">
@@ -179,9 +188,12 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
                 <button key={i} aria-pressed={selected === i} onClick={() => select(i)}>
                   <small>
                     {picks.some((p) => p.id === i) ? '★ ' : ''}
-                    {r.side} · {r.kind} · {r.scenario}
+                    {r.team} · {r.side} · {r.kind}
                   </small>
-                  <b>{r.label}</b>
+                  <b>
+                    {r.actor && r.actor + ' · '}
+                    {r.label}
+                  </b>
                   <small>
                     {f.hits} of {f.total} rounds · {f.matches} {f.matches === 1 ? 'match' : 'matches'}
                     {f.total < 5 ? ' · Small sample' : ''}
@@ -192,19 +204,27 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
           </div>
           <section>
             <small>
-              {row.side} · {row.scenario}
+              {row.team} · {row.side} · {row.scenario}
             </small>
-            <b>{row.label}</b>
+            <b>
+              {row.actor && row.actor + ' · '}
+              {row.label}
+            </b>
             <strong>
               {row.yes.length} / {facts[selected].total} rounds ·{' '}
               {Math.round((100 * row.yes.length) / facts[selected].total)}%
             </strong>
-            {picked && <p className="scout-advice">Coaching idea · {picked.advice}</p>}
-            {!picked && picks.length > 0 && (
-              <small>Local finding · Select a starred row for coaching advice.</small>
+            {row.baseline && (
+              <small>
+                Without this throw · {row.baseline.hits}/{row.baseline.total} rounds with an entry from{' '}
+                {clock(row.baseline.at)} to {clock(row.baseline.at + 10)}
+              </small>
             )}
-            {facts[selected].total < 5 && (
-              <small>Small sample. Check more rounds before treating this as a tendency.</small>
+            <p className="scout-advice">
+              {picked ? 'Coaching idea' : 'Try this'} · {picked?.advice ?? row.plan}
+            </p>
+            {(facts[selected].total < 5 || facts[selected].matches === 1) && (
+              <small>Limited sample · verify in another match.</small>
             )}
             <div className="habit-actions">
               <button className="btn" onClick={() => onQueue(row.yes)}>
@@ -213,24 +233,37 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
               <button className="btn" disabled={!row.no.length} onClick={() => onQueue(row.no)}>
                 Review exceptions
               </button>
+              {row.controls && (
+                <button className="btn" onClick={() => onQueue(row.controls!)}>
+                  Without cue
+                </button>
+              )}
             </div>
             <div className="habit-list" aria-label="Scouting evidence">
               {[...row.yes, ...row.no].map((h, i) => (
                 <button key={i} onClick={() => onJump(h.index, h.time, h.event)}>
                   <b>
-                    {i < row.yes.length ? h.player : 'Not observed'} · M{h.demo} R{h.n + 1} · {clock(h.time)}
+                    {i < row.yes.length ? h.player : 'Exception'} · M{h.demo} R{h.n + 1} · {clock(h.time)}
                   </b>
-                  {h.event && <small>Inspect flash trajectory</small>}
+                  {h.detail && <small>{h.detail}</small>}
+                  {h.event && <small>Inspect throw</small>}
                 </button>
               ))}
             </div>
           </section>
         </div>
       ) : (
-        <p>No evidence for this sample. Try more rounds or expand the time range.</p>
+        <p>No pattern repeated in this sample. Add rounds or expand the time range.</p>
       )}
       <details>
-        <summary>How the analyst identifies site responses</summary>
+        <summary>How to interpret these reads</summary>
+        <p className="habit-help">
+          Utility follow-ups compare a player's repeated landing area with rounds without that throw. Any
+          player on that side entering the nearby callout within 10 seconds counts. Players already there must
+          leave and re-enter to count. The comparison starts at the median landing time. We screen many
+          possibilities, so a difference can occur by chance. Position counts use an 18-second snapshot.
+          Untraded means no teammate killed the attacker within five seconds.
+        </p>
         <p className="habit-help">
           Two attackers entering a site within six seconds before planting count as a fast entry. Two or more
           attacking grenades landing within 1,000 units of the observed site center from 10s before to 2s

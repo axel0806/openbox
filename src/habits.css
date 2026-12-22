@@ -101,11 +101,20 @@
 }
 .scouting .habit-body {
   grid-template-columns: 1fr 1.24fr;
-  height: clamp(310px, calc(100dvh - 395px), 450px);
+  height: clamp(344px, calc(100dvh - 364px), 460px);
 }
 .scouting .habit-body section {
-  padding: 16px;
-  gap: 8px;
+  padding: 12px;
+  gap: 6px;
+}
+.scouting .habit-body section .habit-list {
+  min-height: 84px;
+}
+.scouting .habit-actions {
+  flex-wrap: wrap;
+}
+.scouting .habit-actions .btn {
+  padding: 0 6px;
 }
 .scouting .habit-body section strong {
   font-size: 18px;
