@@ -1,8 +1,17 @@
 import type { Match } from './model.ts'
 import type { Clip } from './searchEngine.ts'
 
-export type Hit = { index: number; time: number; until?: number; note?: string }
-export type Segment = {
+type Coaching = { exact?: boolean; owner?: string; done?: boolean }
+export type Hit = Coaching & { index: number; time: number; until?: number; note?: string }
+export function bounds(hit: Hit | undefined, duration: number) {
+  if (!hit) return [0, duration]
+  if (hit.exact && hit.until !== undefined) return [hit.time, hit.until]
+  return [
+    Math.max(0, hit.time - 3),
+    hit.time || hit.until !== undefined ? Math.min(duration, (hit.until ?? hit.time) + 5) : duration,
+  ]
+}
+export type Segment = Coaching & {
   match: string
   demo?: string
   teams: string
@@ -19,7 +28,10 @@ export const maxSegments = 1000
 export function matchKey(game: Match) {
   return JSON.stringify([game.Map, game.Rounds[0].Teams, game.Rounds.map((r) => r.Start)])
 }
-export function segment({ game, n }: Clip, { time, until, note = '' }: Omit<Hit, 'index'>): Segment {
+export function segment(
+  { game, n }: Clip,
+  { time, until, note = '', exact, owner, done }: Omit<Hit, 'index'>,
+): Segment {
   return {
     match: matchKey(game),
     demo: game.id,
@@ -28,6 +40,9 @@ export function segment({ game, n }: Clip, { time, until, note = '' }: Omit<Hit,
     time,
     until,
     note,
+    exact,
+    owner,
+    done,
   }
 }
 export function encodePlaylist(list: Playlist) {
@@ -61,15 +76,26 @@ export function decodePlaylist(raw: string): Playlist {
       row.round < 0 ||
       !seconds(row.time) ||
       (row.until !== undefined && (!seconds(row.until) || row.until < row.time)) ||
+      (row.exact !== undefined && typeof row.exact !== 'boolean') ||
+      (row.exact && (row.until === undefined || row.until <= row.time)) ||
+      (row.owner !== undefined && !string(row.owner, 80)) ||
+      (row.done !== undefined && typeof row.done !== 'boolean') ||
       !string(row.note, 500)
     )
       throw Error('A clip contains invalid match, timing or note data.')
     const { match, teams, round, time, until, note } = row
-    return { match, teams, round, time, until, note }
+    return { match, teams, round, time, until, note, ...coaching(row) }
   })
   return { title: data.title.trim(), map: data.map, items }
 }
 
+function coaching({ owner, done, exact }: Coaching) {
+  return {
+    ...(owner !== undefined && { owner }),
+    ...(done !== undefined && { done }),
+    ...(exact !== undefined && { exact }),
+  }
+}
 export function resolvePlaylist(list: Playlist, clips: Clip[]): Hit[] {
   const keys = new Map<Match, string>()
   const byMatch = new Map<string, Map<number, number>>()
@@ -80,12 +106,12 @@ export function resolvePlaylist(list: Playlist, clips: Clip[]): Hit[] {
     if (!byMatch.has(key)) byMatch.set(key, new Map())
     byMatch.get(key)!.set(n, index)
   })
-  return list.items.map(({ match, round, time, until, note, teams }) => {
+  return list.items.map(({ match, round, time, until, note, teams, ...meta }) => {
     const index = byMatch.get(match)?.get(round)
     if (index === undefined)
       throw Error('Open ' + teams + ' in the viewer or add it in Multi-view, then try again.')
     if ((until ?? time) > clips[index].game.Rounds[round].Duration)
       throw Error('Clip exceeds the length of round ' + (round + 1) + '.')
-    return { index, time, until, note }
+    return { index, time, until, note, ...coaching(meta) }
   })
 }

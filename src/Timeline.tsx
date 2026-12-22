@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
+  Presentation,
+  Scissors,
+  Keyboard,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -47,7 +50,17 @@ export function Timeline({
   solo,
   showEveryone,
   exitReview,
+  present,
+  presentMode,
+  draft,
+  mark,
+  preview,
 }: {
+  draft?: { start: number; end?: number }
+  present: boolean
+  presentMode: () => void
+  mark: (edge: 'start' | 'end' | 'clear') => void
+  preview: () => void
   hit?: number
   until?: number
   solo: string
@@ -75,6 +88,7 @@ export function Timeline({
     r = game.Rounds[n],
     total = r.Duration,
     pos = (s: number) => clamp(s / total, 1) * 100 + '%'
+  const [hover, hoverAt] = useState<number>()
   const strip = useRef<HTMLDivElement>(null)
   const [width, resize] = useState(innerWidth - 54)
   const [group, expand] = useState<Moment[]>([])
@@ -92,6 +106,7 @@ export function Timeline({
     const observer = new ResizeObserver(position)
     observer.observe(el)
     expand([])
+    hoverAt(undefined)
     return () => observer.disconnect()
   }, [r, index, clips])
   useEffect(() => {
@@ -219,13 +234,19 @@ export function Timeline({
           const b = e.currentTarget.getBoundingClientRect()
           seek(((e.clientX - b.x) / b.width) * total)
         }}
+        onPointerLeave={() => hoverAt(undefined)}
         onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-            const b = e.currentTarget.getBoundingClientRect()
-            seek(((e.clientX - b.x) / b.width) * total)
-          }
+          const b = e.currentTarget.getBoundingClientRect()
+          const target = clamp(((e.clientX - b.x) / b.width) * total, total)
+          hoverAt(target)
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(target)
         }}
       >
+        {hover !== undefined && !group.length && (
+          <div className="hover-clock" style={{ left: 'clamp(36px,' + pos(hover) + ',100% - 36px)' }}>
+            {clock(hover)}.{Math.floor(hover * 10) % 10}
+          </div>
+        )}
         <div className="ticks" />
         {Array.from({ length: Math.ceil(total / step) }, (_, i) => i * step)
           .filter((t) => t < total - step * 0.58)
@@ -248,6 +269,12 @@ export function Timeline({
             title={'Jump to result · ' + clock(hit)}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => seek(hit)}
+          />
+        )}
+        {draft && (
+          <div
+            className="trim-band"
+            style={{ left: pos(draft.start), width: pos(Math.max(0, (draft.end ?? time) - draft.start)) }}
           />
         )}
         {groups.map((events, i) => {
@@ -319,9 +346,40 @@ export function Timeline({
         <div className="elapsed">
           <b>{clock(time)}</b> / {clock(total)}
           <span />
-          <button title="Loop round" onClick={repeat} className={'icon ' + (loop ? 'accent' : '')}>
+          <button
+            title={hit === undefined ? 'Loop round' : 'Loop clip'}
+            aria-pressed={loop}
+            onClick={repeat}
+            className={'icon ' + (loop ? 'accent' : '')}
+          >
             <Repeat size={17} />
           </button>
+          <div className="clip-tools">
+            <button title="Mark clip start ([)" onClick={() => mark('start')}>
+              <Scissors size={14} />
+              {draft ? clock(draft.start) : 'Clip'}
+            </button>
+            {draft && (
+              <>
+                <button title="Mark clip end (])" disabled={time <= draft.start} onClick={() => mark('end')}>
+                  {draft.end === undefined ? 'Set end' : clock(draft.end)}
+                </button>
+                {draft.end !== undefined && (
+                  <>
+                    <button title="Preview selection" onClick={preview}>
+                      <Play size={13} />
+                    </button>
+                    <button title="Save selection to playlist" onClick={() => show('Playlists')}>
+                      <ListVideo size={15} /> Save
+                    </button>
+                  </>
+                )}
+                <button title="Clear selection" onClick={() => mark('clear')}>
+                  <X size={14} />
+                </button>
+              </>
+            )}
+          </div>
         </div>
         <div className="buttons">
           <button className="icon" title="Previous round" disabled={!index} onClick={() => change(index - 1)}>
@@ -356,6 +414,17 @@ export function Timeline({
           </label>
         </div>
         <div className="extras">
+          <button
+            className={'icon ' + (present ? 'accent' : '')}
+            title={present ? 'Exit presentation (F)' : 'Presentation mode (F)'}
+            aria-pressed={present}
+            onClick={presentMode}
+          >
+            <Presentation size={18} />
+          </button>
+          <button className="icon" title="Keyboard shortcuts (?)" onClick={() => show('Keyboard shortcuts')}>
+            <Keyboard size={18} />
+          </button>
           <button className="textBtn" onClick={() => show('Voice comms')}>
             <AudioLines size={17} />
             Voice comms

@@ -10,7 +10,7 @@ import {
   parseSequence,
   findSequences,
 } from '../src/searchEngine.ts'
-import { encodePlaylist, decodePlaylist, segment, resolvePlaylist } from '../src/playlist.ts'
+import { bounds, encodePlaylist, decodePlaylist, segment, resolvePlaylist } from '../src/playlist.ts'
 import { indexPatterns, findPatterns, buildHeatmap } from '../src/patternEngine.ts'
 import { analyzeClips, scopeRounds, playerTotals, buildReview, reviewQueue } from '../src/statsEngine.ts'
 import maps from '../src/maps.json' with { type: 'json' }
@@ -162,6 +162,18 @@ test('playlist exchange rebinds local demo IDs, preserves duplicate rounds and r
   }
   copy.items[0].until = 50000
   assert.throws(() => resolvePlaylist(copy, clips), /exceeds/)
+})
+
+test('precise clips preserve assignments and bypass search padding', () => {
+  const item = segment(clips[0], { time: 4.25, until: 7.5, exact: true, owner: 'Anchor', done: false })
+  const list = { title: 'Practice', map: game.Map, items: [item] }
+  const [hit] = resolvePlaylist(decodePlaylist(encodePlaylist(list)), clips)
+  assert.deepEqual(bounds(hit, 100), [4.25, 7.5])
+  assert.equal(hit.owner, 'Anchor')
+  assert.equal(hit.done, false)
+  assert.deepEqual(bounds({ ...hit, exact: false }, 100), [1.25, 12.5])
+  for (const bad of [{ until: 4.25 }, { until: undefined }, { exact: 1 }, { owner: {} }, { done: 'false' }])
+    assert.throws(() => decodePlaylist(encodePlaylist({ ...list, items: [{ ...item, ...bad }] })), /invalid/)
 })
 
 test('opening kill searches and player reviews seek to the recorded event', () => {

@@ -227,6 +227,7 @@ const vite = dev
     ).createServer({
       server: {
         middlewareMode: true,
+        watch: { ignored: ['**/.work/**', '**/.data/**', '**/release/**', '**/dist/**'] },
         fs: { deny: ['**/.data/**', '**/.work/**', '**/.env*', '**/.git/**', '**/*.{crt,pem}'] },
       },
       appType: 'spa',
@@ -292,7 +293,7 @@ const server = createServer(async (req, res) => {
       const action = url.searchParams.get('action')
       if (action === 'remove') workspace.setVoice(id, null, null)
       else {
-        const { name, duration, offset, muted, type } = JSON.parse(
+        const { name, duration, offset, muted, type, anchor, rate } = JSON.parse(
           decodeURIComponent(req.headers['x-track'] || ''),
         )
         if (
@@ -301,12 +302,14 @@ const server = createServer(async (req, res) => {
           !Number.isFinite(duration) ||
           duration <= 0 ||
           !Number.isFinite(offset) ||
+          (anchor !== undefined && !Number.isFinite(anchor)) ||
+          (rate !== undefined && (!Number.isFinite(rate) || rate < 0.95 || rate > 1.05 || anchor === undefined)) ||
           typeof muted !== 'boolean' ||
           typeof type !== 'string' ||
           type.length > 128
         )
           throw Error('Invalid audio metadata.')
-        const meta = { name, duration, offset, muted, type }
+        const meta = { name, duration, offset, muted, type, anchor, rate }
         if (action === 'align' && old?.file) {
           workspace.setVoice(id, old.file, meta)
           return send({ saved: true })

@@ -20,6 +20,7 @@ import {
   Settings2,
   Trash2,
   Undo2,
+  Redo2,
   Upload,
   X,
   Copy,
@@ -62,7 +63,7 @@ import { init, seed } from './workspace'
 import Voice from './Voice'
 import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
 import Playlists from './Playlists'
-import { matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
+import { bounds, matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
 import maps from './maps.json'
 import { callouts, placeName } from './callouts'
 import '@fontsource-variable/inter'
@@ -148,16 +149,25 @@ function App() {
     key = m?.id + '/' + n
   const reviewClips = useMemo(() => (queue.length ? queue.map((h) => clips[h.index]) : clips), [clips, queue])
   const currentHit = queue[cursor]
+  const [present, presentMode] = useState(false)
+  const [pauseAfter, stopAfter] = useState(false)
+  const [trim, setTrim] = useState<{ key: string; start: number; end?: number }>()
+  const draft = trim?.key === key ? trim : undefined
+  function mark(edge: 'start' | 'end' | 'clear') {
+    pause()
+    if (edge === 'clear') return setTrim(undefined)
+    if (edge === 'start')
+      setTrim({ key, start: time, end: draft?.end && draft.end > time ? draft.end : undefined })
+    else if (draft && time > draft.start) setTrim({ ...draft, end: time })
+    else warn('Set the start first and move forward to mark the end.')
+  }
+  const range = draft?.end !== undefined ? { time: draft.start, until: draft.end, exact: true } : undefined
   const locations = useMemo(
     () => (layers.callouts && m ? callouts(m.Map, m.Rounds) : []),
     [m, layers.callouts],
   )
   const reviewIndex = currentHit ? cursor : index
-  const startOfHit = currentHit ? Math.max(0, currentHit.time - 3) : 0
-  const endOfHit =
-    currentHit && (currentHit.time || currentHit.until !== undefined)
-      ? Math.min(r.Duration, (currentHit.until ?? currentHit.time) + 5)
-      : r?.Duration
+  const [startOfHit, endOfHit] = bounds(currentHit, r?.Duration)
   const strokes = drawings[key] || [],
     allNotes = notes[m?.id] || [],
     pins = allNotes.filter((p) => p.round === n)
@@ -201,7 +211,7 @@ function App() {
   function jumpToHit(at: number, items = queue) {
     const hit = items[at]
     if (!hit) return
-    change(hit.index, Math.max(0, hit.time - 3), true)
+    change(hit.index, bounds(hit, Infinity)[0], true)
     setCursor(at)
   }
   function nextClip(i: number) {
@@ -275,7 +285,7 @@ function App() {
     highlight(null)
   }
   function toggle() {
-    if (time >= endOfHit) tick(startOfHit)
+    if (time >= endOfHit || (currentHit?.exact && time < startOfHit)) tick(startOfHit)
     highlight(null)
     play(!playing)
   }
@@ -293,7 +303,32 @@ function App() {
     pick(-1)
     highlight(e)
   }
+  const [history, setHistory] = useState<{ key: string; past: Stroke[][]; future: Stroke[][] }>({
+    key: '',
+    past: [],
+    future: [],
+  })
+  const past = history.key === key ? history.past : []
+  const future = history.key === key ? history.future : []
+  function undo(redo = false) {
+    if ((redo && !future.length) || (!redo && !past.length && !strokes.length)) return
+    const next = redo ? future.at(-1)! : (past.at(-1) ?? strokes.slice(0, -1))
+    setHistory({
+      key,
+      past: redo ? [...past, strokes] : past.slice(0, -1),
+      future: redo ? future.slice(0, -1) : [...future, strokes],
+    })
+    storeDrawing(next, key)
+  }
   function update(st: Stroke[], k = key) {
+    setHistory({
+      key: k,
+      past: [...(history.key === k ? history.past.slice(-49) : []), drawings[k] ?? []],
+      future: [],
+    })
+    storeDrawing(st, k)
+  }
+  function storeDrawing(st: Stroke[], k: string) {
     const d = { ...drawings, [k]: st }
     write(d)
     save('drawings', d)
@@ -385,7 +420,7 @@ function App() {
       last = now
       if (t >= endOfHit) {
         if (loop) t = startOfHit
-        else if (reviewIndex + 1 < reviewClips.length) {
+        else if (!(present && pauseAfter) && reviewIndex + 1 < reviewClips.length) {
           nextClip(reviewIndex + 1)
           play(true)
           return
@@ -400,7 +435,7 @@ function App() {
     }
     id = requestAnimationFrame(step)
     return () => cancelAnimationFrame(id)
-  }, [r, playing, speed, loop, index, cursor, queue])
+  }, [r, playing, speed, loop, index, cursor, queue, present, pauseAfter])
   useEffect(() => {
     function pointer() {
       keyboard.current = false
@@ -413,6 +448,7 @@ function App() {
           return
         }
         close()
+        presentMode(false)
         pick(-1)
         highlight(null)
         setTool('pan')
@@ -429,13 +465,30 @@ function App() {
       if (e.key === 'ArrowRight') seek(time + (e.shiftKey ? 1 : 5))
       if (e.key === 'ArrowLeft') seek(time - (e.shiftKey ? 1 : 5))
       if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === '?') open('Keyboard shortcuts')
+        if (e.key === 'f' && !e.repeat) presentMode(!present)
+        if (e.key === '[') mark('start')
+        if (e.key === ']') mark('end')
+        if (e.key === '\\') mark('clear')
+        if (e.key === 'l') {
+          repeat(!loop)
+          stopAfter(false)
+        }
+        if (['.', ',', '<', '>'].includes(e.key)) {
+          const times = r.Events.filter((evt) => !e.shiftKey || evt.Kind === 'Kill').map((evt) => evt.Time)
+          const next =
+            e.key === '.' || e.key === '>'
+              ? times.find((s) => s > time + 0.001)
+              : times.reverse().find((s) => s < time - 0.001)
+          if (next !== undefined) seek(next)
+        }
         if (e.key === 'j') nextClip(reviewIndex - 1)
         if (e.key === 'k') nextClip(reviewIndex + 1)
         if (e.key === 'q' || e.key === 'Q') open(e.shiftKey ? 'Round filters' : 'Search rounds')
       }
-      if (e.key === 'z' && e.ctrlKey) {
+      if (['z', 'y'].includes(e.key.toLowerCase()) && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
-        update(strokes.slice(0, -1))
+        undo(e.shiftKey || e.key.toLowerCase() === 'y')
       }
       const hot = tools.find((t) => t[2].endsWith('(' + e.key.toUpperCase() + ')'))
       if (hot && !e.ctrlKey && !e.metaKey) setTool(hot[0])
@@ -556,7 +609,7 @@ function App() {
   const f = frame(r, time)
   const plant = r.Events.find((e) => e.Kind === 'Plant' && e.Time <= time)
   const left = Math.max(0, plant ? 40 + plant.Time - time : 115 - time)
-  const draft: Snapshot = {
+  const snapshot: Snapshot = {
     plan: {
       ct: r.CT,
       starts: f.P.map((p) => {
@@ -576,7 +629,7 @@ function App() {
   const showOverlays = overlay.filter((k) => clips.some((c) => k === c.game.id + '/' + c.n))
   const chosen = selected >= 0 ? f.P[selected] : null
   return (
-    <main className="app">
+    <main className={present ? 'app presenting' : 'app'}>
       <nav>
         <div className="brand">
           <img src="/mark.svg" />
@@ -677,6 +730,67 @@ function App() {
           <b style={{ color: tt }}>{r.Score[1]}</b>
           <Logo team={r.Teams[1]} />
         </div>
+        {present && (
+          <>
+            <aside className="present-notes">
+              <small>
+                {mapName(m.Map)} · {currentHit ? 'Clip ' : 'Round '}
+                {reviewIndex + 1} / {reviewClips.length}
+              </small>
+              {r.Teams.map((team, i) => (
+                <div key={i} style={{ color: i ? tt : ct }}>
+                  <strong>{team}</strong>
+                  <b>{f.P.filter((p, j) => p.HP > 0 && Number(j >= r.CT) === i).length} alive</b>
+                </div>
+              ))}
+              {(currentHit?.owner || currentHit?.note) && (
+                <article>
+                  <b>{currentHit.owner || 'Coach'}</b>
+                  <p>{currentHit.note}</p>
+                </article>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={pauseAfter}
+                  onChange={(e) => {
+                    stopAfter(e.target.checked)
+                    if (e.target.checked) repeat(false)
+                  }}
+                />{' '}
+                Pause after each {currentHit ? 'clip' : 'round'}
+              </label>
+            </aside>
+            <aside className="present-feed">
+              <small>Recent events</small>
+              {r.Events.filter(
+                (e) => e.Kind !== 'Utility' && e.Time <= time && (!currentHit?.exact || e.Time >= startOfHit),
+              )
+                .slice(-6)
+                .reverse()
+                .map((e, i) => (
+                  <button
+                    key={e.Time + '-' + i}
+                    title="Rewind to three seconds before this event"
+                    onClick={() => seek(Math.max(currentHit?.exact ? startOfHit : 0, e.Time - 3))}
+                  >
+                    <time>{clock(e.Time)}</time>
+                    <div>
+                      <strong style={{ color: r.Players.indexOf(e.Player) < r.CT ? ct : tt }}>
+                        {e.Player}
+                      </strong>
+                      <div>
+                        {e.Weapon || e.Kind} {e.Headshot ? ' · HS ' : ''} {e.Victim || e.Site}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              {!r.Events.some(
+                (e) => e.Kind !== 'Utility' && e.Time <= time && (!currentHit?.exact || e.Time >= startOfHit),
+              ) && <p>Kills and bomb events will appear here.</p>}
+            </aside>
+          </>
+        )}
         <div className="topActions">
           <button className="btn" title="Comments" onClick={() => open('Comments')}>
             <MessageSquare size={16} />
@@ -715,11 +829,14 @@ function App() {
           )}
           <button
             title="Undo drawing"
-            disabled={!strokes.length}
+            disabled={!past.length && !strokes.length}
             className="icon"
-            onClick={() => update(strokes.slice(0, -1))}
+            onClick={() => undo()}
           >
             <Undo2 />
+          </button>
+          <button title="Redo drawing" disabled={!future.length} className="icon" onClick={() => undo(true)}>
+            <Redo2 />
           </button>
           <button
             title="Clear drawings"
@@ -749,9 +866,9 @@ function App() {
             <Scan />
           </button>
         </div>
-        {!chosen && !focus && currentHit?.note && (
+        {!present && !chosen && !focus && (currentHit?.note || currentHit?.owner) && (
           <div className="info pl-caption" title={currentHit.note}>
-            <b>Coach</b>
+            <b>{currentHit.owner || 'Coach'}</b>
             <span>{currentHit.note}</span>
           </div>
         )}
@@ -811,6 +928,16 @@ function App() {
         clips={reviewClips}
         index={reviewIndex}
         change={nextClip}
+        present={present}
+        presentMode={() => presentMode(!present)}
+        draft={draft}
+        mark={mark}
+        preview={() => {
+          if (range) {
+            analysis.onQueue([{ index, ...range }])
+            play(true)
+          }
+        }}
         hit={currentHit?.time}
         until={currentHit?.until}
         solo={solo}
@@ -819,7 +946,10 @@ function App() {
           pause()
           setQueue([])
         }}
-        repeat={() => repeat(!loop)}
+        repeat={() => {
+          repeat(!loop)
+          stopAfter(false)
+        }}
         show={open}
         filtered={Object.values(filters).some(Boolean)}
         multi={compared.length}
@@ -838,9 +968,76 @@ function App() {
       </div>
       {modal && modal !== 'Voice comms' && (
         <Dialog title={modal} close={close} width={panelWidths[modal] ?? (menus.includes(modal) ? 880 : 460)}>
+          {modal === 'Keyboard shortcuts' && (
+            <div className="shortcuts">
+              {[
+                [
+                  'Playback',
+                  'Space',
+                  'Play or pause',
+                  'F',
+                  'Presentation mode',
+                  '← / →',
+                  'Seek five seconds',
+                  'Shift + ← / →',
+                  'Seek one second',
+                  'J / K',
+                  'Previous or next round',
+                  'L',
+                  'Loop round or clip',
+                ],
+                [
+                  'Review',
+                  '[ / ]',
+                  'Mark clip start or end',
+                  '\\',
+                  'Clear selection',
+                  ', / .',
+                  'Previous or next event',
+                  'Shift + , / .',
+                  'Previous or next kill',
+                  'Q / Shift + Q',
+                  'Search or filter rounds',
+                ],
+                [
+                  'Radar',
+                  '1 – 9 / 0',
+                  'Select a player',
+                  'V / P',
+                  'Pan or draw',
+                  'A / O / C',
+                  'Arrow, circle or comment',
+                  'Ctrl + Z / Y',
+                  'Undo or redo drawing',
+                  'Esc',
+                  'Close or clear focus',
+                ],
+              ].map(([label, ...rows]) => (
+                <section key={label}>
+                  <strong>{label}</strong>
+                  {rows.map(
+                    (name, i) =>
+                      i % 2 === 0 && (
+                        <div key={name}>
+                          {rows[i + 1]}
+                          <kbd>{name}</kbd>
+                        </div>
+                      ),
+                  )}
+                </section>
+              ))}
+            </div>
+          )}
           {modal === 'Backup & restore' && <Recovery />}
           {modal === 'Playlists' && (
-            <Playlists clips={clips} current={index} time={time} queue={queue} onReview={reviewPlaylist} />
+            <Playlists
+              range={range}
+              clips={clips}
+              current={index}
+              time={time}
+              queue={queue}
+              onReview={reviewPlaylist}
+            />
           )}
           {menus.includes(modal) && (
             <LibraryPanel
@@ -869,7 +1066,7 @@ function App() {
               </div>
             </div>
           )}
-          {modal === 'Stratbook' && <Stratbook draft={draft} onLoad={restore} onClose={close} />}
+          {modal === 'Stratbook' && <Stratbook draft={snapshot} onLoad={restore} onClose={close} />}
           {modal === 'Search rounds' && <Search {...analysis} time={time} />}
           {modal === 'Pattern finder' && <Patterns {...analysis} time={time} focus={focus} />}
           {modal === 'Statistics' && <Stats {...analysis} player={r.Players[selected]} />}

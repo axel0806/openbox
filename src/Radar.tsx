@@ -158,6 +158,43 @@ export function Radar({
   }, [map, reset])
   const xy = ([x, y]: Vec): Vec => [(x - meta.pos_x) / meta.scale, (meta.pos_y - y) / meta.scale]
   const style = ([x, y]: Vec) => ({ left: x / 10.24 + '%', top: y / 10.24 + '%' })
+  const [size, measure] = useState(600)
+  useEffect(() => {
+    if (!locations.length || !ref.current) return
+    const resize = new ResizeObserver(([entry]) => measure(entry.contentRect.width))
+    resize.observe(ref.current)
+    return () => resize.disconnect()
+  }, [locations.length])
+  const labels = useMemo(() => {
+    const occupied: { name: string; pt: Vec; x: number; y: number; half: number }[] = []
+    if (!locations.length) return occupied
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = '550 10px "Inter Variable", sans-serif'
+    const priority = (name: string) =>
+      ['A Site', 'B Site', 'Window', 'Mid', 'Connector'].includes(name) ? 1 : 0
+    for (const { name, center } of [...locations].sort((a, b) => priority(b.name) - priority(a.name))) {
+      const pt = xy(center)
+      const [x, y] = pt.map((v) => (v * size) / 1024)
+      const half = Math.ceil(ctx.measureText(name).width / 2) + 7
+      if (
+        !occupied.some(
+          (l) => l.name === name || (Math.abs(l.x - x) < l.half + half && Math.abs(l.y - y) < 20),
+        )
+      )
+        occupied.push({ name, pt, x, y, half })
+    }
+    return occupied
+  }, [locations, size, map])
+  const blockers = labels.length
+    ? f.P.flatMap((p, i) => {
+        if (solo && r.Players[i] !== solo) return []
+        const [x, y] = xy([p.X, p.Y]).map((v) => (v * size) / 1024)
+        return [
+          { x, y, half: 13 },
+          ...(layers.names && p.HP > 0 ? [{ x, y: y + 21, half: r.Players[i].length * 3.4 + 5 }] : []),
+        ]
+      })
+    : []
   const point = (e: PointerEvent): Vec => {
     const box = ref.current!.getBoundingClientRect()
     return [
@@ -255,8 +292,17 @@ export function Radar({
         style={{ transform: `translate(-50%,-50%) translate(${pan[0]}px,${pan[1]}px) scale(${zoom})` }}
       >
         <Base map={map} lower={layers.lower} />
-        {locations.map(({ name, center }) => (
-          <span className="map-callout" key={name} style={style(xy(center))}>
+        {labels.map(({ name, pt, x, y, half }) => (
+          <span
+            className="map-callout"
+            key={name}
+            style={{
+              ...style(pt),
+              opacity: blockers.some((p) => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y) < 21)
+                ? 0
+                : 1,
+            }}
+          >
             {name}
           </span>
         ))}

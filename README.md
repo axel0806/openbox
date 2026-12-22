@@ -67,7 +67,13 @@ Try `flash then death` or `T smoke then kill` in **Search rounds**. Use **Sequen
 
 ### Share a review
 
-Open **Playlists** beside the timeline and create a playlist for the current map. Add a moment, a round or the active review queue. Reorder clips and enter coaching notes to display during playback. Edits save in this browser.
+Open **Playlists** beside the timeline and create a playlist for the current map. Add a moment, a round or the active review queue. Reorder clips and enter coaching notes to display during playback. Edits save in the local workspace.
+
+For precise cuts, click **Clip** or press `[`, seek forward within the round and click **Set end** or press `]`. Preview the selection, then choose **Save → Add selection** in a playlist. These clips play between the marked times. Search results and moments keep their lead-in and follow-through. Press `\` to clear the selection.
+
+Assign clips to a player or role, check off completed work and filter by assignment, note, team or round. **Open only** hides completed items. **Review** and **Copy brief** use the visible clips. JSON export always includes the full playlist, including assignments and completion status. Filtering temporarily disables reordering.
+
+Press **F** for presentation mode. The sides of the radar show the assignment, alive counts and recent kills and bomb events. Click an event to rewind. Enable **Pause after each clip** for discussion, then use **J** and **K** to navigate. Press **?** for shortcuts, including event jumps and drawing undo and redo. Escape exits presentation mode.
 
 Export a playlist as JSON and send it separately to your teammates. It contains team names, round timings, clip references and notes. Demos, drawings and voice recordings stay local. Teammates should open the same recordings in **Multi-view**, then import the file and click **Review**. The viewer matches recordings by map, opening teams and round start times. Opening a playlist can reset filters to include its rounds.
 
@@ -119,6 +125,8 @@ The plugin targets 64-bit TeamSpeak 3 on Windows with plugin API 26. With Git an
 The script fetches the pinned TeamSpeak SDK on its first run and writes `.data/openbox_win64.dll`. To install the plugin manually, close TeamSpeak 3, copy the DLL into `%APPDATA%\TS3Client\plugins`, reopen TeamSpeak, and enable **Openbox Comms** in the client’s plugin settings. With consent from everyone on the channel, enter `/openbox start` to begin recording and `/openbox stop` to finish.
 
 Openbox lists the local WAV files in `%LOCALAPPDATA%\Openbox\Recordings`. The plugin uses TeamSpeak’s built-in recorder and needs permission to record on the connected server. In the viewer, choose a TeamSpeak recording or attach an existing audio file. Pause on a recognizable moment in the demo, enter the corresponding time in the recording, and click **Sync here** to align them.
+
+Scrub the recording, nudge by 100 ms and use **Listen** to audition up to four seconds before saving. Listening plays the recording even if synced playback is muted. Standard 16-bit PCM WAV files show a waveform. Other playable formats use a plain seek bar. For gradual clock drift, sync near the start, move at least 30 demo seconds ahead, find a second matching sound and choose **Correct drift**. This adjusts the whole recording linearly by up to 5%. **Sync here** resets the correction. A cut or pause affecting only one recording requires realignment.
 
 ## Tests
 

@@ -130,3 +130,51 @@
 .ob-voice p.ob-voice__error {
   color: #ffaaa5;
 }
+.audio-preview {
+  display: grid;
+  gap: 8px;
+}
+.audio-preview .wave {
+  position: relative;
+  background: #0f1216;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 6px;
+  color: #7294a8;
+}
+.wave svg,
+.audio-preview .wave input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.audio-preview input {
+  appearance: none;
+  cursor: ew-resize;
+  background: linear-gradient(#697782, #697782) center/100% 1px no-repeat;
+}
+.audio-preview input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--lime);
+  width: 3px;
+  height: 48px;
+}
+.audio-preview input::-moz-range-thumb {
+  background: var(--lime);
+  border: 0;
+  width: 3px;
+  height: 48px;
+}
+.audio-preview .wave:focus-within {
+  outline: 2px solid var(--lime);
+}
+.audio-preview small {
+  margin-left: auto;
+  color: #b1b8c0;
+}
+.audio-preview button {
+  font-size: 12px;
+  min-height: 30px;
+}

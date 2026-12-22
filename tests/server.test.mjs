@@ -267,19 +267,29 @@ test('workspace keeps recovery points and refuses stale writes', async () => {
 test('local audio round trip keeps alignment private and supports removal', async () => {
   const base = '/api/voice?id=example'
   const body = Buffer.from('local audio fixture')
-  const post = (action, offset, bytes) =>
+  const post = (action, offset, bytes, extra = {}) =>
     request(base + '&action=' + action, {
       method: 'POST',
       body: bytes,
       headers: {
         ...uploadHeaders,
         'X-Track': encodeURIComponent(
-          JSON.stringify({ name: 'Comms.wav', duration: 27, offset, type: 'audio/wav', muted: false }),
+          JSON.stringify({
+            name: 'Comms.wav',
+            duration: 27,
+            offset,
+            type: 'audio/wav',
+            muted: false,
+            ...extra,
+          }),
         ),
       },
     })
   json(await post('attach', 0, body))
   json(await post('align', -12))
+  json(await post('align', -12, undefined, { anchor: 30, rate: 1.002 }))
+  assert.equal((await post('align', 10, undefined, { anchor: 30, rate: 2 })).status, 400)
+  assert.equal(json(await request(base, { headers: uploadHeaders })).rate, 1.002)
   assert.equal(json(await request(base, { headers: uploadHeaders })).offset, -12)
   assert.equal((await request(base + '&media=1')).status, 403)
   assert.deepEqual((await request(base + '&media=1', { headers: uploadHeaders })).body, body)

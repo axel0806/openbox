@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, ArrowDown, Download, Upload, Plus, Trash2, Play, ListVideo, X } from 'lucide-react'
+import {
+  Check,
+  ClipboardList,
+  ArrowUp,
+  ArrowDown,
+  Download,
+  Upload,
+  Plus,
+  Trash2,
+  Play,
+  ListVideo,
+  X,
+} from 'lucide-react'
 import { clock, mapName, read, save } from './model'
 import type { Clip } from './searchEngine'
 import {
@@ -19,24 +31,78 @@ type Props = {
   clips: Clip[]
   current: number
   time: number
+  range?: Omit<Hit, 'index'>
   queue: Hit[]
   onReview: (list: Playlist, signal: AbortSignal) => Promise<void>
 }
 
-export default function Playlists({ clips, current, time, queue, onReview }: Props) {
+export default function Playlists({ clips, current, time, queue, range, onReview }: Props) {
   const [book, setBook] = useState<Book>(() => read('playlists', {}))
   const [selected, select] = useState(() => read('lastPlaylist', ''))
   const [title, setTitle] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [removing, remove] = useState(false)
+  const rows = useRef<HTMLOListElement>(null)
+  const [added, setAdded] = useState<number>()
+  useEffect(() => {
+    if (added === undefined) return
+    rows.current?.children[added]?.scrollIntoView({ block: 'nearest' })
+    const timer = setTimeout(() => setAdded(undefined), 1600)
+    return () => clearTimeout(timer)
+  }, [added])
   const file = useRef<HTMLInputElement>(null)
   const loading = useRef<AbortController | null>(null)
   useEffect(() => () => loading.current?.abort(), [])
   const list = Object.hasOwn(book, selected) ? book[selected] : undefined
   const map = clips[current].game.Map
+  const [unresolved, onlyOpen] = useState(false)
+  const [filter, search] = useState('')
+  const [copied, copy] = useState(false)
+  const visible = (list?.items ?? [])
+    .map((row, i) => ({ row, i }))
+    .filter(
+      ({ row }) =>
+        (!unresolved || !row.done) &&
+        [row.teams, row.owner, row.note, 'R' + (row.round + 1)]
+          .join(' ')
+          .toLowerCase()
+          .includes(filter.trim().toLowerCase()),
+    )
+  function patch(i: number, value: Partial<Segment>) {
+    if (list) edit({ items: list.items.map((row, k) => (i === k ? { ...row, ...value } : row)) })
+  }
+  async function brief() {
+    if (!list) return
+    const lines = visible.map(({ row, i }) =>
+      [
+        (row.done ? '☑' : '☐') + ' ' + (i + 1) + '. ' + (row.owner?.trim() || 'Team'),
+        row.teams +
+          ' · R' +
+          (row.round + 1) +
+          ' · ' +
+          clock(row.time) +
+          (row.until !== undefined ? '–' + clock(row.until) : ''),
+        row.note,
+      ]
+        .filter(Boolean)
+        .join(' — '),
+    )
+    try {
+      await navigator.clipboard.writeText([list.title + ' · ' + mapName(list.map), ...lines].join('\n'))
+      copy(true)
+      setTimeout(() => copy(false), 1800)
+    } catch {
+      setError('Allow clipboard access to copy this review.')
+    }
+  }
   const canAdd = list?.map === map
   function choose(id: string) {
+    if (id !== selected) {
+      setAdded(undefined)
+      onlyOpen(false)
+      search('')
+    }
     select(id)
     remove(false)
     setError('')
@@ -65,7 +131,10 @@ export default function Playlists({ clips, current, time, queue, onReview }: Pro
     if (!list || !canAdd) return
     if (list.items.length + items.length > maxSegments)
       return setError('A playlist can hold up to ' + maxSegments + ' clips.')
+    onlyOpen(false)
+    search('')
     edit({ items: [...list.items, ...items] })
+    setAdded(list.items.length)
   }
   function move(i: number, d: number) {
     const items = [...list!.items]
@@ -146,6 +215,21 @@ export default function Playlists({ clips, current, time, queue, onReview }: Pro
           Import
         </button>
       </form>
+      {range && (
+        <div className="pl-line clip-save">
+          <strong>Selected clip · R{clips[current].n + 1}</strong>
+          <time>
+            {clock(range.time)} – {clock(range.until!)} · {(range.until! - range.time).toFixed(2)}s
+          </time>
+          {canAdd ? (
+            <button className="btn primary" onClick={() => append([segment(clips[current], range)])}>
+              Add selection
+            </button>
+          ) : (
+            <span>Create or select a {mapName(map)} playlist</span>
+          )}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="pl-layout">
         <aside aria-label="Saved playlists">
@@ -229,8 +313,8 @@ export default function Playlists({ clips, current, time, queue, onReview }: Pro
               </button>
               <button
                 className="btn primary"
-                disabled={!list.items.length || pending}
-                onClick={() => review(list.items)}
+                disabled={!visible.length || pending}
+                onClick={() => review(visible.map(({ row }) => row))}
               >
                 <Play size={14} />
                 {pending ? 'Loading…' : 'Review'}
@@ -238,62 +322,124 @@ export default function Playlists({ clips, current, time, queue, onReview }: Pro
             </div>
             {!canAdd && <p>Open a {mapName(list.map)} match to add clips to this playlist.</p>}
             {list.items.length ? (
-              <ol key={selected}>
-                {list.items.map((row, i) => (
-                  <li key={i}>
-                    <button
-                      className="icon"
-                      title={'Review clip ' + (i + 1)}
-                      disabled={pending}
-                      onClick={() => review([row])}
-                    >
-                      <Play />
-                    </button>
-                    <div>
-                      <div className="pl-line">
-                        <strong>R{row.round + 1}</strong>
-                        <span>{row.teams}</span>
-                        <time>
-                          {row.until !== undefined
-                            ? clock(row.time) + '–' + clock(row.until)
-                            : row.time
-                              ? clock(row.time)
-                              : 'Full round'}
-                        </time>
-                      </div>
-                      <input
-                        aria-label={'Clip ' + (i + 1) + ' note'}
-                        value={row.note}
-                        placeholder="Add a coaching note"
-                        maxLength={500}
-                        onChange={(e) =>
-                          edit({
-                            items: list.items.map((s, k) => (k === i ? { ...s, note: e.target.value } : s)),
-                          })
-                        }
-                      />
+              <>
+                <div className="pl-line pl-filter">
+                  <input
+                    aria-label="Filter clips"
+                    placeholder="Find player, round or note"
+                    value={filter}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                  <button className="btn" aria-pressed={unresolved} onClick={() => onlyOpen(!unresolved)}>
+                    Open only · {list.items.filter((row) => !row.done).length}
+                  </button>
+                  <button
+                    className="btn"
+                    title="Copy visible clips as a checklist"
+                    disabled={!visible.length}
+                    onClick={brief}
+                  >
+                    <ClipboardList size={14} />
+                    {copied ? 'Copied' : 'Copy brief'}
+                  </button>
+                </div>
+                <datalist id="clip-owners">
+                  {Array.from(new Set(clips.flatMap(({ game, n }) => game.Rounds[n].Players))).map(
+                    (player) => (
+                      <option key={player} value={player} />
+                    ),
+                  )}
+                </datalist>
+                <ol key={selected} ref={rows}>
+                  {!visible.length && (
+                    <div className="pl-empty">
+                      No clips match these filters.
+                      <button
+                        className="btn"
+                        onClick={() => {
+                          search('')
+                          onlyOpen(false)
+                        }}
+                      >
+                        Show all clips
+                      </button>
                     </div>
-                    <button className="icon" title="Move clip up" disabled={!i} onClick={() => move(i, -1)}>
-                      <ArrowUp />
-                    </button>
-                    <button
-                      className="icon"
-                      title="Move clip down"
-                      disabled={i === list.items.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      <ArrowDown />
-                    </button>
-                    <button
-                      className="icon"
-                      title="Remove clip"
-                      onClick={() => edit({ items: list.items.filter((_, k) => k !== i) })}
-                    >
-                      <X />
-                    </button>
-                  </li>
-                ))}
-              </ol>
+                  )}
+                  {visible.map(({ row, i }) => (
+                    <li key={i} className={added === i ? 'added-clip' : undefined}>
+                      <button
+                        className="icon"
+                        title={'Review clip ' + (i + 1)}
+                        disabled={pending}
+                        onClick={() => review([row])}
+                      >
+                        <Play />
+                      </button>
+                      <div>
+                        <div className="pl-line">
+                          <strong>R{row.round + 1}</strong>
+                          <span>{row.teams}</span>
+                          <time>
+                            {row.until !== undefined
+                              ? clock(row.time) + '–' + clock(row.until)
+                              : row.time
+                                ? clock(row.time)
+                                : 'Full round'}
+                          </time>
+                        </div>
+                        <div className="pl-line pl-assignment">
+                          <input
+                            aria-label={'Clip ' + (i + 1) + ' assignment'}
+                            list="clip-owners"
+                            placeholder="Assign player"
+                            value={row.owner ?? ''}
+                            maxLength={80}
+                            onChange={(e) => patch(i, { owner: e.target.value })}
+                          />
+                          <input
+                            aria-label={'Clip ' + (i + 1) + ' note'}
+                            value={row.note}
+                            placeholder="Add a coaching note"
+                            maxLength={500}
+                            onChange={(e) => patch(i, { note: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        className="icon pl-done"
+                        title={'Clip ' + (i + 1) + ' complete'}
+                        aria-pressed={!!row.done}
+                        onClick={() => patch(i, { done: !row.done })}
+                      >
+                        <Check />
+                      </button>
+                      <button
+                        className="icon"
+                        title="Move clip up"
+                        disabled={!i || visible.length !== list.items.length}
+                        onClick={() => move(i, -1)}
+                      >
+                        <ArrowUp />
+                      </button>
+                      <button
+                        className="icon"
+                        title="Move clip down"
+                        disabled={i === list.items.length - 1 || visible.length !== list.items.length}
+                        onClick={() => move(i, 1)}
+                      >
+                        <ArrowDown />
+                      </button>
+                      <button
+                        className="icon"
+                        title="Remove clip"
+                        onClick={() => edit({ items: list.items.filter((_, k) => k !== i) })}
+                      >
+                        <X />
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </>
             ) : (
               <div className="pl-empty">
                 <ListVideo />
@@ -301,7 +447,9 @@ export default function Playlists({ clips, current, time, queue, onReview }: Pro
                 <span>Save this moment, the whole round or an active review queue.</span>
               </div>
             )}
-            <small>Export includes match references, timings and notes. Teammates need the same demos.</small>
+            <small>
+              Export includes all clips, assignments, progress and notes. Teammates need the same demos.
+            </small>
           </section>
         ) : (
           <div className="pl-empty">

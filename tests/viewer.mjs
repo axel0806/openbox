@@ -140,6 +140,10 @@ try {
   assert.equal(await stroke.getAttribute('points'), drawnPoints)
   await page.getByTitle('Clear drawings').click()
   await stroke.waitFor({ state: 'detached' })
+  await page.keyboard.press('Control+z')
+  await stroke.waitFor()
+  await page.getByTitle('Redo drawing').click()
+  await stroke.waitFor({ state: 'detached' })
   await transport.getByTitle('Next round').click()
   assert.equal(await round.innerText(), '7')
 
@@ -278,6 +282,40 @@ try {
   assert.equal(await timeline.getAttribute('aria-valuenow'), '12')
   assert.equal(await round.innerText(), '2')
   await exit.click()
+  await page.setViewportSize(compact)
+  await page.getByTitle('Keyboard shortcuts (?)').click()
+  await page.getByText('Mark clip start or end').waitFor()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('[')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press(']')
+  const tools = await page.locator('.clip-tools').boundingBox()
+  assert.ok(tools.x + tools.width < (await transport.locator('.buttons').boundingBox()).x)
+  await page.getByTitle('Save selection to playlist').click()
+  await action('Add selection').click()
+  await page.getByLabel('Clip 8 assignment').fill('Rifler')
+  await page.getByLabel('Filter clips').fill('rifler')
+  assert.equal(await page.locator('.pl li').count(), 1)
+  await page.getByTitle('Clip 8 complete').click()
+  await page.getByRole('button', { name: /Open only/ }).click()
+  await page.getByText('No clips match these filters.').waitFor()
+  await page.getByRole('button', { name: /Open only/ }).click()
+  await action('Review').click()
+  assert.equal(await exit.innerText(), 'Review 1/1')
+  assert.equal(await timeline.getAttribute('aria-valuenow'), '12')
+  await page.getByText('Rifler', { exact: true }).waitFor()
+  await page.getByTitle('Clear selection').click()
+  await page.getByTitle('Presentation mode (F)').click()
+  await page.locator('.present-notes').getByText('Rifler').waitFor()
+  await page.getByLabel('Pause after each clip').check()
+  assert.equal(await page.locator('.roster.left').isVisible(), false)
+  await page.keyboard.press('Escape')
+  await page.locator('.roster.left').waitFor()
+  await page.getByLabel('Playback speed').selectOption('8')
+  await transport.locator('.play').click()
+  await transport.getByTitle('Play (Space)').waitFor()
+  assert.equal(await timeline.getAttribute('aria-valuenow'), '17')
+  await exit.click()
   await action('Filters').click()
   const filters = page.getByRole('dialog', { name: 'Round filters' })
   await filters.getByLabel('Bomb plant').selectOption('A')
@@ -295,13 +333,11 @@ try {
   const backup = page.waitForEvent('download')
   await action('Export backup').click()
   const archive = await backup
-  await page
-    .getByLabel('Workspace backup file')
-    .setInputFiles({
-      name: 'invalid.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from('{"openbox":1,"data":{"pins":{"example":42}}}'),
-    })
+  await page.getByLabel('Workspace backup file').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"openbox":1,"data":{"pins":{"example":42}}}'),
+  })
   await page.getByText('This backup is empty or invalid. Nothing changed.').waitFor()
   await page.getByLabel('Workspace backup file').setInputFiles(await archive.path())
   await action('Restore and reload').click()

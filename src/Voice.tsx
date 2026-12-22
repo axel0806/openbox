@@ -1,6 +1,8 @@
 import { Download, FileAudio, Link2, Trash2, Upload, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import './voice.css'
+import AudioPreview from './AudioPreview'
+import { audioAt, calibrate, type Calibration } from './sync'
 
 type VoiceProps = {
   id: string
@@ -14,11 +16,10 @@ type VoiceProps = {
   pause: () => void
 }
 
-type Track = {
+type Track = Calibration & {
   blob: Blob
   name: string
   duration: number
-  offset: number
   muted: boolean
 }
 
@@ -95,7 +96,7 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
   const fieldId = useId()
   const blob = track?.blob
   const selectedRecording = recordings.includes(recording) ? recording : ''
-  const audioTime = track ? demoTime + track.offset : 0
+  const audioTime = track ? audioAt(track, demoTime) : 0
 
   useEffect(() => {
     const controller = new AbortController()
@@ -187,7 +188,7 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
     const tolerance = shouldPlay && !audio.paused ? 0.2 : 0.02
     if (Math.abs(audio.currentTime - target) > tolerance) audio.currentTime = target
     if (shouldPlay) {
-      audio.playbackRate = Math.max(0.0625, Math.min(16, speed))
+      audio.playbackRate = Math.max(0.0625, Math.min(16, speed * (track.rate ?? 1)))
       startAudio()
     } else if (!playing && session.blocked) {
       session.blocked = false
@@ -213,6 +214,8 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
             name: next.name,
             duration: next.duration,
             offset: next.offset,
+            anchor: next.anchor,
+            rate: next.rate,
             muted: next.muted,
             type: next.blob.type,
           }
@@ -252,6 +255,7 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
         name,
         duration: await audioDuration(recordingBlob, signal),
         offset: -demoTime,
+        anchor: demoTime,
         muted: track?.muted ?? false,
       }
     })
@@ -263,13 +267,16 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
     const seconds = Number(alignment ?? displayedTime)
     if (!Number.isFinite(seconds) || seconds < 0 || seconds > track.duration) return
     pause()
-    void saveTrack(() => ({ ...track, offset: seconds - demoTime }))
+    void saveTrack(() => ({ ...track, offset: seconds - demoTime, anchor: demoTime, rate: 1 }))
   }
 
   const displayedTime = track
     ? String(Math.min(track.duration, Math.round(Math.max(0, audioTime) * 100) / 100))
     : '0'
 
+  useEffect(() => {
+    if (!open) setAlignment(undefined)
+  }, [open])
   if (!open) return null
 
   return (
@@ -302,6 +309,13 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
               <Trash2 size={17} />
             </button>
           </div>
+          <AudioPreview
+            blob={track.blob}
+            duration={track.duration}
+            time={Number(alignment ?? displayedTime)}
+            disabled={busy}
+            change={setAlignment}
+          />
           <form onSubmit={align} className="ob-voice__sync">
             <label htmlFor={fieldId}>Recording time (seconds)</label>
             <div className="ob-voice__row">
@@ -316,7 +330,7 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
                 value={alignment ?? displayedTime}
                 onFocus={() => {
                   pause()
-                  setAlignment(displayedTime)
+                  setAlignment(alignment ?? displayedTime)
                 }}
                 onChange={(event) => setAlignment(event.target.value)}
               />
@@ -324,7 +338,35 @@ function MatchVoice({ id, demoTime, playing, speed, open, recordings, plugin, pa
                 <Link2 size={16} /> Sync here
               </button>
             </div>
-            <p>Match this recording time to demo {demoClock(demoTime)}.</p>
+            <p>Sync here sets a new start at demo {demoClock(demoTime)}.</p>
+            {track.anchor !== undefined && (
+              <div className="ob-voice__row">
+                <button
+                  type="button"
+                  disabled={
+                    busy ||
+                    demoTime - track.anchor < 30 ||
+                    alignment === '' ||
+                    Number(alignment ?? displayedTime) > track.duration ||
+                    Number(alignment ?? displayedTime) < 0
+                  }
+                  onClick={() =>
+                    void saveTrack(() => ({
+                      ...track,
+                      ...calibrate(track, demoTime, Number(alignment ?? displayedTime)),
+                    }))
+                  }
+                >
+                  Correct drift
+                </button>
+                <p>
+                  {demoTime - track.anchor < 30
+                    ? 'Move 30s past the start to set a second sync point.'
+                    : 'Keep the start at ' + demoClock(track.anchor) + ' and align this point.'}{' '}
+                  {track.rate && track.rate !== 1 ? 'Speed ' + (track.rate * 100).toFixed(3) + '%' : ''}
+                </p>
+              </div>
+            )}
           </form>
         </section>
       )}
