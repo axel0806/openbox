@@ -71,7 +71,7 @@ const GROUPS_PER_PAGE = 4
 const THROWS_PER_PAGE = 6
 const OVERLAY_LIMIT = 8
 const AREA_RADIUS = 34
-const AREA_COLORS = { origin: '#eeeeef', landing: '#e7b577' }
+const AREA_COLORS = { origin: '#eeeeef', landing: '#ffb254' }
 const TOLERANCES = [
   [65, 'Tight'],
   [110, 'Standard'],

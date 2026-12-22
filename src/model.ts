@@ -86,8 +86,8 @@ export const mapName = (s: string) =>
     .replace('dust2', 'Dust II')
     .replace(/^./, (m) => m.toUpperCase())
 export const clamp = (n: number, max: number, min = 0) => Math.max(min, Math.min(n, max))
-export const ct = '#8dbbe6',
-  tt = '#e7b577'
+export const ct = '#73c5ff',
+  tt = '#ffb254'
 export function item(gun: string) {
   const key = gun.toLowerCase().replace(/[^a-z0-9]/g, '')
   return (

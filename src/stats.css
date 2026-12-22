@@ -138,11 +138,11 @@
 }
 [data-side='CT'] .st-side,
 .st-side[data-side='CT'] {
-  color: #8dbbe6;
+  color: #73c5ff;
 }
 [data-side='T'] .st-side,
 .st-side[data-side='T'] {
-  color: #e7b577;
+  color: #ffb254;
 }
 .st-duels {
   gap: 4px 16px;
@@ -189,10 +189,10 @@
   height: 8px;
 }
 .ob-stats meter[data-color='CT'] {
-  --bar: #8dbbe6;
+  --bar: #73c5ff;
 }
 .ob-stats meter[data-color='T'] {
-  --bar: #e7b577;
+  --bar: #ffb254;
 }
 .ob-stats meter::-webkit-meter-bar {
   background: #343435;

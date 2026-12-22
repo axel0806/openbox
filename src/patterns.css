@@ -100,7 +100,7 @@
   --area: var(--accent);
 }
 .pf-area-landing {
-  --area: #e7b577;
+  --area: #ffb254;
 }
 .pf-area-active,
 .pf-area-control i {
@@ -115,7 +115,7 @@
   background: var(--area, var(--accent));
 }
 .pf-landing-dot {
-  --area: #e7b577;
+  --area: #ffb254;
 }
 .pf-radar {
   position: relative;
@@ -257,10 +257,10 @@
   font-weight: 650;
 }
 .pf-ct {
-  color: #8dbbe6;
+  color: #73c5ff;
 }
 .pf-t {
-  color: #e7b577;
+  color: #ffb254;
 }
 .pf-jump {
   background: none;

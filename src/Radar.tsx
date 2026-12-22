@@ -31,26 +31,6 @@ function Base({ map, lower }: { map: string; lower: boolean }) {
       if (!ctx) return
       ctx.clearRect(0, 0, 1024, 1024)
       ctx.drawImage(img, 0, 0, 1024, 1024)
-      const pixels = ctx.getImageData(0, 0, 1024, 1024),
-        d = pixels.data
-      const source = new Uint8ClampedArray(d)
-      // Outline the walkable surface and keep the original height shading.
-      for (let i = 0; i < d.length; i += 4) {
-        const a = source[i + 3]
-        if (!a) continue
-        const red = source[i],
-          g = source[i + 1],
-          b = source[i + 2]
-        const edge = [8, -8, 8192, -8192].some((n) => source[i + n + 3] < 96)
-        const site = red > g * 1.35 && red > 115
-        const level = 0.45 * red + 0.38 * g + 0.17 * b
-        const v = edge ? 142 : Math.min(149, Math.max(26, (level - 74) * 1.45 + 66))
-        d[i] = site ? 171 : v
-        d[i + 1] = site ? 163 : v
-        d[i + 2] = site ? 149 : v + 2
-        if (a < 160) d[i + 3] = a * 0.3
-      }
-      ctx.putImageData(pixels, 0, 0)
     }
     img.src = '/radars/' + map + (lower ? '_lower' : '') + '.png'
     return () => {
