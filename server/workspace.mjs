@@ -10,6 +10,7 @@ export function openWorkspace(filename) {
     CREATE INDEX IF NOT EXISTS by_content ON media(digest);
     CREATE TABLE IF NOT EXISTS voice (id TEXT PRIMARY KEY, file TEXT, meta TEXT);
     CREATE TABLE IF NOT EXISTS revisions (rev INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER NOT NULL, body TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS team_cache(scope TEXT PRIMARY KEY, body TEXT NOT NULL);
     PRAGMA user_version=1;`)
   const lookup = db.prepare('SELECT id,digest FROM media WHERE signature=?')
   const original = db.prepare('SELECT id FROM media WHERE digest=? ORDER BY rowid LIMIT 1')
@@ -20,6 +21,29 @@ export function openWorkspace(filename) {
   )
   const signature = (path, stat) => JSON.stringify([path, stat.size, stat.mtimeMs, stat.ctimeMs, stat.ino])
   return {
+    async teamCache(req) {
+      let size = 0
+      const chunks = []
+      for await (const buf of req) {
+        if ((size += buf.length) > 32 * 1024 * 1024) throw Error('Project cache exceeds 32 MB.')
+        chunks.push(buf)
+      }
+      const { scope, value } = JSON.parse(Buffer.concat(chunks).toString())
+      if (typeof scope !== 'string' || scope.length > 512 || !scope.startsWith('team:'))
+        throw Error('Invalid team scope')
+      if (value === undefined)
+        return JSON.parse(db.prepare('SELECT body FROM team_cache WHERE scope=?').get(scope)?.body || '{}')
+      if (value === null) db.prepare('DELETE FROM team_cache WHERE scope=?').run(scope)
+      else {
+        if (!Array.isArray(value.pending) || typeof value.project !== 'string')
+          throw Error('Invalid team state')
+        db.prepare('INSERT OR REPLACE INTO team_cache VALUES(?,?)').run(scope, JSON.stringify(value))
+      }
+      return {}
+    },
+    digest(id) {
+      return db.prepare('SELECT digest FROM media WHERE id=? LIMIT 1').get(id)?.digest
+    },
     voice(id) {
       return db.prepare('SELECT * FROM voice WHERE id=?').get(id)
     },

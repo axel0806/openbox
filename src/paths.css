@@ -96,3 +96,66 @@
     position: static;
   }
 }
+
+.atlas-overlay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 205px);
+  gap: 16px;
+  align-items: start;
+}
+.atlas-overlay > svg {
+  width: 100%;
+  height: clamp(300px, 100cqh - 178px, 900px);
+  background: var(--inset);
+}
+.atlas-overlay aside {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0;
+}
+.atlas-overlay aside strong {
+  font-size: 15px;
+}
+.atlas-rounds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.atlas-rounds button {
+  height: 28px;
+  border-radius: 3px;
+  background: var(--inset);
+  color: #bbb;
+}
+.atlas-rounds button[aria-pressed='true'] {
+  background: var(--raised);
+  color: white;
+  box-shadow: inset 0 -2px var(--info-fg);
+}
+.route-line {
+  cursor: pointer;
+  mix-blend-mode: screen;
+}
+@container (max-width:680px) {
+  .atlas-overlay {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .atlas-overlay > svg {
+    height: auto;
+  }
+  .atlas-rounds {
+    grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+  }
+}
+
+.path-time {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+}
+.path-time input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}

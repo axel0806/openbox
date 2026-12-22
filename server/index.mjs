@@ -75,6 +75,7 @@ async function scan(uploads) {
         id,
         name,
         mtimeMs,
+        digest: workspace.digest(id),
         size,
         source: /esea/i.test(name)
           ? 'ESEA'
@@ -96,7 +97,13 @@ async function scan(uploads) {
     }
   }
   demos.sort((a, b) => b.mtimeMs - a.mtimeMs)
-  demos.push({ id: 'example', name: 'North vs Apex · Mirage', source: 'Example', cached: true })
+  demos.push({
+    id: 'example',
+    digest: createHash('sha256').update(fs.readFileSync('server/example.json.gz')).digest('hex'),
+    name: 'North vs Apex · Mirage',
+    source: 'Example',
+    cached: true,
+  })
   files = next
   return { demos, byPath }
 }
@@ -357,6 +364,8 @@ const server = createServer(async (req, res) => {
       if (old?.file) await fs.promises.rm(join(voiceDir, old.file), { force: true })
       return send({ saved: true })
     }
+    if (path === '/api/team-cache' && req.method === 'POST' && req.headers.origin === url.origin)
+      return send(await workspace.teamCache(req))
     if (path === '/api/workspace' && req.method === 'GET') return send(workspace.read(id ? Number(id) : 0))
     if (path === '/api/workspace' && req.method === 'POST') return send(await workspace.save(req))
     if (path === '/api/library')

@@ -82,6 +82,7 @@ export function anchorTime(round: Round, mode: SyncPoint) {
 }
 export type Match = { Map: string; Rounds: Round[]; id: string; VoiceSkipped?: number }
 export type Entry = {
+  digest?: string
   name: string
   id: string
   mtimeMs: number

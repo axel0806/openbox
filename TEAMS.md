@@ -1,32 +1,48 @@
-﻿# Openbox Teams proposal
+﻿# Openbox Teams
 
-This is a design for an optional team workspace. The current release stays local.
+Teams is an optional self-hosted service. The viewer stays local. The host stores shared project records and compressed replay rounds in its own SQLite database. It does not need a CS2 installation or access to anyone's demo folders.
 
-## A review session
+## Start a team
 
-1. A coach creates a team, invites analysts as editors and players as viewers, and opens a project for the next opponent.
-2. An analyst chooses **Share with team** on a match. The dialog previews exactly which rounds, player names, notes and files will leave the device. Existing private annotations stay private unless selected.
-3. Choose **References only** when everyone has the demo, or **Include 2D replay** for teammates who need the radar data. A reference with no local match shows an import prompt and keeps the discussion readable. The 2D replay lets a teammate review without the original file. Launching CS2 still requires a matching local DEM.
-4. One analyst checks B entries while another reviews utility. A pin can start a thread, assign a review to a teammate and link to a round and timestamp. Shared findings include supporting rounds and counterexamples. A task inbox shows open, assigned and resolved work.
-5. The coach clicks a finding and starts a live review. Teammates choose **Follow** to sync playback or stay independent. Seeking locally exits Follow. Everyone keeps their own sidebar, window positions, zoom and audio.
-6. A player can open an assigned playlist later. Changes saved offline show **Pending** until the team service acknowledges them. A failed sync has a retry action and never presents local-only work as shared.
+1. On the host, run **Team host.cmd** from the extracted Windows build. From source, run `npm ci` and `npm run teams` with the same Node version as the viewer. Keep this process running. It listens on 127.0.0.1 port 5275 by default.
+2. Open the viewer normally. In **Teams**, enter the host address, display name, private owner setup key printed by the host and first project name. Use the setup key once per new team. Each use creates a separate team.
+3. In **Members**, copy your private access key and store it privately. Use it in the invitation field to sign in again on another device or after clearing browser storage. The member key grants that member's access. Never share your owner or member key with teammates.
+4. Choose **Create invitation** for each teammate. Give them the host URL and the single-use invitation privately. Invitations expire after 24 hours. An owner can change a role, grant a viewer permission to reply and resolve assigned tasks, or remove a member. Editors publish, revise and remove shared material. All members can read all projects within that team.
+5. The same browser profile reconnects to its last membership on this viewer origin. Use separate browser profiles for different memberships. Switching between localhost and 127.0.0.1 also changes browser storage.
 
-## Storage and transport
+## Remote hosting
 
-Keep the existing loopback Node server and private SQLite workspace. A separate hosted service handles team identity, invitations, membership and sync. The local app makes outbound HTTPS and WebSocket connections. No inbound port or always-on analyst PC is required.
+Place the team service behind a reverse proxy with an HTTPS address and WebSocket support on the same host. Only proxy the Teams port. Keep the viewer on port 5274 private. A sample Caddy configuration follows. Replace the example hostname with your domain and point its DNS to your server.
 
-- Use a managed sign-in provider, PostgreSQL and private object storage. Give each organization independent projects. Check membership and role on every read, mutation, subscription and download request. Owner manages membership, editor publishes and edits, viewer reads. A separate permission can allow players to reply and complete assigned tasks.
-- Use the complete SHA-256 digest of the extracted DEM already computed in server/workspace.mjs. Map each local or legacy ID to a team-scoped replay UUID. Keep local paths out of shared records. Treat two different recordings of the same match as separate timelines. Store the parser schema, round start tick, tick rate and event tick to detect mismatches before seeking.
-- Generate shared 2D bundles from an explicit allowlist of parsed fields. Split into compressed per-round files with a versioned manifest. Fetch only missing rounds through short-lived download links. Never automatically publish the original DEM, embedded voice, uploaded comms, transcripts, AI history, provider credentials or the private workspace. A shared bundle still reveals player names and tactics.
-- Give pins, replies, drawing strokes, playlist items, assignments, strat revisions and published scouting findings stable IDs. Store team edits in separate local SQLite tables with an outbox. Write the edit and its pending operation together. Each operation has a unique ID, project, entity, base version and payload. The server derives the author from the session and commits the change and a project sequence number together.
-- Fetch deltas after the last acknowledged sequence on reconnect. Deduplicate retries by operation ID. WebSocket notifications signal new changes. Recover from gaps with a fresh project snapshot and replay pending edits. Merge independent additions by ID. Flag concurrent edits to the same field for comparison and keep both drafts. Version deletions so older offline edits cannot resurrect removed records silently.
-- Keep presence and live playback separate from durable edits. Publish host play, pause, seek and speed changes with a sequence number and periodic clock anchors. Followers render locally and correct drift. Drop stale events and stop following on host disconnect.
-- Removing a member ends live subscriptions and blocks future access. Previously downloaded files cannot be recalled. Show storage usage, allow project export and deletion, and keep a revision history for accidental edits.
+```text
+review.example.org {
+    reverse_proxy 127.0.0.1:5275
+}
+```
 
-## Delivery order
+All members connect to that HTTPS address from their own local Openbox viewer. A loopback URL always refers to the current computer. Remote access needs a reachable host, reverse proxy, TLS and a configured domain or private network. The repository does not provision these resources. Configure request limits and restrict network access for your deployment. No analytics, cloud provider account or hosted identity service is required.
 
-1. Two accounts on two computers can exchange a time-linked pin, reply, assignment and shared playlist using matching local demos. Test offline edits, duplicate delivery, concurrent updates, role changes and isolation between teams.
-2. Add optional 2D bundles, resumable downloads, shared strat revisions and published briefs with replay links. Verify a fresh machine can play a round without local media and inspect exported bundles for excluded fields.
-3. Add live Follow, presence and presenter handoff. Test time drift, host disconnects and independent playback during a live session.
+- `OPENBOX_TEAM_PORT` changes the loopback port. `OPENBOX_TEAM_SETUP` accepts a private setup key of at least 24 characters. By default a new random setup key is printed each time the host starts. Restarting leaves existing memberships intact.
+- Use one host process per persistent database. Back up `.data/teams.sqlite` with the service stopped or use a consistent SQLite backup. Protect host files and logs. A lost owner's membership cannot be recovered with the setup key.
+- The service supports a small trusted group. It has not been audited for a public multi-tenant deployment. Host administrators can read stored data. Membership removal blocks future service requests. Previously downloaded files and offline copies cannot be recalled.
 
-Start with references to keep storage and bandwidth low. Track compressed bytes per match and download volume before setting quotas. Hosting requires a service account, deployment and a retention policy before real team data is accepted.
+## Share a review
+
+1. Open a demo and select **Teams → Share → Current match**. Preview the fields before publishing. A reference records the match fingerprint, map, teams and round starts. Teammates with the same extracted DEM can use their local copy regardless of filename.
+2. Select **Include 2D replay** if teammates lack the match. The viewer projects the round fields used for 2D playback, compresses them and uploads one round per request. A retry skips rounds already uploaded. The preview lists player names. Original files, voice packets, attached audio, local paths and recorded account IDs are excluded. Anyone on the team can see the published player names, positions, equipment and events. Launching CS2 still requires the original local DEM.
+3. Right-click the radar to create a private comment. From Comments use the team icon to preview sharing it. Assigning the pin makes it a review task. Members can open the linked moment, reply, and see assignments in **Tasks → Mine**. Shared pins and drawings display separately from private annotations.
+4. Publish one drawing, playlist, strategy or scouting finding at a time. Playlist and scouting evidence links are scoped to the current match. Check the preview when a report includes more than one game. The summary text can still refer to the full sample. Shared strategies include assignments and snapshots. Download a revision and import it through Stratbook. Use **New revision** to replace the team's copy. History lists the 50 most recent revisions per record.
+5. Select **Present playback** for a published match. Another member chooses **Follow**. The host relays round, playback time, speed and play state. Local seeking or switching rounds leaves Follow. Each viewer keeps their own layout, zoom and audio. Pass presentation to an online editor from the presenter menu. The recipient should open the same match and accept within seven seconds. No camera, microphone or screen recording is sent.
+6. **Members** shows replay storage use, allows a JSON export of current project records and offers project deletion when another project remains. The export excludes replay binaries and access keys. Removing a feed entry hides it. Revisions and uploaded rounds remain until project deletion. Replay storage is limited to 1 GiB per project.
+
+## Sync behavior
+
+The local server stores the active project's cache and pending operations separately from private workspace revisions in `.data/workspace.sqlite`. Browser storage keeps the session and a copy of pending edits. Compressed downloaded rounds use the browser Cache API. Avoid clearing site data before pending edits finish.
+
+Each publication has an operation ID and a base revision. The host derives authors from membership tokens, checks access for each project, and records an ordered change. WebSocket notifications trigger a delta request. Periodic checks also recover missed changes and update presence. Offline reference edits remain pending and retry on reconnect. A stale base revision presents both versions and lets the author save a separate copy or discard their draft. Simultaneous edits inside a strategy or playlist use whole-item revisions. They do not merge individual fields.
+
+Live state expires on disconnect. Shared replays require an online membership check to open. Partially completed 2D uploads must be retried from Share. No original audio is transferred. A shared replay represents the original match using the viewer's 64-tick clock and schema version 1. This implementation uses a single SQLite host, opaque membership keys and per-round authenticated downloads in place of managed sign-in, PostgreSQL and external object storage.
+
+## Verification
+
+Run `npm test` for service authorization, idempotency, privacy projection and project isolation. With the viewer running, `npm run test:teams` launches two browser profiles against an ephemeral team server using the bundled example. The test exercises invites, 2D transfer, tasks, offline reload, replies and synced playback.

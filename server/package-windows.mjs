@@ -18,11 +18,13 @@ try {
     'example.json.gz',
     'faceit.mjs',
     'workspace.mjs',
+    'teams.mjs',
     'analyst.mjs',
   ])
     copyFileSync(join('server', name), join(root, 'server', name))
+  cpSync('node_modules/ws', join(root, 'node_modules', 'ws'), { recursive: true })
   cpSync('dist', join(root, 'dist'), { recursive: true })
-  for (const file of ['README.md', 'RESEARCH.md']) copyFileSync(file, join(root, file))
+  for (const file of ['README.md', 'RESEARCH.md', 'TEAMS.md']) copyFileSync(file, join(root, file))
   writeFileSync(
     join(root, 'Openbox.cmd'),
     [
@@ -47,6 +49,10 @@ try {
       'The TeamSpeak plugin is optional and installed separately. See README.md.',
       'Includes Node ' + process.version + ' and the Openbox parser. Local testing only.',
     ].join('\r\n'),
+  )
+  writeFileSync(
+    join(root, 'Team host.cmd'),
+    ['@echo off', 'cd /d "%~dp0"', '"runtime\\node.exe" server\\teams.mjs', 'pause', ''].join('\r\n'),
   )
   const zip = resolve('release', 'Openbox-Monochrome-Windows-x64.zip')
   execFileSync('tar.exe', ['-a', '-cf', join(staging, 'bundle.zip'), '-C', staging, 'Openbox'], {

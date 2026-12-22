@@ -204,6 +204,34 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
                   <h3>{f.label}</h3>
                   <p>{advice}</p>
                   <div className="brief-links">
+                    <button
+                      title="Preview finding with evidence from the current match"
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent('openbox-finding', {
+                            detail: {
+                              text: [r.team, r.actor, f.label, advice].filter(Boolean).join(' / '),
+                              links: [
+                                ...r.yes.map((l) => ({
+                                  index: l.index,
+                                  n: l.n,
+                                  time: l.time,
+                                  until: l.until,
+                                })),
+                                ...r.no.map((l) => ({
+                                  index: l.index,
+                                  n: l.n,
+                                  time: l.time,
+                                  exception: true,
+                                })),
+                              ],
+                            },
+                          }),
+                        )
+                      }
+                    >
+                      Share with team
+                    </button>
                     <button onClick={() => onQueue(r.yes)}>
                       <Play size={13} />
                       Review rounds

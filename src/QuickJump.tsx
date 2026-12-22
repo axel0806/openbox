@@ -6,6 +6,7 @@ import './jump.css'
 type Choice = { label: string; detail: string; terms?: string; run: () => void }
 const sections = [
   ['Player report','Analysis','my stats personal profile weapons role stats duels clutches highlights leaderboard'],
+  ['Teams', 'Workspace', 'collaboration remote sync tasks invites'],
   ['Match prep', 'Analysis', 'scouting report leaderboard map pool comparison'],
   ['Search rounds', 'Q', 'utility kills sequence economy'],
   ['Round filters', 'Shift Q', 'buy weapon enemy bomb'],

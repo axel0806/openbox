@@ -1,0 +1,156 @@
+﻿.teams {
+  font-size: 12px;
+  line-height: 1.55;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.teams h3,
+.teams h4 {
+  margin: 0;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.teams h3 {
+  font-size: 17px;
+}
+.teams h4 {
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.team-connect {
+  max-width: 415px;
+  margin: 4cqh auto;
+  padding: 10px;
+}
+.team-row,
+.team-tabs,
+.teams form,
+.team-thread {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.team-tabs {
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.team-tabs button {
+  padding: 5px 0 7px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.team-tabs button[aria-pressed='true'] {
+  border-color: var(--primary);
+  color: var(--text);
+}
+.team-tabs button:hover,
+.teams summary:hover {
+  color: white;
+}
+.teams :is(input:not([type='checkbox']), textarea, select) {
+  border: 1px solid var(--input-line);
+  border-radius: 3px;
+  padding: 6px 9px;
+  background: var(--inset);
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+}
+.teams textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+.teams input:not([type='checkbox']) {
+  flex: 1;
+}
+.teams label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #bbb;
+}
+.teams article,
+.teams section {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.teams article .team-row:first-child {
+  color: var(--muted);
+}
+.team-row b {
+  color: var(--info-fg);
+  text-transform: capitalize;
+  font-weight: 550;
+}
+.team-row > small:last-child {
+  margin-left: auto;
+}
+.teams .team-compose,
+.team-connect form,
+.team-connect label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.teams summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.teams pre {
+  white-space: pre-wrap;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--inset);
+  padding: 10px;
+}
+.teams .team-message {
+  color: var(--warning-fg);
+}
+.team-thread {
+  border-left: 2px solid var(--raised);
+  padding-left: 12px;
+}
+.team-thread > * {
+  width: 100%;
+}
+.teams details .btn {
+  white-space: normal;
+  height: auto;
+}
+.team-indicator {
+  position: absolute;
+  z-index: 11;
+  top: 69px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  max-width: 76%;
+  gap: 5px;
+}
+.team-indicator button {
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--info-fg);
+  font-size: 12px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teams .team-row > * {
+  min-width: 0;
+}
+.teams input[type='checkbox'] {
+  margin: 0;
+}
+.teams .team-row > span {
+  overflow-wrap: anywhere;
+}

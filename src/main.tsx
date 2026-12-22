@@ -74,7 +74,18 @@ import { Embedded } from './Embedded'
 import QuickJump from './QuickJump'
 import Prep from './Prep'
 import Personal from './Personal'
-import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
+import Teams from './Teams'
+import {
+  useTeam,
+  teamState,
+  follow as followHost,
+  broadcast,
+  startSync,
+  fingerprint,
+  type Post,
+  type Playback,
+} from './teamClient'
+import Stratbook, { isStroke, type Snapshot, type Stroke } from './Stratbook'
 import { defaults } from './overlays'
 import { utilityType } from './statsEngine'
 import { cueTypes } from './animation'
@@ -94,6 +105,7 @@ import { ToolWindow, useDesktop } from './Desktop'
 
 const panelWidths: Record<string, number> = {
   'Match prep': 1100,
+  Teams: 800,
   'Player report': 1000,
   'Quick jump': 560,
   'Backup & restore': 650,
@@ -110,6 +122,7 @@ const viewerTabs = [
   ['Demo library', FileVideo],
   ['Stratbook', BookOpen],
   ['Match prep', Users],
+  ['Teams', Users],
 ] as const
 const analysisTools = [
   ['Scouting brief', NotebookText],
@@ -226,6 +239,53 @@ function App() {
     () => (layers.callouts && m ? callouts(m.Map, m.Rounds) : []),
     [m, layers.callouts],
   )
+  const team = useTeam()
+  const [teamDraft, stage] = useState<Partial<Post>>()
+  const [shared, showShared] = useState<{ key: string; body: Post; project: string }>()
+  const teamItem = shared?.key === key && shared.project === team.project ? shared.body : undefined
+  const digest = m ? fingerprint(m, lib.demos) : ''
+  const position = useRef<Playback | null>(null)
+  position.current = digest ? { digest, n, time, playing, speed } : null
+  useEffect(() => startSync(() => position.current), [])
+  useEffect(() => {
+    function preview(event: Event) {
+      const finding = (event as CustomEvent).detail
+      const links = finding.links
+        .filter((l: { index: number }) => clips[l.index]?.game === m)
+        .map(({ index, ...link }: { index: number }) => link)
+      if (!links.length) return warn('Open a demo with evidence for this finding first.')
+      stage({ kind: 'finding', text: finding.text, digest, links })
+      open('Teams')
+    }
+    window.addEventListener('openbox-finding', preview)
+    return () => window.removeEventListener('openbox-finding', preview)
+  }, [m, digest, clips, present])
+  useEffect(() => {
+    const live = team.data?.live
+    if (!team.follow || !live) return
+    if (live.digest !== digest || !m?.Rounds[live.n]) {
+      followHost(false)
+      return
+    }
+    const at = clips.findIndex((c) => c.game === m && c.n === live.n)
+    if (at < 0) {
+      setGames([m])
+      setFilters(clean)
+    }
+    const target = clamp(
+      live.time + (live.playing ? (Math.max(0, team.data!.now - live.at) * live.speed) / 1000 : 0),
+      m.Rounds[live.n].Duration,
+    )
+    if (live.n !== n || queue.length) {
+      setQueue([])
+      setIndex(at < 0 ? live.n : at)
+      pick(-1)
+      highlight(null)
+      tick(target)
+    } else if (Math.abs(time - target) > (live.playing ? 0.4 : 0.01)) tick(target)
+    rate(live.speed)
+    play(live.playing)
+  }, [team.follow, team.data?.live])
   const reviewIndex = currentHit ? cursor : index
   const [startOfHit, endOfHit] = bounds(currentHit, r?.Duration)
   const strokes = drawings[key] || [],
@@ -260,6 +320,7 @@ function App() {
   const desktop = useDesktop()
   function dismiss(title: string) {
     desktop.close(title)
+    if (title === 'Teams') stage(undefined)
     if (title === 'Stratbook') setLineup(undefined)
   }
   function close() {
@@ -290,6 +351,8 @@ function App() {
     rescan((v) => v + 1)
   }
   function change(i: number, t = 0, keepQueue = false) {
+    if (teamState().follow) followHost(false)
+    showShared(undefined)
     if (!keepQueue) setQueue([])
     pause()
     setIndex(i)
@@ -387,11 +450,13 @@ function App() {
     },
   }
   function seek(t: number) {
+    if (teamState().follow) followHost(false)
     pause()
     tick(clamp(t, r.Duration))
     highlight(null)
   }
   function toggle() {
+    if (teamState().follow) followHost(false)
     if (time >= endOfHit || (currentHit?.exact && time < startOfHit)) tick(startOfHit)
     highlight(null)
     play(!playing)
@@ -479,7 +544,7 @@ function App() {
     setFilters(clean)
     resetView()
     layer((l) => ({ ...l, lower: false }))
-    save('last', game.id)
+    if (!game.id.startsWith('team-')) save('last', game.id)
     close()
   }
   async function refresh() {
@@ -550,7 +615,7 @@ function App() {
   useEffect(() => {
     if (!r || playing) return
     save('position:' + m.id, { round: n, time })
-    save('last', m.id)
+    if (!m.id.startsWith('team-')) save('last', m.id)
   }, [m, n, time, playing])
   const libraryOpen = desktop.panes.some((p) => p.title === 'Demo library' && !p.hidden)
   useEffect(() => {
@@ -766,10 +831,13 @@ function App() {
       )}
     </>
   )
+  const [pathRequest, requestPaths] = useState({ player: '', id: 0, game: '' })
   const pathAtlas = useMemo(
     () =>
       m && (
         <PathAtlas
+          key={pathRequest.id}
+          initialSlot={pathRequest.game === m.id ? (r?.Players.indexOf(pathRequest.player) ?? -1) : -1}
           game={m}
           current={n}
           onOpen={(round, slot, lower) => {
@@ -788,7 +856,7 @@ function App() {
           }}
         />
       ),
-    [m, n, clips, modal, present],
+    [m, n, clips, modal, present, pathRequest],
   )
   if (!r)
     return (
@@ -948,6 +1016,21 @@ function App() {
         data-split={present ? undefined : desktop.split}
         className={'workspace ' + (mobile ? 'mobileTeams' : '')}
       >
+        {(team.follow || team.present || teamItem) && (
+          <div className="team-indicator">
+            {team.follow && (
+              <button onClick={() => followHost(false)}>
+                Following {team.data?.live?.name} &middot; Stop
+              </button>
+            )}
+            {team.present && <button onClick={() => broadcast(false)}>Presenting &middot; End</button>}
+            {teamItem && (
+              <button title={teamItem.text} onClick={() => showShared(undefined)}>
+                Team &middot; {teamItem.text} &times;
+              </button>
+            )}
+          </div>
+        )}
         <Radar
           {...{
             r,
@@ -964,10 +1047,13 @@ function App() {
             compared,
             ghostSide,
             visibility,
-            strokes,
+            strokes: teamItem?.strokes ? [...strokes, ...teamItem.strokes] : strokes,
             color,
-            pins: pins.filter((p) => !!p.lower === layers.lower),
-            openPin,
+            pins: [
+              ...pins.filter((p) => p.id !== teamItem?.pin?.id),
+              ...(teamItem?.pin ? [teamItem.pin] : []),
+            ].filter((p) => !!p.lower === layers.lower),
+            openPin: (p: Pin) => (p === teamItem?.pin ? open('Teams') : openPin(p)),
             pause,
             reset,
           }}
@@ -1117,7 +1203,12 @@ function App() {
             <MessageSquare size={16} />
             <span>Comments{allNotes.length ? ' · ' + allNotes.length : ''}</span>
           </button>
-          <button className="btn" title="Open in CS2" onClick={launch} disabled={m.id === 'example'}>
+          <button
+            className="btn"
+            title="Open in CS2"
+            onClick={launch}
+            disabled={m.id === 'example' || m.id.startsWith('team-')}
+          >
             <span>Open in CS2</span>
             <ArrowUpRight size={16} />
           </button>
@@ -1246,6 +1337,18 @@ function App() {
                 }}
               >
                 <Copy />
+              </button>
+            )}
+            {chosen && (
+              <button
+                className="icon"
+                title="Overlay this player across all rounds"
+                onClick={() => {
+                  requestPaths((p) => ({ player: r.Players[selected], id: p.id + 1, game: m.id }))
+                  open('Player paths')
+                }}
+              >
+                <Route size={16} />
               </button>
             )}
             {chosen && (
@@ -1426,6 +1529,48 @@ function App() {
               }
               change(target, clamp(t, m.Rounds[j].Duration))
               close()
+            }}
+          />
+        )}
+        {modal === 'Teams' && (
+          <Teams
+            key={team.project + JSON.stringify(teamDraft)}
+            game={m}
+            round={n}
+            time={time}
+            lib={lib}
+            notes={allNotes}
+            strokes={strokes}
+            draft={teamDraft}
+            fetchGame={fetchMatch}
+            importDemo={() => open('Import demo')}
+            review={(match, links, body) => {
+              if (body.strokes && (!Array.isArray(body.strokes) || !body.strokes.every(isStroke)))
+                throw Error('Invalid shared drawing')
+              if (
+                body.pin &&
+                (!Number.isFinite(body.pin.x) ||
+                  !Number.isFinite(body.pin.y) ||
+                  typeof body.pin.text !== 'string')
+              )
+                throw Error('Invalid shared pin')
+              const first = links[0]
+              if (!first) return
+              load(match, first.n, first.time)
+              if (links.length > 1 || first.until !== undefined) {
+                setQueue(
+                  links.map((l) => ({
+                    index: l.n,
+                    time: l.time,
+                    until: l.until,
+                    exact: l.until !== undefined,
+                    note: l.note,
+                  })),
+                )
+                setCursor(0)
+              }
+              showShared({ key: match.id + '/' + first.n, body, project: team.project })
+              layer((l) => ({ ...l, lower: !!body.pin?.lower, pins: true }))
             }}
           />
         )}
@@ -1691,6 +1836,16 @@ function App() {
                     Round {p.round + 1} · {clock(p.time)}
                   </small>
                   {p.text}
+                </button>
+                <button
+                  title="Share comment with team"
+                  className="icon"
+                  onClick={() => {
+                    stage({ kind: 'pin', pin: p, digest })
+                    open('Teams')
+                  }}
+                >
+                  <Users size={15} />
                 </button>
                 <button
                   title="Delete comment"

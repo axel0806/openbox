@@ -707,9 +707,15 @@ try {
   await pathPlayers.first().click()
   assert.equal(await grid.first().locator('g').count(), 10)
   await pathPlayers.nth(1).click()
-  await grid.first().click()
+  await action('Overlay rounds').click()
+  assert.equal(await page.locator('.route-line').count(), 9)
+  await page.locator('.atlas-rounds button').first().click()
+  await page.locator('.atlas-overlay .primary').click()
   assert.equal(await page.locator('.dot').count(), 1)
   assert.equal(await round.innerText(), '1')
+  await page.getByTitle('Overlay this player across all rounds').click()
+  await page.locator('.atlas-overlay').waitFor()
+  assert.equal(await page.locator('.route-line').count(), 9)
 } catch (error) {
   if (errors.length) console.error('Browser errors:', errors)
   throw error
