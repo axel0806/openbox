@@ -44,13 +44,14 @@ type State struct {
 	Kit, Helmet                                           bool
 }
 type Event struct {
-	ThrowView                    []float64 `json:",omitempty"`
-	Site, Assister               string    `json:",omitempty"`
-	Headshot                     bool      `json:",omitempty"`
-	Time, Land                   float64
-	Kind, Player, Victim, Weapon string
-	Path                         [][2]int
-	Samples                      []float64 `json:",omitempty"`
+	ThrowView                                                     []float64 `json:",omitempty"`
+	Site, Assister                                                string    `json:",omitempty"`
+	Headshot                                                      bool      `json:",omitempty"`
+	Wallbang, ThroughSmoke, NoScope, AttackerBlind, AssistedFlash bool      `json:",omitempty"`
+	Time, Land                                                    float64
+	Kind, Player, Victim, Weapon                                  string
+	Path                                                          [][2]int
+	Samples                                                       []float64 `json:",omitempty"`
 }
 
 // Keep the time of each movement. An entity may persist long after it stops.
@@ -209,7 +210,11 @@ func main() {
 		if k.Weapon != nil {
 			w = k.Weapon.String()
 		}
-		r.Events = append(r.Events, &Event{Time: elapsed(), Kind: "Kill", Player: name(k.Killer), Victim: name(k.Victim), Weapon: w, Headshot: k.IsHeadshot, Assister: name(k.Assister)})
+		r.Events = append(r.Events, &Event{
+			Time: elapsed(), Kind: "Kill", Player: name(k.Killer), Victim: name(k.Victim), Weapon: w,
+			Headshot: k.IsHeadshot, Assister: name(k.Assister), Wallbang: k.IsWallBang(),
+			ThroughSmoke: k.ThroughSmoke, NoScope: k.NoScope, AttackerBlind: k.AttackerBlind, AssistedFlash: k.AssistedFlash,
+		})
 	})
 	p.RegisterEventHandler(func(b e.BombPlanted) {
 		if r != nil {

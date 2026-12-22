@@ -22,6 +22,8 @@ Times are approximate and come from the local automatic transcripts. Each link o
 
 ## Openbox today
 
+- The [SCL playback, search and round bar documentation](https://help.scl.gg/article/33-2d-demo-viewer-documentation) informed local replay links, speed and match shortcuts, multi-kill windows, timeline matches and special kill indicators. Openbox reads wallbang, smoke, no-scope, blind and flash assist flags from demoinfocs. Replay links require the same library. They do not grant access to a demo.
+
 - The [SCL viewer guide](https://help.scl.gg/article/33-2d-demo-viewer-documentation) describes selecting overlay rounds by area and reusing grenade lineups. Openbox now supports both locally. Synchronized utility markers use recorded positions, while smoke and fire expiry are estimated. Replay and player report filters have separate scopes.
 
 - One desktop web interface connects the demo library, radar, and event timeline. Select a player to inspect their equipment and highlight their path alongside the other players' paths. Select a grenade to inspect its throw and landing, or reopen a comment at its pinned map position and time.

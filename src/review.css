@@ -120,6 +120,20 @@
 .reviewHit:hover {
   background: var(--accent);
 }
+.other-hit {
+  position: absolute;
+  top: 22px;
+  width: 9px;
+  height: 9px;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  z-index: 2;
+}
+.other-hit:hover {
+  background: var(--text);
+}
 @media (max-width: 1290px) {
   nav {
     gap: 26px;

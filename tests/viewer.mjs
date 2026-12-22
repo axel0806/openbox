@@ -81,6 +81,10 @@ try {
   assert.match(await page.locator('.mapSwitch').innerText(), /Mirage\s+Example/)
   assert.equal(await round.innerText(), '6')
   await checkLayout(page, wide)
+  await page.keyboard.press('z')
+  assert.equal(await page.getByLabel('Playback speed').inputValue(), '0.75')
+  await page.keyboard.press('x')
+  assert.equal(await page.getByLabel('Playback speed').inputValue(), '1')
 
   await page.getByTitle('Map layers').click()
   const layers = page.getByRole('dialog', { name: 'Map layers' })
@@ -527,6 +531,36 @@ try {
   const exported = page.waitForEvent('download')
   await action('Export brief').click()
   assert.match((await exported).suggestedFilename(), /\.txt$/)
+  await page.keyboard.press('Escape')
+  await page.goto(url + '/#demo=example&round=6&t=20.25')
+  await page.waitForFunction(
+    () => document.querySelector('.track')?.getAttribute('aria-valuenow') === '20' && !location.hash,
+  )
+  assert.equal(await round.innerText(), '6')
+  await page.evaluate(() => {
+    let value = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          value = text
+        },
+        readText: async () => value,
+      },
+    })
+  })
+  await page.getByTitle('Copy local link to this moment').click()
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /#demo=example&round=6&t=20.25$/)
+  await page.locator('.strip button').first().click({ button: 'right' })
+  await page.getByText('Local replay link copied · R1', { exact: true }).waitFor()
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /#demo=example&round=1&t=0$/)
+  await timeline.press('End')
+  await page.keyboard.press('Shift+Comma')
+  await page.locator('.kill-feed button').last().click()
+  await action('Search rounds').click()
+  await search.fill('kills')
+  await page.getByRole('button', { name: /Review \d+ moments/ }).click()
+  await page.locator('.other-hit').last().click()
+  assert.ok(!(await exit.innerText()).startsWith('Review 1/'))
 } catch (error) {
   if (errors.length) console.error('Browser errors:', errors)
   throw error

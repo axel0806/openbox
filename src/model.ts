@@ -24,6 +24,11 @@ export type Moment = {
   ThrowView?: number[]
   Site?: string
   Headshot?: boolean
+  Wallbang?: boolean
+  ThroughSmoke?: boolean
+  NoScope?: boolean
+  AttackerBlind?: boolean
+  AssistedFlash?: boolean
   Assister?: string
   Time: number
   Land: number
@@ -34,6 +39,20 @@ export type Moment = {
   Path: Vec[] | null
   Samples?: number[]
 }
+export const killFlags = {
+  Headshot: 'Headshot',
+  Wallbang: 'Wallbang',
+  ThroughSmoke: 'Through smoke',
+  NoScope: 'No-scope',
+  AttackerBlind: 'Blinded attacker',
+  AssistedFlash: 'Flash assist',
+}
+export function killDetails(e: Moment) {
+  return (Object.keys(killFlags) as (keyof typeof killFlags)[])
+    .filter((key) => e[key])
+    .map((key) => killFlags[key])
+}
+export const speeds = [0.25, 0.5, 0.75, 1, 1.5, 2, 4, 5, 8]
 export type Round = {
   Voice?: { T: number; P: number; Data: string }[]
   IDs?: string[]

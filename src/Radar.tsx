@@ -34,6 +34,7 @@ export type Layers = {
   names: boolean
   utility: boolean
   timers: boolean
+  feed:boolean
   damage: boolean
   trails: boolean
   pins: boolean

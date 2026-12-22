@@ -2,6 +2,10 @@
 
 # Openbox
 
+Use the link icon to copy the current moment, or right-click a round number for its local replay link. The recipient needs the same local server and demo ID. No recording is uploaded. Z and X change speed, R resets the map, and Shift+J or Shift+K moves between loaded matches.
+
+The kill feed shows the last six seconds. Select a kill to rewind three seconds. Search for **wallbangs**, **kills through smoke**, **blind kills**, **no-scope with AWP** or **flash assists** when the demo records those flags. The example demo has limited metadata. Previously cached files are parsed again on first open. For a single event search, **Review all** opens one result per round and **Review moments** visits each matching timestamp. Try **2 kills 5s apart** to find one player's rapid kills against opponents.
+
 In **Multi-view**, choose a sync point and open **Overlay details** to compare specific players and grenade types. Ctrl-drag on the radar to find rounds with a visible overlay dot or grenade in the box at that instant. Hold Shift as well to add rounds. The percentage uses overlays active at that time and excludes the reference round. Invert or replay the selection before moving the timeline.
 
 Select a throw and use **Save lineup to Stratbook** to capture an arrow, release time and available practice command. Supported grenades also become reusable animation cues. Smoke and fire timers are estimates. Recent HP loss compares snapshots 0.8 seconds apart. Toggle these in **Map layers**. Middle-drag pans while drawing. Leaving the browser tab pauses playback.

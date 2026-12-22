@@ -23,13 +23,15 @@ import {
   Bomb,
   ShieldCheck,
   Layers3,
+  Link2,
   ListVideo,
   X,
 } from 'lucide-react'
-import { clock, clamp, ct, tt, type Pin, type Match, type Moment } from './model'
+import { clock, clamp, ct, tt, killDetails, speeds, type Pin, type Match, type Moment } from './model'
 import { utilityIcon } from './Radar'
 export type Clip = { game: Match; n: number }
 export function Timeline({
+  copyLink,
   blind,
   toggleBlind,
   embedded,
@@ -51,6 +53,7 @@ export function Timeline({
   filtered,
   multi,
   hit,
+  otherHits,
   until,
   solo,
   showEveryone,
@@ -61,6 +64,7 @@ export function Timeline({
   mark,
   preview,
 }: {
+  copyLink: (index: number) => void
   embedded: boolean
   blind: boolean
   toggleBlind: () => void
@@ -70,6 +74,7 @@ export function Timeline({
   mark: (edge: 'start' | 'end' | 'clear') => void
   preview: () => void
   hit?: number
+  otherHits: { index: number; time: number }[]
   until?: number
   solo: string
   showEveryone: () => void
@@ -151,7 +156,16 @@ export function Timeline({
     return arr
   }, [r, width])
   const eventLabel = (e: Moment) =>
-    [clock(e.Time), e.Player, e.Weapon || e.Kind, e.Victim].filter(Boolean).join(' · ')
+    [
+      clock(e.Time),
+      e.Player,
+      e.Weapon || e.Kind,
+      e.Victim,
+      ...killDetails(e),
+      e.Assister && 'Assisted by ' + e.Assister,
+    ]
+      .filter(Boolean)
+      .join(' · ')
   const jump = (e: Moment) => {
     expand([])
     if (e.Kind === 'Utility') inspect(e)
@@ -170,6 +184,19 @@ export function Timeline({
             <span>{solo}</span>
             <X size={14} />
           </button>
+        )}
+        {otherHits.map(
+          (h) =>
+            (!blind || h.time <= time) && (
+              <button
+                key={h.index}
+                className="other-hit"
+                title={'Review matching moment · ' + clock(h.time)}
+                style={{ left: pos(h.time) }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => change(h.index)}
+              />
+            ),
         )}
         {hit !== undefined && (
           <button
@@ -202,15 +229,22 @@ export function Timeline({
                 key={g.id + '/' + j + '/' + k}
                 aria-current={index === k ? 'step' : undefined}
                 className={
-                  (index === k ? 'now ' : '') + (j === 12 || (k && clips[k - 1].game !== g) ? 'half' : '')
+                  (index === k ? 'now ' : '') +
+                  (j === 12 || (j >= 24 && j % 3 === 0) || (k && clips[k - 1].game !== g) ? 'half' : '')
                 }
                 onClick={() => change(k)}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  copyLink(k)
+                }}
                 style={{ '--winner': blind ? 'transparent' : round.Winner ? tt : ct } as React.CSSProperties}
                 title={
                   round.Teams.join(' vs ') +
                   ' · R' +
                   (j + 1) +
-                  (blind ? '' : ' · ' + round.Teams[round.Winner] + ' won')
+                  (j === 12 ? ' · Second half' : j >= 24 ? ' · OT ' + (1 + Math.floor((j - 24) / 6)) : '') +
+                  (blind || round.Winner < 0 ? '' : ' · ' + round.Teams[round.Winner] + ' won') +
+                  ' · Right-click to copy local link'
                 }
               >
                 {j + 1}
@@ -438,7 +472,7 @@ export function Timeline({
           <label className="rate">
             {speed}× <ChevronDown size={13} />
             <select aria-label="Playback speed" value={speed} onChange={(e) => rate(+e.target.value)}>
-              {[0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8].map((n) => (
+              {speeds.map((n) => (
                 <option key={n} value={n}>
                   {n}×
                 </option>
@@ -447,6 +481,9 @@ export function Timeline({
           </label>
         </div>
         <div className="extras">
+          <button className="icon" title="Copy local link to this moment" onClick={() => copyLink(index)}>
+            <Link2 size={17} />
+          </button>
           {blind && (
             <button className="icon accent" title="Reveal timeline spoilers" onClick={toggleBlind}>
               <EyeOff size={17} />

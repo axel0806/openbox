@@ -37,6 +37,72 @@ const stats = analyzeClips(clips)
 const scope = { team: '', side: '', player: '' }
 const entries = scopeRounds(stats.rounds, scope)
 
+test('special kill searches use recorded flags and credit the flash assister', () => {
+  const r = structuredClone(game.Rounds[0])
+  const e = r.Events.find((e) => e.Kind === 'Kill')
+  const helper = r.Players.find(
+    (name, i) => name !== e.Player && i < r.CT === r.Players.indexOf(e.Player) < r.CT,
+  )
+  const local = [{ game: { ...game, Rounds: [r] }, n: 0 }]
+  function run(q) {
+    const parsed = parseSearch(q, searchNames(local))
+    assert.ok(!parsed.issue, parsed.issue)
+    return findRounds(local, parsed).map((hit) => hit.time)
+  }
+  assert.deepEqual(run('Wallbangs'), [])
+  Object.assign(e, {
+    Weapon: 'AWP',
+    Wallbang: true,
+    ThroughSmoke: true,
+    NoScope: true,
+    AttackerBlind: true,
+    AssistedFlash: true,
+    Assister: helper,
+  })
+  for (const q of [
+    'Wallbangs',
+    'kills through smoke',
+    'No-scope with AWP',
+    'Blind kills',
+    helper + ' flash assists',
+  ])
+    assert.deepEqual(run(q), [e.Time], q)
+  assert.deepEqual(run(e.Player + ' flash assists'), [])
+  assert.deepEqual(run('No-scope with AK-47'), [])
+})
+
+test('individual review moments include both teams and respect time bounds', () => {
+  const all = search('kills before 50s')
+  for (const hit of all) {
+    const r = game.Rounds[hit.index]
+    const kills = r.Events.filter((e) => e.Kind === 'Kill' && e.Player !== e.Victim && e.Time < 50).map(
+      (e) => e.Time,
+    )
+    assert.deepEqual(hit.moments, [...new Set(kills)])
+  }
+  assert.ok(all.some((hit) => hit.moments.length > 2))
+})
+test('multi-kill windows require one player and exclude teammates', () => {
+  const r = structuredClone(game.Rounds[0])
+  const [a, b] = r.Players
+  const [c, d] = r.Players.slice(r.CT)
+  const local = [{ game: { ...game, Rounds: [r] }, n: 0 }]
+  const run = () => findRounds(local, parseSearch('2 kills 5s apart', searchNames(local)))
+  r.Events = [
+    { Kind: 'Kill', Player: a, Victim: c, Time: 20 },
+    { Kind: 'Kill', Player: b, Victim: d, Time: 24 },
+  ]
+  assert.equal(run().length, 0)
+  Object.assign(r.Events[1], { Player: a, Victim: b })
+  assert.equal(run().length, 0)
+  Object.assign(r.Events[1], { Victim: d, Time: 25 })
+  assert.deepEqual(
+    run().map((x) => [x.time, x.until]),
+    [[20, 25]],
+  )
+  r.Events[1].Time = 25.001
+  assert.equal(run().length, 0)
+})
 test('named routes match living players at ordered samples', () => {
   const names = callouts(game.Map, game.Rounds).map((l) => l.name)
   assert.ok(names.includes('Window'))

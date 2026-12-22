@@ -532,6 +532,47 @@ nav {
 .roster.left {
   left: var(--pad);
 }
+.kill-feed {
+  position: absolute;
+  top: 64px;
+  right: var(--pad);
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  pointer-events: none;
+}
+.kill-feed button {
+  pointer-events: auto;
+  font-size: 11px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #0a0a0aed;
+  max-width: min(28vw, 360px);
+  font-weight: 650;
+}
+.kill-feed button:hover {
+  border-color: var(--muted);
+}
+.kill-feed :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kill-feed small {
+  color: #ddd;
+  font-size: 10px;
+  font-weight: 500;
+}
+@container (height < 680px) {
+  .kill-feed {
+    right: calc(var(--pad) + clamp(208px, 17.4vw, 276px) + 10px);
+    top: 12px;
+  }
+  .kill-feed button {
+    max-width: 22vw;
+  }
+}
 .roster.right {
   right: var(--pad);
 }

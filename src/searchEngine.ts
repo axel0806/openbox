@@ -1,14 +1,28 @@
-import { buy, frame, item } from './model.ts'
+import { buy, frame, item, killFlags } from './model.ts'
 import { lookupPlace, placeName } from './callouts.ts'
 import type { Match, Moment, Round, Vec } from './model.ts'
 
 export type Clip = { game: Match; n: number }
-export type SearchResult = { index: number; time: number; until?: number; reason: string; score?: number }
+export type SearchResult = {
+  index: number
+  time: number
+  until?: number
+  reason: string
+  score?: number
+  moments?: number[]
+}
 type Side = 0 | 1
 type Buy = ReturnType<typeof buy>
 type EventKind =
   'kill' | 'death' | 'entry' | 'entry death' | 'trade' | 'traded death' | 'utility' | 'plant' | 'defuse'
-type EventQuery = { kind: EventKind; count: number; weapon?: string; site?: string; headshot?: boolean }
+type EventQuery = {
+  kind: EventKind
+  count: number
+  weapon?: string
+  site?: string
+  headshot?: boolean
+  special?: keyof typeof killFlags
+}
 type TimeLimit = { time: number; inclusive: boolean }
 type SearchQuery = {
   player?: string
@@ -18,6 +32,7 @@ type SearchQuery = {
   enemy?: Buy
   gun?: string
   events: EventQuery[]
+  burst?: { count: number; seconds: number }
   alive?: [number, number]
   clutch?: boolean
   from?: TimeLimit
@@ -172,6 +187,11 @@ export function parseSearch(input: string, names: ReturnType<typeof searchNames>
   if (query.clutch && query.alive && query.alive[0] !== 1)
     query.issue ??= 'A clutch starts with one player alive on their side.'
 
+  take('(\\d+)\\s+kills?\\s+(\\d+(?:\\.\\d+)?)\\s*(?:s|seconds?)\\s+apart', (amount, seconds) => {
+    if (query.burst || +amount < 2 || +amount > 10 || +seconds <= 0 || +seconds > 120)
+      query.issue = 'Use one multi-kill window, like 2 kills 5s apart.'
+    query.burst = { count: +amount, seconds: +seconds }
+  })
   const duration =
     '(\\d+:\\d{2}|\\d+(?:\\.\\d+)?(?:\\s*(?:minutes?|mins?|m)\\s*\\d+(?:\\.\\d+)?\\s*(?:seconds?|secs?|s))?)(?:\\s*(minutes?|mins?|m|seconds?|secs?|s))?'
   const seconds = (value: string, suffix?: string) => {
@@ -220,6 +240,18 @@ export function parseSearch(input: string, names: ReturnType<typeof searchNames>
   take(`${count}(?:traded\\s+deaths?|died\\s+(?:and\\s+(?:was\\s+)?)?traded)`, (n) =>
     event('traded death', n),
   )
+  const specials: [keyof typeof killFlags, string][] = [
+    ['ThroughSmoke', '(?:kills? through (?:a )?smoke|through[ -]smoke kills?|smoke kills?)'],
+    ['Wallbang', 'wall[ -]?bangs?(?: kills?)?'],
+    ['NoScope', 'no[ -]?scopes?(?: kills?)?'],
+    ['AttackerBlind', '(?:blind kills?|kills? while (?:blind|flashed))'],
+    ['AssistedFlash', 'flash assists?'],
+  ]
+  for (const [special, pattern] of specials) {
+    take(count + pattern + '(?:\\s+(?:with|using)\\s+(?:an?\\s+)?(' + weaponPattern + '))?', (n, weapon) =>
+      event('kill', n, { special, weapon: weapon && itemKey(weapon) }),
+    )
+  }
   const killPatterns: [EventKind, string][] = [
     ['entry death', '(?:(?:entry|opening|first)\\s+deaths?|(?:died|dies?)\\s+first)'],
     ['entry', '(?:(?:entry|opening|first)\\s+(?:kills?|frags?|picks?|duels?)|entr(?:y|ies))'],
@@ -285,6 +317,8 @@ export function parseSearch(input: string, names: ReturnType<typeof searchNames>
   if (query.gun) query.criteria.push(`Starting weapon · ${displayItem(query.gun)}`)
   if (query.alive) query.criteria.push(`${query.alive.join('v')} alive · own vs enemy`)
   if (query.clutch) query.criteria.push('Won a clutch')
+  if (query.burst)
+    query.criteria.push('One player · ' + query.burst.count + ' kills in ' + query.burst.seconds + 's')
   for (const condition of query.events) query.criteria.push(eventLabel(condition))
   if (query.from)
     query.criteria.push(`${query.from.inclusive ? 'From' : 'After'} ${formatTime(query.from.time)}`)
@@ -293,7 +327,7 @@ export function parseSearch(input: string, names: ReturnType<typeof searchNames>
   return query
 }
 
-function eventLabel({ kind, count, weapon, site, headshot }: EventQuery) {
+function eventLabel({ kind, count, weapon, site, headshot, special }: EventQuery) {
   const labels = {
     kill: 'Kills',
     death: 'Deaths',
@@ -305,7 +339,11 @@ function eventLabel({ kind, count, weapon, site, headshot }: EventQuery) {
     plant: 'Plants',
     defuse: 'Defuses',
   }
-  const action = headshot ? 'Headshot ' + labels[kind].toLowerCase() : labels[kind]
+  const action = special
+    ? killFlags[special]
+    : headshot
+      ? 'Headshot ' + labels[kind].toLowerCase()
+      : labels[kind]
   return [`${count}+ ${action}`, weapon && displayItem(weapon), site && `Site ${site}`]
     .filter(Boolean)
     .join(' · ')
@@ -349,6 +387,7 @@ function roundEvents(round: Round, slots: Map<string, number>) {
 function matchingActor(entry: RoundEvent, query: EventQuery) {
   const { moment } = entry
   if (query.headshot && moment.Headshot !== true) return
+  if (query.special && !moment[query.special]) return
   if (query.weapon && itemKey(moment.Weapon) !== query.weapon) return
   switch (query.kind) {
     case 'plant':
@@ -369,6 +408,7 @@ function matchingActor(entry: RoundEvent, query: EventQuery) {
       return entry.traded?.Victim
   }
   if (moment.Kind !== 'Kill') return
+  if (query.special === 'AssistedFlash') return moment.Assister
   if (query.kind === 'death') return moment.Victim
   if (query.kind === 'entry death') return entry.opening ? moment.Victim : undefined
   if (query.kind === 'entry' && !entry.opening) return
@@ -547,7 +587,8 @@ export function findRounds(clips: Clip[], query: SearchQuery): SearchResult[] {
     const start = justAfter(query.from)
     if (start > round.Duration || !inTime(start, query)) return []
     const slots = new Map(round.Players.map((name, slot) => [name, slot]))
-    const events = query.events.length || query.alive || query.clutch ? roundEvents(round, slots) : []
+    const events =
+      query.events.length || query.alive || query.clutch || query.burst ? roundEvents(round, slots) : []
     const live = query.alive || query.clutch ? liveIntervals(round, events, slots) : []
     const results: SearchResult[] = []
     for (const side of [0, 1] as const) {
@@ -597,6 +638,43 @@ export function findRounds(clips: Clip[], query: SearchQuery): SearchResult[] {
       }
 
       let complete = true
+      let until: number | undefined
+      if (query.burst) {
+        const times = new Map<number, number[]>()
+        const { count, seconds } = query.burst
+        let found = false
+        for (const { moment: e } of events) {
+          const actor = slots.get(e.Player),
+            victim = slots.get(e.Victim)
+          if (
+            e.Kind !== 'Kill' ||
+            actor === undefined ||
+            !subject.has(actor) ||
+            victim === undefined ||
+            sideOf(round, victim) === side ||
+            !inTime(e.Time, query)
+          )
+            continue
+          const hits = times.get(actor) ?? []
+          hits.push(e.Time)
+          times.set(actor, hits)
+          if (hits.length >= count && e.Time - hits[hits.length - count] <= seconds) {
+            time = hits[hits.length - count]
+            until = e.Time
+            reason.push(e.Player + ' · ' + count + ' kills in ' + (until - time).toFixed(1) + 's')
+            found = true
+            break
+          }
+        }
+        if (!found) continue
+      }
+      const moments: number[] = []
+      const every =
+        !query.burst &&
+        !query.alive &&
+        !query.clutch &&
+        query.events.length === 1 &&
+        query.events[0].count === 1
       for (const condition of query.events) {
         let count = 0
         let evidence: RoundEvent | undefined
@@ -605,21 +683,30 @@ export function findRounds(clips: Clip[], query: SearchQuery): SearchResult[] {
           const actor = matchingActor(entry, condition)
           const slot = actor && slots.get(actor)
           if (typeof slot !== 'number' || !subject.has(slot)) continue
+          if (every) moments.push(entry.moment.Time)
           if (++count === condition.count) {
             evidence = entry
-            break
+            if (!every) break
           }
         }
         if (!evidence) {
           complete = false
           break
         }
-        time = Math.max(time, evidence.moment.Time)
+        if (until === undefined) time = Math.max(time, evidence.moment.Time)
+        else until = Math.max(until, evidence.moment.Time)
         reason.push(`${eventLabel(condition)} at ${formatTime(evidence.moment.Time)}`)
       }
-      if (complete) results.push({ index, time, reason: reason.join(' · ') })
+      if (complete) results.push({ index, time, until, moments, reason: reason.join(' · ') })
     }
-    return results.sort((a, b) => a.time - b.time).slice(0, 1)
+    if (!results.length) return []
+    const first = results.sort((a, b) => a.time - b.time)[0]
+    const moments = [...new Set(results.flatMap((result) => result.moments ?? []))].sort((a, b) => a - b)
+    if (moments.length > 1) {
+      first.moments = moments
+      first.reason += ' · ' + moments.length + ' moments'
+    }
+    return [first]
   })
 }
 

@@ -41,6 +41,8 @@ import {
   clamp,
   clean,
   clock,
+  speeds,
+  killDetails,
   ct,
   frame,
   mapName,
@@ -114,6 +116,7 @@ const initial = {
   utility: true,
   damage: true,
   timers: true,
+  feed: true,
   pins: true,
   lower: false,
   callouts: false,
@@ -134,6 +137,12 @@ function App() {
     [games, setGames] = useState<Match[]>([])
   const [error, warn] = useState(''),
     [busy, wait] = useState('Opening viewer')
+  const [notice, notify] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(''), 2600)
+    return () => clearTimeout(timer)
+  }, [notice])
   const [modal, show] = useState(''),
     [index, setIndex] = useState(0),
     [filters, setFilters] = useState<Filters>(clean)
@@ -269,6 +278,22 @@ function App() {
     if (i < 0 || i >= reviewClips.length) return
     if (queue.length) jumpToHit(i)
     else change(i)
+  }
+  async function copyLink(i: number) {
+    const { game, n } = reviewClips[i]
+    const url = new URL(location.href)
+    url.search = ''
+    url.hash = new URLSearchParams({
+      demo: game.id,
+      round: String(n + 1),
+      t: String(Math.round((i === reviewIndex ? time : (queue[i]?.time ?? 0)) * 1000) / 1000),
+    }).toString()
+    try {
+      await navigator.clipboard.writeText(url.href)
+      notify('Local replay link copied · R' + (n + 1))
+    } catch {
+      window.prompt('Copy this local replay link', url.href)
+    }
   }
   async function reviewPlaylist(list: Playlist, signal: AbortSignal) {
     const sources = games.filter((game) => game.Map === list.map)
@@ -438,23 +463,55 @@ function App() {
       wait('')
     }
   }
-  useEffect(() => {
-    if (ref.current) return
-    ref.current = true
-    run(async () => {
+  async function openLocation() {
+    const hash = location.hash
+    const query = new URLSearchParams(hash.slice(1))
+    const requested = query.get('demo')
+    const round = Number(query.get('round')) - 1
+    const at = Number(query.get('t'))
+    await run(async () => {
       const l = await refresh()
+      const linked = l.demos.find((d) => d.id === requested)
       const d =
+        linked ||
         l.demos.find((d) => d.id === read('last', '')) ||
         l.demos.find((d) => d.cached && d.source !== 'Example') ||
         l.demos.at(-1)!
       try {
         const game = await fetchMatch(d.id)
-        resume(game)
+        if (linked && Number.isInteger(round) && game.Rounds[round] && Number.isFinite(at) && at >= 0) {
+          load(game, round, Math.min(at, game.Rounds[round].Duration))
+        } else {
+          resume(game)
+          if (requested)
+            warn(
+              linked
+                ? 'The linked round or time is invalid.'
+                : 'This link needs a demo that is missing from this library.',
+            )
+        }
       } catch (err) {
         load(await fetchMatch('example'), 5, 15)
         warn((err as Error).message)
       }
     })
+    if (requested && location.hash === hash)
+      window.history.replaceState(null, '', location.pathname + location.search)
+  }
+  useEffect(() => {
+    function follow() {
+      if (location.hash.startsWith('#demo=')) {
+        play(false)
+        wait('Opening linked round')
+        void openLocation()
+      }
+    }
+    window.addEventListener('hashchange', follow)
+    if (!ref.current) {
+      ref.current = true
+      void openLocation()
+    }
+    return () => window.removeEventListener('hashchange', follow)
   }, [])
   useEffect(() => {
     if (!r || playing) return
@@ -543,8 +600,18 @@ function App() {
               : times.reverse().find((s) => s < time - 0.001)
           if (next !== undefined) seek(next)
         }
-        if (e.key === 'j') nextClip(reviewIndex - 1)
-        if (e.key === 'k') nextClip(reviewIndex + 1)
+        if (e.key === 'r') resetView()
+        if (e.key === 'z' || e.key === 'x')
+          rate(speeds[clamp(speeds.indexOf(speed) + (e.key === 'z' ? -1 : 1), speeds.length - 1)])
+        if (e.key.toLowerCase() === 'j' || e.key.toLowerCase() === 'k') {
+          const direction = e.key.toLowerCase() === 'j' ? -1 : 1
+          let i = reviewIndex + direction
+          if (e.shiftKey) {
+            while (reviewClips[i]?.game === m) i += direction
+            if (direction < 0) while (i > 0 && reviewClips[i - 1].game === reviewClips[i].game) i--
+          }
+          nextClip(i)
+        }
         if (e.key === 'q' || e.key === 'Q') open(e.shiftKey ? 'Round filters' : 'Search rounds')
       }
       if (['z', 'y'].includes(e.key.toLowerCase()) && (e.ctrlKey || e.metaKey)) {
@@ -645,6 +712,11 @@ function App() {
         <div className="busy" role="status">
           <LoaderCircle />
           {busy}
+        </div>
+      )}
+      {notice && !error && (
+        <div role="status" className="toast">
+          {notice}
         </div>
       )}
       {error && (
@@ -889,7 +961,7 @@ function App() {
                         {e.Player}
                       </strong>
                       <div>
-                        {e.Weapon || e.Kind} {e.Headshot ? ' · HS ' : ''} {e.Victim || e.Site}
+                        {e.Weapon || e.Kind} {e.Victim || e.Site} {killDetails(e).join(' · ')}
                       </div>
                     </div>
                   </button>
@@ -899,6 +971,49 @@ function App() {
               ) && <p>Kills and bomb events will appear here.</p>}
             </aside>
           </>
+        )}
+        {!present && layers.feed && (
+          <div className="kill-feed" aria-label="Recent kills">
+            {r.Events.filter(
+              (e) =>
+                e.Kind === 'Kill' &&
+                e.Time <= time &&
+                time - e.Time < 6 &&
+                (!currentHit?.exact || e.Time >= startOfHit),
+            )
+              .slice(-3)
+              .map((e, i) => {
+                const details = killDetails(e)
+                const color = (name: string) =>
+                  r.Players.indexOf(name) < 0 ? 'inherit' : r.Players.indexOf(name) < r.CT ? ct : tt
+                return (
+                  <button
+                    key={i}
+                    title={[
+                      clock(e.Time),
+                      e.Player,
+                      e.Assister && '+ ' + e.Assister,
+                      e.Weapon,
+                      ...details,
+                      e.Victim,
+                      'Replay from 3s before',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    onClick={() => seek(Math.max(currentHit?.exact ? startOfHit : 0, e.Time - 3))}
+                  >
+                    <span style={{ color: color(e.Player) }}>
+                      {e.Player || 'World'}
+                      {e.Assister ? ' + ' + e.Assister : ''}
+                    </span>
+                    <small>
+                      {e.Weapon || 'Kill'} {details.map((v) => (v === 'Headshot' ? 'HS' : v)).join(' · ')}
+                    </small>
+                    <span style={{ color: color(e.Victim) }}>{e.Victim}</span>
+                  </button>
+                )
+              })}
+          </div>
         )}
         <div className="topActions">
           <button className="btn" title="Comments" onClick={() => open('Comments')}>
@@ -1067,6 +1182,7 @@ function App() {
         )}
       </section>
       <Timeline
+        copyLink={copyLink}
         blind={blind}
         toggleBlind={toggleBlind}
         embedded={embedded}
@@ -1085,6 +1201,11 @@ function App() {
           }
         }}
         hit={currentHit?.time}
+        otherHits={queue.flatMap((h, i) =>
+          h.index === index && i !== cursor && h.time !== currentHit?.time
+            ? [{ index: i, time: h.time }]
+            : [],
+        )}
         until={currentHit?.until}
         solo={solo}
         showEveryone={() => isolate('')}
@@ -1505,6 +1626,7 @@ function App() {
                         callouts: 'Map callouts',
                         utility: 'Utility and trajectories',
                         timers: 'Estimated smoke and fire timers',
+                        feed: 'Recent kill feed',
                         damage: 'Recent HP loss',
                         pins: 'Comment pins',
                         trails: 'Full round paths',
@@ -1525,7 +1647,8 @@ function App() {
               <p>
                 Q search · Shift+Q filters · J/K previous or next round · Space play/pause · ← / → skip 5s
                 (Shift 1s) · 1–0 inspect players · V pan · P pen · A arrow · O circle · C comment · Esc
-                dismiss
+                dismiss · Z/X speed · R reset map · Shift+J/K switch matches · Right-click a round to copy a
+                local link
               </p>
             </div>
           )}

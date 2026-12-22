@@ -31,6 +31,7 @@ const examples = [
   'Entry kill with AWP before 20s',
   '1v2 clutch',
   'Flash then death',
+  '2 kills 5s apart',
 ]
 const pageSize = 50
 
@@ -83,13 +84,25 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
     [clips, current, start, length, mode],
   )
   const results = mode === 'similar' ? similar : mode === 'sequence' ? ordered : found
+  const moments = results.flatMap(({ index, time, moments }) =>
+    (moments?.length ? moments : [time]).map((t) => ({ index, time: t })),
+  )
   const active =
     mode === 'search' ? !query.issue && !!text.trim() : mode === 'sequence' ? sequence.steps.length > 0 : true
   const overlay = results.flatMap(({ index }) =>
     index !== current && clips[index].game.Map === source?.game.Map ? [index] : [],
   )
   const dynamicExample = names.players.find((name) => !name.includes('"'))
-  const queries = dynamicExample ? [...examples, `player:"${dynamicExample}" 2 kills`] : examples
+  const queries = dynamicExample ? [...examples, `player:"${dynamicExample}" 2 kills`] : [...examples]
+  for (const [key, label] of [
+    ['ThroughSmoke', 'Kills through smoke'],
+    ['Wallbang', 'Wallbangs'],
+    ['NoScope', 'No-scopes'],
+    ['AssistedFlash', 'Flash assists'],
+    ['AttackerBlind', 'Blind kills'],
+  ] as const) {
+    if (clips.some((c) => c.game.Rounds[c.n].Events.some((e) => e[key]))) queries.push(label)
+  }
   if (places.includes('Mid') && places.includes('Connector')) queries.push('Mid then Connector')
   const selectMode = (next: typeof mode) => {
     setMode(next)
@@ -265,6 +278,15 @@ export default function Search({ clips, current, time, onJump, onQueue, onOverla
             {results.length} {results.length === 1 ? 'result' : 'results'}
           </b>
           <div className="round-search-actions">
+            {moments.length > results.length && (
+              <button
+                type="button"
+                onClick={() => onQueue(moments)}
+                title="Review each matching timestamp, including multiple hits in one round"
+              >
+                Review {moments.length} moments
+              </button>
+            )}
             <button
               type="button"
               disabled={!results.length}
