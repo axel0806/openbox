@@ -71,7 +71,7 @@ try {
 
   const timeline = page.getByRole('slider', { name: 'Round timeline' })
   const round = page.locator('.strip [aria-current="step"]')
-  const paths = page.locator('.vectors > polyline[stroke-linejoin="round"]')
+  const paths = page.locator('.vectors > path[stroke-linejoin="round"]')
   const stroke = page.locator('.vectors > g > polyline')
   const mapPin = page.locator('.mapPin').and(page.getByTitle(note, { exact: true }))
   const transport = page.locator('.transport')
@@ -87,7 +87,7 @@ try {
   await layers.getByRole('checkbox', { name: 'Full round paths' }).check()
   await layers.getByTitle('Close', { exact: true }).click()
   assert.equal(await paths.count(), 10)
-  assert.match(await paths.first().getAttribute('points'), /\S+ \S+/)
+  assert.match(await paths.first().getAttribute('d'), /^M.*Q.*L/)
 
   await page.getByTitle('Map layers').click()
   await layers.getByRole('checkbox', { name: 'Full round paths' }).uncheck()
@@ -95,6 +95,23 @@ try {
   assert.equal(await paths.count(), 0)
   await page.locator('.roster.left .player').first().click()
   await page.locator('.dot.selected').waitFor()
+  const center = async () => {
+    const box = await page.locator('.dot.selected').boundingBox()
+    return [box.x + box.width / 2, box.y + box.height / 2]
+  }
+  const before = await center()
+  const checkAnchor = async () => {
+    const [x, y] = await center()
+    assert.ok(Math.hypot(x - before[0], y - before[1]) < 1, 'Zoom keeps the selected dot stationary')
+  }
+  await page.getByTitle('Zoom in', { exact: true }).click()
+  await checkAnchor()
+  await page.mouse.move(710, 410)
+  await page.mouse.wheel(0, -100)
+  await page.waitForFunction(() => document.querySelector('[title="Reset view"]').textContent === '138%')
+  await checkAnchor()
+  await page.getByTitle('Reset view', { exact: true }).click()
+  await checkAnchor()
   await page.getByTitle('Practice position').click()
   assert.match(
     await page.getByRole('dialog', { name: 'Practice position' }).locator('code').innerText(),
@@ -119,6 +136,9 @@ try {
   await timeline.press('ArrowRight')
   const savedTime = await timeline.getAttribute('aria-valuenow')
   assert.equal(savedTime, '10')
+  // The first smoke landed at 8.75s. Two others are still in flight.
+  assert.equal(await page.locator('.util.smoke').count(), 1)
+  assert.equal(await page.locator('.vectors > polyline[data-weapon*="Smoke"]').count(), 2)
 
   const map = await page.locator('.radar canvas').boundingBox()
   assert.ok(map, 'Radar canvas has a layout box')

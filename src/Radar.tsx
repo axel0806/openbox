@@ -1,10 +1,33 @@
-import { useRef, useState, useMemo, useEffect, type PointerEvent } from 'react'
+import { useRef, useState, useMemo, useEffect, useLayoutEffect, type PointerEvent } from 'react'
 import { MessageSquare, Skull, Flame, Sun, Cloud, Bomb } from 'lucide-react'
 import maps from './maps.json'
 import type { Stroke } from './Stratbook'
 import { ct, tt, frame, clamp, type Vec, type Moment, type Round, type Frame, type Pin } from './model'
 
 export type Tool = 'pan' | 'pin' | Stroke['kind']
+
+// Keep the recorded endpoints and round only the immediate neighborhood of a turn.
+function movement(round: Round, slot: number, project: (p: Vec) => Vec) {
+  const points: Vec[] = []
+  for (const snap of round.Frames) {
+    const p = snap.P[slot]
+    if (!p?.HP) continue
+    const pt = project([p.X, p.Y])
+    const prev = points.at(-1)
+    if (!prev || pt[0] !== prev[0] || pt[1] !== prev[1]) points.push(pt)
+  }
+  if (points.length < 2) return ''
+  let d = 'M' + points[0]
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i]
+    const toward = ([a, b]: Vec) => {
+      const t = Math.min(0.5, 6 / Math.hypot(a - x, b - y))
+      return (x + (a - x) * t).toFixed(2) + ',' + (y + (b - y) * t).toFixed(2)
+    }
+    d += 'L' + toward(points[i - 1]) + 'Q' + x.toFixed(2) + ',' + y.toFixed(2) + ' ' + toward(points[i + 1])
+  }
+  return d + 'L' + points.at(-1)
+}
 export type Layers = {
   names: boolean
   utility: boolean
@@ -134,11 +157,30 @@ export function Radar({
   const start = useRef<Vec | null>(null)
   const [draft, setDraft] = useState<Stroke | null>(null)
   const meta = maps[map as keyof typeof maps]
-  useEffect(() => {
+  const previousZoom = useRef(zoom)
+  const wheelAnchor = useRef<Vec | null>(null)
+  useLayoutEffect(() => {
+    previousZoom.current = zoom
+    wheelAnchor.current = null
     setPan([0, 0])
     setDraft(null)
   }, [map, reset])
   const xy = ([x, y]: Vec): Vec => [(x - meta.pos_x) / meta.scale, (meta.pos_y - y) / meta.scale]
+  useLayoutEffect(() => {
+    const old = previousZoom.current
+    previousZoom.current = zoom
+    if (old === zoom || !ref.current) return
+    const width = ref.current.getBoundingClientRect().width / zoom
+    const player = f.P[selected]
+    const anchor = wheelAnchor.current
+    wheelAnchor.current = null
+    // Measure from the radar's transform origin, in unscaled CSS pixels.
+    const target = player ? xy([player.X, player.Y]) : null
+    const [x, y] = target
+      ? target.map((v) => (v / 1024 - 0.5) * width)
+      : (anchor ?? [-pan[0] / old, -pan[1] / old])
+    setPan([pan[0] + x * (old - zoom), pan[1] + y * (old - zoom)])
+  }, [zoom])
   const style = ([x, y]: Vec) => ({ left: x / 10.24 + '%', top: y / 10.24 + '%' })
   const [size, measure] = useState(600)
   useEffect(() => {
@@ -207,13 +249,8 @@ export function Radar({
       })
   }
   const paths = useMemo(
-    () =>
-      r.Frames[0].P.map((_, i) =>
-        r.Frames.filter((f, j) => j % 4 === 0 && f.P[i].HP > 0)
-          .map((f) => xy([f.P[i].X, f.P[i].Y]))
-          .join(' '),
-      ),
-    [r, map],
+    () => (layers.trails || selected >= 0 ? r.Frames[0].P.map((_, i) => movement(r, i, xy)) : []),
+    [r, map, layers.trails, selected >= 0],
   )
   const soloPaths = useMemo(
     () =>
@@ -222,13 +259,11 @@ export function Radar({
         : compared.flatMap(({ round }, j) => {
             const slot = round.Players.indexOf(solo)
             if (slot < 0 || (ghostSide && ghostSide !== (slot < round.CT ? 'CT' : 'T'))) return []
-            const points = round.Frames.filter((snap, k) => k % 4 === 0 && snap.P[slot]?.HP > 0)
-              .map((snap) => xy([snap.P[slot].X, snap.P[slot].Y]))
-              .join(' ')
             return [
-              <polyline
+              <path
                 key={'overlay-' + j}
-                points={points}
+                d={movement(round, slot, xy)}
+                strokeLinecap="round"
                 fill="none"
                 stroke={slot < round.CT ? ct : tt}
                 strokeWidth={3}
@@ -266,7 +301,18 @@ export function Radar({
         start.current = null
         setDraft(null)
       }}
-      onWheel={(e) => setZoom(clamp(zoom - e.deltaY * 0.0015, 3, 0.65))}
+      onWheel={(e) => {
+        if (!ref.current || start.current || draft) return
+        const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 600 : 1)
+        const next = clamp(zoom * Math.exp(-Math.max(-160, Math.min(160, delta)) * 0.0014), 3, 0.65)
+        if (next === zoom) return
+        const box = ref.current.getBoundingClientRect()
+        wheelAnchor.current = [
+          (e.clientX - box.left - box.width / 2) / zoom,
+          (e.clientY - box.top - box.height / 2) / zoom,
+        ]
+        setZoom(next)
+      }}
     >
       <div
         className={'radar ' + (map === 'de_mirage' ? 'mirage' : '')}
@@ -299,9 +345,10 @@ export function Radar({
             paths.map(
               (points, i) =>
                 (!solo || r.Players[i] === solo) && (
-                  <polyline
+                  <path
                     key={i}
-                    points={points}
+                    d={points}
+                    strokeLinecap="round"
                     fill="none"
                     stroke={i < r.CT ? ct : tt}
                     strokeWidth={selected === i ? 5 : 3}
@@ -337,17 +384,22 @@ export function Radar({
                 )
               }),
           )}
-          {throws.map((e, i) => (
-            <polyline
-              key={i}
-              points={e.Path!.map(xy).join(' ')}
-              fill="none"
-              stroke={focus === e ? '#fafafa' : r.Players.indexOf(e.Player) < r.CT ? ct : tt}
-              strokeDasharray="7 6"
-              strokeWidth={focus === e ? 4 : 2.5}
-              opacity={focus === e ? 1 : 0.72}
-            />
-          ))}
+          {throws.map((e, i) => {
+            const fade = e !== focus && /Smoke/.test(e.Weapon) ? clamp((e.Land + 0.8 - time) / 0.5, 1) : 1
+            if (!fade) return null
+            return (
+              <polyline
+                key={i}
+                data-weapon={e.Weapon}
+                points={e.Path!.map(xy).join(' ')}
+                fill="none"
+                stroke={focus === e ? '#fafafa' : r.Players.indexOf(e.Player) < r.CT ? ct : tt}
+                strokeDasharray="7 6"
+                strokeWidth={focus === e ? 4 : 2.5}
+                opacity={focus === e ? 1 : 0.72 * fade}
+              />
+            )
+          })}
           {strokes.map((s, i) => (
             <Drawing key={i} s={s} />
           ))}
