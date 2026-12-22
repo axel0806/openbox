@@ -31,6 +31,7 @@ import './stats.css'
 import Tendencies from './Tendencies'
 
 type Props = {
+  report: (name: string) => void
   clips: Clip[]
   current: number
   player?: string
@@ -698,7 +699,7 @@ function Review({
   )
 }
 
-export default function Stats({ clips, current, player, onJump, onQueue, onOverlay }: Props) {
+export default function Stats({ report, clips, current, player, onJump, onQueue, onOverlay }: Props) {
   const data = useMemo(() => analyzeClips(clips), [clips])
   const active = data.rounds.find(({ index }) => index === current) ?? data.rounds[0]
   const [team, setTeam] = useState(() => {
@@ -801,6 +802,10 @@ export default function Stats({ clips, current, player, onJump, onQueue, onOverl
             </button>
           )
         })}
+        <button type="button" onClick={() => report(selectedPlayer)}>
+          <ArrowUpRight size={15} />
+          Player report
+        </button>
       </nav>
       {section === 'Review' ? (
         <Review

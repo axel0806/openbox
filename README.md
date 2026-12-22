@@ -2,7 +2,9 @@
 
 # Openbox
 
-This is the **Monochrome** desktop edition. It uses neutral surfaces and white playback controls, with blue and amber reserved for the two sides. The original theme remains on `master`. Both editions use the same local workspace format.
+The **Monochrome** desktop interface uses charcoal controls, white icons and blue and amber team colors. Radar images retain their original colors.
+
+Open **Statistics → Player report** or search for **Player report** with Ctrl+K. Star your player to remember them on this device. Choose **Analyze library** to include more local matches for this browser session. Filter by map, side or demo, then open **History** to replay individual rounds. The leaderboard compares players in the filtered sample. Roles describe observed actions and can overlap. Export saves a text summary. Player matching uses recorded IDs when available and falls back to names, so aliases can split a player's history or combine namesakes.
 
 Openbox is a local Counter-Strike 2 demo viewer for reviewing rounds, player positions, utility, and team communications.
 

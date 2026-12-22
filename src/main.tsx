@@ -66,6 +66,7 @@ import Voice from './Voice'
 import { Embedded } from './Embedded'
 import QuickJump from './QuickJump'
 import Prep from './Prep'
+import Personal from './Personal'
 import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
 import Playlists from './Playlists'
 import { bounds, matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
@@ -81,6 +82,7 @@ import './review.css'
 
 const panelWidths: Record<string, number> = {
   'Match prep': 1100,
+  'Player report': 1000,
   'Quick jump': 560,
   'Backup & restore': 650,
   'Round filters': 680,
@@ -216,7 +218,7 @@ function App() {
     show(s)
     warn('')
     roster(false)
-    if (menus.includes(s) || s === 'Voice comms' || s === 'Match prep')
+    if (menus.includes(s) || s === 'Voice comms' || s === 'Match prep' || s === 'Player report')
       refresh().catch((e) => warn(e.message))
   }
   function resetView() {
@@ -1211,7 +1213,26 @@ function App() {
           {modal === 'Stratbook' && <Stratbook draft={snapshot} onLoad={restore} onClose={close} />}
           {modal === 'Search rounds' && <Search {...analysis} time={time} />}
           {modal === 'Pattern finder' && <Patterns {...analysis} time={time} focus={focus} />}
-          {modal === 'Statistics' && <Stats {...analysis} player={r.Players[selected]} />}
+          {modal === 'Player report' && (
+            <Personal
+              game={m}
+              round={n}
+              slot={selected}
+              lib={lib}
+              fetchGame={async (id) => ({ ...(await api<Match>('demo?id=' + encodeURIComponent(id))), id })}
+              review={reviewPlaylist}
+            />
+          )}
+          {modal === 'Statistics' && (
+            <Stats
+              {...analysis}
+              player={r.Players[selected]}
+              report={(name) => {
+                pick(r.Players.indexOf(name))
+                open('Player report')
+              }}
+            />
+          )}
           {modal === 'Round filters' && (
             <FilterPanel
               games={games}

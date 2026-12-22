@@ -47,7 +47,7 @@ The [EDGE feature matrix](https://skybox.gg/edge/) groups the product into repla
 | Replay and overlays | Round timeline, multiple matches, event alignment, players, paths, utility, practice commands | Smoke disruption, full POV coverage and live CS2 accuracy need validation |
 | Match and buy filters | Both buys, weapons, side, event and location searches, shared report filters | Filters are scoped separately in replay and prep |
 | Pattern finder | Throw clusters, heatmaps and timing evidence | No comparison against a hosted pro corpus |
-| Team and player analysis | Round evidence, trading, openings, positions and local rankings | No population benchmarks, role model or global player history |
+| Team and player analysis | Personal reports, round history, weapon and buy splits, opponent duels, observable role situations and local rankings | No population benchmarks, proprietary role model or global player history |
 | Reports and prep | Saved cross-map samples, baseline comparisons, player table, coaching notes and text export | No scheduled ingestion of opponent results or shared workspace |
 | Review and playbook | Playlists, in-game and attached audio, drawing, strat assignments, presentation mode | No synchronized online room or shared revisions |
 | Public and POV demo catalog | User-supplied local demos, conditional FACEIT downloads | No licensed public archive or verified broad POV support |
