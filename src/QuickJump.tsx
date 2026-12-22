@@ -5,6 +5,7 @@ import './jump.css'
 
 type Choice = { label: string; detail: string; terms?: string; run: () => void }
 const sections = [
+  ['Match prep', 'Analysis', 'scouting report leaderboard map pool comparison'],
   ['Search rounds', 'Q', 'utility kills sequence economy'],
   ['Round filters', 'Shift Q', 'buy weapon enemy bomb'],
   ['Pattern finder', 'Analysis', 'heatmaps grenades utility'],

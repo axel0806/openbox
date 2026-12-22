@@ -49,6 +49,17 @@ export type Round = {
   Winner: number
   CT: number
 }
+export type SyncPoint = 'Start' | 'Kill' | 'Plant' | 'Utility'
+export function anchorTime(round: Round, mode: SyncPoint) {
+  if (mode === 'Start') return 0
+  return round.Events.find((e) => {
+    if (e.Kind !== mode) return false
+    if (mode !== 'Kill') return true
+    const a = round.Players.indexOf(e.Player),
+      b = round.Players.indexOf(e.Victim)
+    return a >= 0 && b >= 0 && a < round.CT !== b < round.CT
+  })?.Time
+}
 export type Match = { Map: string; Rounds: Round[]; id: string; VoiceSkipped?: number }
 export type Entry = {
   name: string

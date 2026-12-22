@@ -38,6 +38,20 @@ Times are approximate and come from the local automatic transcripts. Each link o
 - [SCL viewer guide](https://help.scl.gg/article/33-2d-demo-viewer-documentation) describes taking positions from review into practice. The local viewer offers manual position and angle copying from player and grenade snapshots. [Practice command reference](https://dknades.com/en/guides/setpos-cs2-lineups). Verify placement in a live practice session before treating these snapshots as lineup instructions.
 - Two workflow hypotheses for pilot testing are reducing time spent hunting for tools with Quick jump, and reducing outcome bias by hiding future timeline markers. Ask coaches to find a specific round and time, then predict the decision before revealing later events. Measure time, wrong turns and accidental spoilers.
 
+## Skybox EDGE comparison
+
+The [EDGE feature matrix](https://skybox.gg/edge/) groups the product into replay, analytics, reports, leaderboards, match prep, pattern finding, filtering and demo access. It does not publish an exhaustive task list or weighting. This comparison uses published workflows and the timestamped walkthrough above. There was no private Skybox account comparison.
+
+| Workflow | Openbox coverage | Remaining gap |
+|---|---|---|
+| Replay and overlays | Round timeline, multiple matches, event alignment, players, paths, utility, practice commands | Smoke disruption, full POV coverage and live CS2 accuracy need validation |
+| Match and buy filters | Both buys, weapons, side, event and location searches, shared report filters | Filters are scoped separately in replay and prep |
+| Pattern finder | Throw clusters, heatmaps and timing evidence | No comparison against a hosted pro corpus |
+| Team and player analysis | Round evidence, trading, openings, positions and local rankings | No population benchmarks, role model or global player history |
+| Reports and prep | Saved cross-map samples, baseline comparisons, player table, coaching notes and text export | No scheduled ingestion of opponent results or shared workspace |
+| Review and playbook | Playlists, in-game and attached audio, drawing, strat assignments, presentation mode | No synchronized online room or shared revisions |
+| Public and POV demo catalog | User-supplied local demos, conditional FACEIT downloads | No licensed public archive or verified broad POV support |
+
 ## Credits
 
 - Radar PNGs in `public/radars/` come from `images.zip`. The coordinate transform in `src/Radar.tsx` uses `pos_x`, `pos_y`, and `scale` from `map_data.json`, stored in `src/maps.json`. [pnxenopoulos/awpy-data release 2000952](https://github.com/pnxenopoulos/awpy-data/releases/tag/2000952)

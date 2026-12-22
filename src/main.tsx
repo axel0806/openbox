@@ -36,6 +36,8 @@ import Patterns from './Patterns'
 import Stats from './Stats'
 import {
   api,
+  anchorTime,
+  type SyncPoint,
   clamp,
   clean,
   clock,
@@ -63,6 +65,7 @@ import { init, seed } from './workspace'
 import Voice from './Voice'
 import { Embedded } from './Embedded'
 import QuickJump from './QuickJump'
+import Prep from './Prep'
 import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
 import Playlists from './Playlists'
 import { bounds, matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
@@ -77,6 +80,7 @@ import './interaction.css'
 import './review.css'
 
 const panelWidths: Record<string, number> = {
+  'Match prep': 1100,
   'Quick jump': 560,
   'Backup & restore': 650,
   'Round filters': 680,
@@ -184,12 +188,19 @@ function App() {
   const strokes = drawings[key] || [],
     allNotes = notes[m?.id] || [],
     pins = allNotes.filter((p) => p.round === n)
+  const [syncPoint, align] = useState<SyncPoint>('Start')
+  const [ghostSide, restrict] = useState('')
+  const baseline = r ? anchorTime(r, syncPoint) : undefined
   const compared = useMemo(
     () =>
       clips
         .filter((c) => overlay.includes(c.game.id + '/' + c.n) && c !== clip)
-        .map((c) => c.game.Rounds[c.n]),
-    [clips, overlay, clip],
+        .flatMap((c) => {
+          const round = c.game.Rounds[c.n]
+          const target = anchorTime(round, syncPoint)
+          return target === undefined || baseline === undefined ? [] : [{ round, offset: target - baseline }]
+        }),
+    [clips, overlay, clip, syncPoint, baseline],
   )
   const ref = useRef(false)
   function close() {
@@ -205,7 +216,8 @@ function App() {
     show(s)
     warn('')
     roster(false)
-    if (menus.includes(s) || s === 'Voice comms') refresh().catch((e) => warn(e.message))
+    if (menus.includes(s) || s === 'Voice comms' || s === 'Match prep')
+      refresh().catch((e) => warn(e.message))
   }
   function resetView() {
     setZoom(1)
@@ -372,6 +384,8 @@ function App() {
     )
   }
   function load(game: Match, j = 0, t = 0) {
+    align('Start')
+    restrict('')
     isolate('')
     setGames([game])
     change(j, t)
@@ -679,6 +693,10 @@ function App() {
             <BookOpen />
             Stratbook
           </button>
+          <button onClick={() => open('Match prep')}>
+            <Users />
+            Match prep
+          </button>
         </div>
         <div className="navright">
           <div className="analysisTools">
@@ -712,6 +730,7 @@ function App() {
             focus,
             inspect,
             compared,
+            ghostSide,
             strokes,
             color,
             pins,
@@ -1086,6 +1105,9 @@ function App() {
               }}
             />
           )}
+          {modal === 'Match prep' && (
+            <Prep lib={lib} game={m} fetchGame={fetchMatch} review={reviewPlaylist} />
+          )}
           {modal === 'Keyboard shortcuts' && (
             <div className="shortcuts">
               {[
@@ -1203,9 +1225,22 @@ function App() {
           )}
           {modal === 'Multi-view' && (
             <MultiPanel
+              syncPoint={syncPoint}
+              align={align}
+              side={ghostSide}
+              restrict={restrict}
+              current={key}
+              available={compared.length}
+              selectAll={compare}
+              jump={() => {
+                if (baseline !== undefined) {
+                  seek(Math.max(0, baseline - 3))
+                  close()
+                }
+              }}
               games={games}
               filters={filters}
-              active={showOverlays}
+              active={showOverlays.filter((k) => k !== key)}
               toggle={(k) => compare(overlay.includes(k) ? overlay.filter((x) => x !== k) : [...overlay, k])}
               done={close}
               add={() => open('Add match')}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { DatabaseBackup, Download, History, Upload, ChevronRight, HardDrive, Check } from 'lucide-react'
 import { isStroke, parseBook } from './Stratbook'
 import { decodePlaylist } from './playlist'
+import { validBoard } from './prepEngine'
 import {
   snapshot,
   inspect,
@@ -25,6 +26,11 @@ function valid(data: unknown): data is Workspace {
     if (!object(group)) return false
     if (key === 'strats') {
       parseBook(JSON.stringify(group))
+      continue
+    }
+    if (key === 'prep') {
+      if (Object.entries(group).some(([id, board]) => !/^[a-f0-9-]{36}$/.test(id) || !validBoard(board)))
+        return false
       continue
     }
     if (!['pins', 'drawings', 'playlists', 'catalog'].includes(key)) return false
@@ -76,6 +82,7 @@ const labels: Record<string, string> = {
   playlists: 'Playlists',
   strats: 'Strategies',
   catalog: 'Library entries',
+  prep: 'Match prep reports',
 }
 function count(data: Workspace, key: string) {
   const values = Object.values(data[key] ?? {})

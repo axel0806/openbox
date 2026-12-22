@@ -63,7 +63,7 @@ export function openWorkspace(filename) {
         Array.isArray(data) ||
         Object.entries(data).some(
           ([k, v]) =>
-            !['pins', 'drawings', 'playlists', 'strats', 'catalog'].includes(k) ||
+            !['pins', 'drawings', 'playlists', 'strats', 'catalog', 'prep'].includes(k) ||
             !v ||
             typeof v !== 'object' ||
             Array.isArray(v),

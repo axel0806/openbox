@@ -10,7 +10,7 @@ export type CatalogItem = {
   lastOpened?: number
 }
 export type Catalog = Record<string, CatalogItem>
-const keys = ['pins', 'drawings', 'playlists', 'strats', 'catalog']
+const keys = ['pins', 'drawings', 'playlists', 'strats', 'catalog', 'prep']
 let data: Workspace = {},
   rev = 0,
   dirty = false,

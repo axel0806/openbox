@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CloudDownload, Shield, Skull, Upload, X, Plus, Users, Filter } from 'lucide-react'
 import {
   type Round,
+  anchorTime,
+  type SyncPoint,
   type Entry,
   type Library,
   type Match,
@@ -314,6 +316,14 @@ export function FilterPanel({
   )
 }
 export function MultiPanel({
+  current,
+  syncPoint,
+  align,
+  side,
+  restrict,
+  available,
+  selectAll,
+  jump,
   games,
   filters,
   toggle,
@@ -325,17 +335,80 @@ export function MultiPanel({
   games: Match[]
   filters: Filters
   toggle: (key: string) => void
+  current: string
+  syncPoint: SyncPoint
+  align: (mode: SyncPoint) => void
+  side: string
+  restrict: (side: string) => void
+  available: number
+  selectAll: (keys: string[]) => void
+  jump: () => void
   active: string[]
   add: () => void
   done: () => void
   remove: (id: string) => void
 }) {
+  const candidates = games.flatMap((m) => m.Rounds.map((r, j) => ({ r, key: m.id + '/' + j })))
+  const reference = candidates.find((c) => c.key === current)!.r
   return (
     <div className="stack">
       <p>
-        Overlay player positions at the same elapsed time on {mapName(games[0].Map)}. Round filters apply
-        across all selected matches.
+        Compare {mapName(games[0].Map)} rounds against the current round. Overlays disappear outside their
+        recorded time.
       </p>
+      <label className="setting">
+        Synchronize at
+        <select value={syncPoint} onChange={(e) => align(e.target.value as SyncPoint)}>
+          {Object.entries({
+            Start: 'Round start',
+            Kill: 'First enemy kill',
+            Plant: 'Bomb plant',
+            Utility: 'First throw',
+          }).map(([v, label]) => (
+            <option key={v} value={v} disabled={anchorTime(reference, v as SyncPoint) === undefined}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="setting">
+        Overlay players
+        <select value={side} onChange={(e) => restrict(e.target.value)}>
+          <option value="">Both sides</option>
+          <option value="CT">CT only</option>
+          <option value="T">T only</option>
+        </select>
+      </label>
+      <div className="actions">
+        <button
+          className="btn"
+          onClick={() =>
+            selectAll(
+              candidates
+                .filter(
+                  (c) =>
+                    c.key !== current && matches(c.r, filters) && anchorTime(c.r, syncPoint) !== undefined,
+                )
+                .map((c) => c.key),
+            )
+          }
+        >
+          All eligible
+        </button>
+        <button className="btn" onClick={() => selectAll([])}>
+          Clear
+        </button>
+        {syncPoint !== 'Start' && (
+          <button className="btn" disabled={!available} onClick={jump}>
+            Jump to −3s
+          </button>
+        )}
+      </div>
+      {anchorTime(reference, syncPoint) === undefined ? (
+        <p>Current round lacks this event. Choose another sync point.</p>
+      ) : (
+        available < active.length && <p>{active.length - available} selected rounds lack this event.</p>
+      )}
       {games.map((m, i) => (
         <div key={m.id}>
           <div className="row">
@@ -351,7 +424,12 @@ export function MultiPanel({
               <button
                 key={j}
                 className={active.includes(m.id + '/' + j) ? 'on' : ''}
-                disabled={!matches(r, filters)}
+                title={current === m.id + '/' + j ? 'Current round' : 'Round ' + (j + 1)}
+                disabled={
+                  !matches(r, filters) ||
+                  current === m.id + '/' + j ||
+                  (!active.includes(m.id + '/' + j) && anchorTime(r, syncPoint) === undefined)
+                }
                 onClick={() => toggle(m.id + '/' + j)}
               >
                 {j + 1}
@@ -366,7 +444,7 @@ export function MultiPanel({
           Add match
         </button>
         <button className="btn primary" onClick={done}>
-          View {active.length} overlays
+          View {available} overlays
         </button>
       </div>
     </div>

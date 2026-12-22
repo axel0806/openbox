@@ -89,6 +89,14 @@ The local parser stores compressed voice packets and roster IDs in the v5 demo c
 
 ### Scout an opponent
 
+Open **Match prep** and select the team to study in the current demo. Add other library demos across maps. Openbox suggests a team when the initial lineups share at least three players or there is a matching team name. Check each selection before using the report. The side is identified by its starting roster and can change at halftime. Rounds without a clear match or known winner are excluded. Steam IDs are preferred, with names for older recordings.
+
+Mark earlier demos **Comparison group** to compare them with the main group. Map, side and both buy filters apply to both groups. The report shows the eligible sample for each measure. Click **Yes**, **No** or a comparison rate for round evidence. **Review** opens a queue for one map at a time. Map pool, Players and Positions describe the main sample. Positions use the first frame at or after 12 seconds and require a living player with a named location.
+
+Use **Save report** once to keep the selection, filters and game plan. Further edits to that report save automatically. Workspace backups include saved reports. **Export brief** writes a text report with player names, demo filenames, notes and round references. Review private information before sharing. The brief does not include recordings.
+
+In **Multi-view**, align overlays to round start, first enemy kill, bomb plant or first grenade throw. Use **All eligible** to select filtered rounds with that event, select CT or T to isolate one side in the overlay, and choose **Jump to −3s** for a lead-in. Overlays disappear outside their time range. The primary round keeps its original clock.
+
 In **Filters**, combine starting AWP counts, plant site, opening duel and numbers alive. Counts are checked together at the first sample on or after the selected time, opening duel or plant. Leave the time at **Any** to look throughout the round. All conditions apply from the same side's perspective.
 
 In **Statistics → Tendencies**, select the opponent and side. The report counts opening positions at 12 seconds, site choices by buy and early Mid visits, responses to the first death, and throws before plants. Each observation shows its denominator and links to the matching rounds. Turn off **Repeated findings only** to see single occurrences. These summaries describe the selected demos and can be unreliable with small samples.

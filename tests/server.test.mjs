@@ -258,7 +258,7 @@ test('workspace keeps recovery points and refuses stale writes', async () => {
       headers: uploadHeaders,
       body: Buffer.from(JSON.stringify({ rev, data })),
     })
-  const first = { pins: { example: [{ text: 'A hit' }] } }
+  const first = { pins: { example: [{ text: 'A hit' }] }, prep: {} }
   const { rev } = json(await save(0, first))
   json(await save(rev, { pins: {} }))
   assert.match(json(await save(rev, first), 400).error, /Another tab/)

@@ -114,6 +114,7 @@ export function Radar({
   focus,
   inspect,
   compared,
+  ghostSide,
   strokes,
   draw,
   color,
@@ -137,7 +138,8 @@ export function Radar({
   select: (i: number) => void
   focus: Moment | null
   inspect: (e: Moment) => void
-  compared: Round[]
+  compared: { round: Round; offset: number }[]
+  ghostSide: string
   strokes: Stroke[]
   draw: (s: Stroke) => void
   color: string
@@ -237,9 +239,9 @@ export function Radar({
     () =>
       !solo || (!layers.trails && selected < 0)
         ? []
-        : compared.flatMap((round, j) => {
+        : compared.flatMap(({ round }, j) => {
             const slot = round.Players.indexOf(solo)
-            if (slot < 0) return []
+            if (slot < 0 || (ghostSide && ghostSide !== (slot < round.CT ? 'CT' : 'T'))) return []
             const points = round.Frames.filter((snap, k) => k % 4 === 0 && snap.P[slot]?.HP > 0)
               .map((snap) => xy([snap.P[slot].X, snap.P[slot].Y]))
               .join(' ')
@@ -255,7 +257,7 @@ export function Radar({
               />,
             ]
           }),
-    [solo, compared, selected, layers.trails, map],
+    [solo, compared, selected, layers.trails, map, ghostSide],
   )
   const throws = r.Events.filter(
     (e) =>
@@ -329,26 +331,31 @@ export function Radar({
                 ),
             )}
           {soloPaths}
-          {compared.map((o, j) =>
-            frame(o, Math.min(time, o.Duration)).P.map((p, i) => {
-              if (solo && o.Players[i] !== solo) return null
-              const [x, y] = xy([p.X, p.Y])
-              return (
-                p.HP > 0 && (
-                  <circle
-                    key={j + '-' + i}
-                    cx={x}
-                    cy={y}
-                    r={11}
-                    fill={i < o.CT ? ct : tt}
-                    stroke="white"
-                    opacity=".48"
-                  >
-                    <title>{o.Players[i]}</title>
-                  </circle>
+          {compared.map(
+            ({ round: o, offset }, j) =>
+              time + offset >= 0 &&
+              time + offset <= o.Duration &&
+              frame(o, time + offset).P.map((p, i) => {
+                if (ghostSide && ghostSide !== (i < o.CT ? 'CT' : 'T')) return null
+                if (solo && o.Players[i] !== solo) return null
+                const [x, y] = xy([p.X, p.Y])
+                return (
+                  p.HP > 0 && (
+                    <circle
+                      className="ghost-player"
+                      key={j + '-' + i}
+                      cx={x}
+                      cy={y}
+                      r={11}
+                      fill={i < o.CT ? ct : tt}
+                      stroke="white"
+                      opacity=".48"
+                    >
+                      <title>{o.Players[i]}</title>
+                    </circle>
+                  )
                 )
-              )
-            }),
+              }),
           )}
           {throws.map((e, i) => (
             <polyline

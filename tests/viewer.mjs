@@ -12,6 +12,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_E
 try {
   const page = await browser.newPage({ viewport: wide, serviceWorkers: 'block' })
   let withVoice = false
+  const second = 'a'.repeat(20)
   page.setDefaultTimeout(5000)
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
@@ -32,12 +33,19 @@ try {
     } else if (request.method() === 'GET' && pathname === '/api/library') {
       await route.fulfill({
         json: {
-          demos: [{ id: 'example', name: 'North vs Apex · Mirage', source: 'Example', cached: true }],
+          demos: [
+            { id: 'example', name: 'North vs Apex · Mirage', source: 'Example', cached: true },
+            ...(withVoice ? [{ id: second, name: 'Second demo', source: 'Imported', cached: true }] : []),
+          ],
           recordings: [],
           plugin: false,
           sync: { configured: false, status: '' },
         },
       })
+    } else if (pathname === '/api/demo' && searchParams.get('id') === second) {
+      const demo = await (await route.fetch({ url: url + '/api/demo?id=example' })).json()
+      demo.Map = 'de_inferno'
+      await route.fulfill({ json: demo })
     } else if (
       request.method() === 'GET' &&
       pathname === '/api/demo' &&
@@ -201,6 +209,17 @@ try {
   await search.fill('opening kills')
   await action('Overlay 8').click()
   await action('Multi · 8').waitFor()
+  await action('Multi · 8').click()
+  await page.getByLabel('Synchronize at').selectOption('Kill')
+  await page.getByLabel('Overlay players').selectOption('CT')
+  await action('All eligible').click()
+  await action('Jump to −3s').click()
+  assert.ok((await page.locator('.ghost-player').count()) > 0)
+  assert.ok((await page.locator('.ghost-player').count()) <= 40)
+  await action('Multi · 8').click()
+  await page.getByLabel('Synchronize at').selectOption('Start')
+  await page.getByLabel('Overlay players').selectOption('')
+  await action('View 8 overlays').click()
   assert.equal(await round.innerText(), '6')
   await page.locator('.roster.left .player').first().click()
   await page.getByTitle('Isolate player').click()
@@ -405,6 +424,28 @@ try {
   await action('Voice comms').click()
   await action('Turn off').click()
   await page.keyboard.press('Escape')
+  await action('Match prep').click()
+  await page.getByLabel('Add demo to report').selectOption(second)
+  await page.getByTitle('Add selected demo').click()
+  await page.getByText(/18 main rounds/).waitFor()
+  await page.getByLabel('Comparison group').nth(1).check()
+  await page.getByText(/9 comparison rounds/).waitFor()
+  await page.getByLabel('Game plan').fill('Review opener')
+  await action('Save report').click()
+  await action('Players').click()
+  assert.equal(await page.locator('.prep tbody tr').count(), 5)
+  await action('Map pool').click()
+  await page.locator('.prep-split').first().click()
+  await page.locator('.prep-split.evidence').first().click()
+  await exit.click()
+  await page.reload()
+  await action('Match prep').click()
+  await page.getByLabel('Saved reports').selectOption({ index: 1 })
+  await page.getByText(/9 comparison rounds/).waitFor()
+  assert.equal(await page.getByLabel('Game plan').inputValue(), 'Review opener')
+  const exported = page.waitForEvent('download')
+  await action('Export brief').click()
+  assert.match((await exported).suggestedFilename(), /\.txt$/)
 } catch (error) {
   if (errors.length) console.error('Browser errors:', errors)
   throw error
