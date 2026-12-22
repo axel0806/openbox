@@ -1,4 +1,5 @@
 import { Collection } from './Library'
+import { defaults, grenadeTypes, type Visibility } from './overlays'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CloudDownload, Skull, Upload, X, Plus, Users, Filter } from 'lucide-react'
 import {
@@ -267,7 +268,24 @@ export function FilterPanel({
   initial: Filters
   apply: (f: Filters) => void
 }) {
-  const [form, set] = useState(initial)
+  const [history, update] = useState({ forms: [initial], index: 0 })
+  const form = history.forms[history.index]
+  function set(next: Filters) {
+    const forms = [...history.forms.slice(0, history.index + 1), next].slice(-60)
+    update({ forms, index: forms.length - 1 })
+  }
+  function step(delta: number) {
+    update((h) => ({ ...h, index: Math.max(0, Math.min(h.index + delta, h.forms.length - 1)) }))
+  }
+  useEffect(() => {
+    function handle(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || !['z', 'y'].includes(e.key.toLowerCase())) return
+      e.preventDefault()
+      step(e.shiftKey || e.key.toLowerCase() === 'y' ? 1 : -1)
+    }
+    document.addEventListener('keydown', handle)
+    return () => document.removeEventListener('keydown', handle)
+  }, [])
   const all = games.flatMap((m) => m.Rounds)
   const options = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort()
   const buys = ['Pistol', 'Eco', 'Force buy', 'Half buy', 'Full buy']
@@ -280,8 +298,8 @@ export function FilterPanel({
     ['gun', 'Weapon', options(all.flatMap((r) => r.Frames[0].P.map((p) => p.Gun)))],
     ['result', 'Round result', ['Win', 'Loss']],
     ['opening', 'Opening duel', ['Won', 'Lost']],
-    ['awps', 'Team AWPs', ['0', '1', '2+']],
-    ['enemyAwps', 'Enemy AWPs', ['0', '1', '2+']],
+    ['awps', 'Team AWPs', ['0', '1', '2+', '2', '3', '4', '5']],
+    ['enemyAwps', 'Enemy AWPs', ['0', '1', '2+', '2', '3', '4', '5']],
     ['site', 'Bomb plant', ['A', 'B', 'No plant']],
     ['checkpoint', 'Count players at', ['First duel', 'Plant', '15s', '30s', '45s', '60s', '90s']],
     ['alive', 'Team alive', ['1', '2', '3', '4', '5']],
@@ -289,23 +307,56 @@ export function FilterPanel({
     ['advantage', 'Player advantage', ['Ahead', 'Even', 'Behind']],
   ]
   const count = all.filter((r) => matches(r, form)).length
+  const [preview, previewField] = useState<keyof Filters>()
+  function countFor(id: keyof Filters, value: string) {
+    const next = { ...form, [id]: value }
+    return all.filter((r) => matches(r, next)).length
+  }
   return (
     <div className="stack">
       <div className="fields advancedFilters">
         {fields.map(([id, label, values]) => (
           <label key={id}>
             {label}
-            <select value={form[id]} onChange={(e) => set({ ...form, [id]: e.target.value })}>
+            <select
+              aria-label={label}
+              onFocus={() => previewField(id)}
+              onBlur={() => previewField(undefined)}
+              value={form[id]}
+              onChange={(e) => set({ ...form, [id]: e.target.value })}
+            >
               <option value="">Any</option>
-              {values.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
+              {values.map((v) => {
+                const total = preview === id ? countFor(id, v) : undefined
+                return (
+                  <option key={v} value={v}>
+                    {v}
+                    {total === undefined ? '' : total === 0 ? ' · No rounds' : ' · ' + total}
+                  </option>
+                )
+              })}
             </select>
           </label>
         ))}
       </div>
       <p>Equipment at freeze end · Eco under $6k, force under $13k, half under $20k, full from $20k.</p>
       <div className="actions">
+        <button
+          className="btn"
+          disabled={!history.index}
+          title="Undo filter (Ctrl+Z)"
+          onClick={() => step(-1)}
+        >
+          Undo
+        </button>
+        <button
+          className="btn"
+          disabled={history.index === history.forms.length - 1}
+          title="Redo filter (Ctrl+Shift+Z)"
+          onClick={() => step(1)}
+        >
+          Redo
+        </button>
         <button className="btn" onClick={() => set(clean)}>
           Reset
         </button>
@@ -318,6 +369,10 @@ export function FilterPanel({
   )
 }
 export function MultiPanel({
+  visibility,
+  setVisibility,
+  utility,
+  clearSolo,
   current,
   syncPoint,
   align,
@@ -334,6 +389,10 @@ export function MultiPanel({
   done,
   remove,
 }: {
+  visibility: Visibility
+  setVisibility: (v: Visibility) => void
+  utility: boolean
+  clearSolo: () => void
   games: Match[]
   filters: Filters
   toggle: (key: string) => void
@@ -352,11 +411,23 @@ export function MultiPanel({
 }) {
   const candidates = games.flatMap((m) => m.Rounds.map((r, j) => ({ r, key: m.id + '/' + j })))
   const reference = candidates.find((c) => c.key === current)!.r
+  const names = [
+    ...new Set(candidates.filter((c) => active.includes(c.key)).flatMap((c) => c.r.Players)),
+  ].sort()
+  function toggleChoice(key: 'players' | 'grenades', value: string) {
+    if (key === 'players') clearSolo()
+    const list = visibility[key]
+    setVisibility({
+      ...visibility,
+      [key]: list.includes(value) ? list.filter((v) => v !== value) : [...list, value],
+    })
+  }
   return (
     <div className="stack">
       <p>
         Compare {mapName(games[0].Map)} rounds against the current round. Overlays disappear outside their
-        recorded time.
+        recorded time. Ctrl-drag on the radar to select visible overlay players or grenades. Hold Shift as
+        well to add rounds.
       </p>
       <label className="setting">
         Synchronize at
@@ -381,6 +452,61 @@ export function MultiPanel({
           <option value="T">T only</option>
         </select>
       </label>
+      <details className="multi-choices">
+        <summary>
+          Overlay details ·{' '}
+          {visibility.dots
+            ? visibility.players.length
+              ? visibility.players.length + ' players'
+              : 'All players'
+            : 'Players hidden'}{' '}
+          · {utility ? visibility.grenades.length + ' grenade types' : 'Utility hidden'}
+        </summary>
+        <div>
+          <label>
+            <input
+              type="checkbox"
+              checked={visibility.dots}
+              onChange={() => setVisibility({ ...visibility, dots: !visibility.dots })}
+            />
+            Player dots
+          </label>
+          {grenadeTypes.map((v) => (
+            <label key={v}>
+              <input
+                type="checkbox"
+                disabled={!utility}
+                checked={utility && visibility.grenades.includes(v)}
+                onChange={() => toggleChoice('grenades', v)}
+              />
+              {v}
+            </label>
+          ))}
+        </div>
+        {!utility && <p>Enable utility in Map layers to compare throws.</p>}
+        <p>Limit dots and throws to specific players. Leave everyone unchecked to include all.</p>
+        <div>
+          {[...new Set([...names, ...visibility.players])].map((v) => (
+            <label key={v}>
+              <input
+                type="checkbox"
+                checked={visibility.players.includes(v)}
+                onChange={() => toggleChoice('players', v)}
+              />
+              {v}
+            </label>
+          ))}
+        </div>
+        <button
+          className="btn"
+          onClick={() => {
+            setVisibility(defaults)
+            clearSolo()
+          }}
+        >
+          Reset overlay details
+        </button>
+      </details>
       <div className="actions">
         <button
           className="btn"

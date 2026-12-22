@@ -59,7 +59,7 @@ export type ReviewItem = {
 export const tradeSeconds = 5
 export const buyTypes = ['Pistol', 'Eco', 'Force buy', 'Half buy', 'Full buy', 'Unknown']
 
-function utilityType(weapon: string) {
+export function utilityType(weapon: string) {
   const key = weapon.toLowerCase().replace(/[^a-z0-9]/g, '')
   if (key.includes('smoke')) return 'Smoke'
   if (key.includes('flash')) return 'Flash'

@@ -9,8 +9,7 @@
 .pf {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  --inset: #141415;
-  --dim: #a7a7a8;
+  --dim: var(--muted);
   --accent-bg: #eeeeef12;
   color-scheme: dark;
 }
@@ -19,7 +18,7 @@
   min-width: 0;
   max-width: 100%;
   height: 32px;
-  border: 1px solid #39393a;
+  border: 1px solid var(--input-line);
   background: var(--inset);
   color: var(--text);
   font: inherit;
@@ -52,7 +51,7 @@
   font-weight: 550;
 }
 :is(.round-search-modes, .pf-tabs, .pf-heat-modes, .st-segment) button[aria-pressed='true'] {
-  background: #303031;
+  background: var(--action);
   color: var(--accent);
 }
 .round-search-actions,
@@ -66,7 +65,7 @@
 .round-search-actions button,
 .pf-detail-actions button,
 .st-action {
-  background: #2b2b2c;
+  background: var(--action);
   border-radius: 6px;
   height: 32px;
   padding: 0 12px;
@@ -103,7 +102,7 @@
   background: #ffffff09;
 }
 .analysisTools svg {
-  color: #b1b1b2;
+  color: var(--muted);
 }
 .analysisTools button:hover svg {
   color: inherit;
@@ -115,7 +114,7 @@
   height: 11px;
   transform: translateX(-50%) rotate(45deg);
   background: #ffffff;
-  border: 2px solid #29292a;
+  border: 2px solid var(--line);
   z-index: 3;
 }
 .reviewHit:hover {

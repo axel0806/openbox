@@ -1,0 +1,73 @@
+.multi-choices summary {
+  cursor: pointer;
+  color: #d5d5d8;
+  font-size: 13px;
+}
+.multi-choices > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 12px 0;
+  max-height: 130px;
+  overflow: auto;
+}
+.multi-choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.multi-choices input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  accent-color: #eee;
+}
+.area-review {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: #111111f5;
+  color: #eee;
+  border: 1px solid #444;
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 12;
+  cursor: default;
+}
+.area-review button {
+  color: #d8d8dc;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+.area-review button:hover {
+  background: var(--action-hover);
+}
+.util-clock {
+  position: absolute;
+  top: 100%;
+  background: #0a0a0adf;
+  color: white;
+  padding: 1px 3px;
+  font-size: 10px;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.hp-loss {
+  position: absolute;
+  bottom: 100%;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #0a0a0ae0;
+  color: #fca5a5;
+  font:
+    600 11px 'Inter Variable',
+    sans-serif;
+  pointer-events: none;
+}

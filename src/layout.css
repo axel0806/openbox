@@ -10,7 +10,7 @@
 .busy {
   position: fixed;
   inset: 0;
-  background: #06060799;
+  background: #00000099;
   z-index: 20;
   backdrop-filter: blur(4px);
   padding: 16px;
@@ -19,10 +19,10 @@
   max-width: 100%;
   max-height: calc(100dvh - 32px);
   overflow: auto;
-  border: 1px solid #3a3a3b;
+  border: 1px solid var(--input-line);
   border-radius: 14px;
   padding: 20px;
-  background: #1b1b1c;
+  background: var(--panel);
   box-shadow: 0 12px 70px #0008;
 }
 .dialog > header {
@@ -48,8 +48,8 @@ h2 {
 .stack code,
 .search {
   border-radius: 7px;
-  border: 1px solid #3d3d3e;
-  background: #131314;
+  border: 1px solid var(--input-line);
+  background: var(--inset);
   padding: 10px;
   width: 100%;
 }
@@ -111,7 +111,7 @@ h2 {
   border: 1px dashed #4e4e4f;
   border-radius: 10px;
   cursor: pointer;
-  background: #171718;
+  background: var(--panel);
 }
 .drop:hover {
   border-color: var(--accent);
@@ -123,7 +123,7 @@ h2 {
 }
 .drop span {
   font-size: 12px;
-  color: #acacad;
+  color: var(--muted);
 }
 .search,
 .stack summary,
@@ -229,7 +229,7 @@ h2 {
   left: 50%;
   transform: translateX(-50%);
   padding: 15px;
-  background: #282829;
+  background: var(--raised);
   color: #ffcdc6;
   border: 1px solid #724634;
   border-radius: 8px;
@@ -370,7 +370,7 @@ h2 {
     top: 61px;
     transform: none;
     width: min(237px, 47vw);
-    background: #1c1c1d;
+    background: var(--panel);
     z-index: 10;
   }
   .mobileTeams .roster,

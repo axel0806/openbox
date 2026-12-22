@@ -54,7 +54,7 @@
 .round-search-criteria span {
   border-radius: 5px;
   padding: 5px 8px;
-  background: #2b2b2c;
+  background: var(--action);
   color: #d0d0d1;
 }
 .round-search-criteria span {

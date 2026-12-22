@@ -22,6 +22,8 @@ Times are approximate and come from the local automatic transcripts. Each link o
 
 ## Openbox today
 
+- The [SCL viewer guide](https://help.scl.gg/article/33-2d-demo-viewer-documentation) describes selecting overlay rounds by area and reusing grenade lineups. Openbox now supports both locally. Synchronized utility markers use recorded positions, while smoke and fire expiry are estimated. Replay and player report filters have separate scopes.
+
 - One desktop web interface connects the demo library, radar, and event timeline. Select a player to inspect their equipment and highlight their path alongside the other players' paths. Select a grenade to inspect its throw and landing, or reopen a comment at its pinned map position and time.
 - Multi-view overlays rounds from demos on the same map. Round filters combine team, side, own buy, opponent buy, result, player, and starting weapon.
 - Drawings and notes can be saved as local stratbook entries with JSON import and export. The viewer can align attached audio or WAVs recorded by the optional TeamSpeak 3 plugin. Open in CS2 hands the current demo and tick to the game.

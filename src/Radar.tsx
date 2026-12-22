@@ -1,3 +1,5 @@
+import { expiry, flight, inBox, sampleOverlays, type Visibility, type Overlay } from './overlays'
+import './multi.css'
 import { useRef, useState, useMemo, useEffect, useLayoutEffect, type PointerEvent } from 'react'
 import { MessageSquare, Skull, Flame, Sun, Cloud, Bomb } from 'lucide-react'
 import maps from './maps.json'
@@ -31,6 +33,8 @@ function movement(round: Round, slot: number, project: (p: Vec) => Vec) {
 export type Layers = {
   names: boolean
   utility: boolean
+  timers: boolean
+  damage: boolean
   trails: boolean
   pins: boolean
   lower: boolean
@@ -116,6 +120,8 @@ export function Radar({
   select,
   focus,
   inspect,
+  visibility,
+  reviewArea,
   compared,
   ghostSide,
   strokes,
@@ -141,7 +147,9 @@ export function Radar({
   select: (i: number) => void
   focus: Moment | null
   inspect: (e: Moment) => void
-  compared: { round: Round; offset: number }[]
+  visibility: Visibility
+  reviewArea: (hits: { index: number; time: number }[]) => void
+  compared: Overlay[]
   ghostSide: string
   strokes: Stroke[]
   draw: (s: Stroke) => void
@@ -226,6 +234,29 @@ export function Radar({
       clamp(((e.clientY - box.y) / box.height) * 1024, 1024),
     ]
   }
+  const [box, setBox] = useState<{ a: Vec; b: Vec; add: boolean } | null>(null)
+  const [subset, choose] = useState<number[] | null>(null)
+  const samples = useMemo(
+    () => sampleOverlays(compared, time, ghostSide, solo, visibility, layers.utility),
+    [compared, time, ghostSide, solo, visibility, layers.utility],
+  )
+  useEffect(() => {
+    choose(null)
+  }, [samples])
+  function capture(e: PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest('.area-review')) return
+    if (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.metaKey) && compared.length)) {
+      e.preventDefault()
+      e.stopPropagation()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      if (e.button === 1) start.current = [e.clientX - pan[0], e.clientY - pan[1]]
+      else {
+        pause()
+        const a = point(e)
+        setBox({ a, b: a, add: e.shiftKey })
+      }
+    }
+  }
   function down(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return
     if (tool === 'pin') {
@@ -241,6 +272,10 @@ export function Radar({
     setDraft({ kind: tool, color, points: [point(e)] })
   }
   function move(e: PointerEvent) {
+    if (box) {
+      setBox({ ...box, b: point(e) })
+      return
+    }
     if (start.current) setPan([e.clientX - start.current[0], e.clientY - start.current[1]])
     if (draft)
       setDraft({
@@ -279,41 +314,68 @@ export function Radar({
       e.Kind === 'Utility' &&
       (!solo || e.Player === solo) &&
       e.Path?.length &&
-      (e === focus ||
-        (layers.utility &&
-          time >= e.Time &&
-          time <
-            Math.max(e.Land, e.Time + 0.5) +
-              (/Smoke/.test(e.Weapon) ? 18 : /Molotov|Incendiary/.test(e.Weapon) ? 7 : 1))),
+      (e === focus || (layers.utility && time >= e.Time && time < expiry(e))),
   )
   const interactive = tool === 'pan'
+  const recent = layers.damage && time > 0 ? frame(r, Math.max(time - 0.8, 0)).P : []
   return (
     <div
       className={'surface ' + tool}
+      onPointerDownCapture={capture}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        if (box) {
+          const ids = inBox(samples, box.a, point(e), xy)
+          choose(box.add ? [...new Set([...(subset ?? []), ...ids])] : ids)
+          setBox(null)
+        }
         start.current = null
         if (draft && draft.points.length > 1) draw(draft)
         setDraft(null)
       }}
       onPointerCancel={() => {
+        setBox(null)
         start.current = null
         setDraft(null)
       }}
       onWheel={(e) => {
-        if (!ref.current || start.current || draft) return
+        if (!ref.current || start.current || draft || box) return
         const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 600 : 1)
         const next = clamp(zoom * Math.exp(-Math.max(-160, Math.min(160, delta)) * 0.0014), 3, 0.65)
         if (next === zoom) return
-        const box = ref.current.getBoundingClientRect()
+        const rect = ref.current.getBoundingClientRect()
         wheelAnchor.current = [
-          (e.clientX - box.left - box.width / 2) / zoom,
-          (e.clientY - box.top - box.height / 2) / zoom,
+          (e.clientX - rect.left - rect.width / 2) / zoom,
+          (e.clientY - rect.top - rect.height / 2) / zoom,
         ]
         setZoom(next)
       }}
     >
+      {subset && samples.length > 0 && (
+        <div className="area-review" onPointerDown={(e) => e.stopPropagation()}>
+          <b>
+            {subset.length} / {samples.length} overlays ({Math.round((100 * subset.length) / samples.length)}
+            %)
+          </b>
+          <button
+            onClick={() => choose(samples.filter((s) => !subset.includes(s.index)).map((s) => s.index))}
+          >
+            Invert
+          </button>
+          <button
+            disabled={!subset.length}
+            onClick={() =>
+              reviewArea(
+                samples.filter((s) => subset.includes(s.index)).map(({ index, time }) => ({ index, time })),
+              )
+            }
+          >
+            Replay selection
+          </button>
+          <button onClick={() => choose(null)}>Clear selection</button>
+        </div>
+      )}
       <div
         className={'radar ' + (map === 'de_mirage' ? 'mirage' : '')}
         ref={ref}
@@ -358,31 +420,69 @@ export function Radar({
                 ),
             )}
           {soloPaths}
-          {compared.map(
-            ({ round: o, offset }, j) =>
-              time + offset >= 0 &&
-              time + offset <= o.Duration &&
-              frame(o, time + offset).P.map((p, i) => {
-                if (ghostSide && ghostSide !== (i < o.CT ? 'CT' : 'T')) return null
-                if (solo && o.Players[i] !== solo) return null
-                const [x, y] = xy([p.X, p.Y])
+          {samples.map((s) => (
+            <g key={s.index} opacity={subset && !subset.includes(s.index) ? 0.09 : 1}>
+              {s.players.map(({ point, ct: blue, name }, i) => {
+                const [x, y] = xy(point)
                 return (
-                  p.HP > 0 && (
-                    <circle
-                      className="ghost-player"
-                      key={j + '-' + i}
-                      cx={x}
-                      cy={y}
-                      r={11}
-                      fill={i < o.CT ? ct : tt}
-                      stroke="white"
-                      opacity=".48"
-                    >
-                      <title>{o.Players[i]}</title>
-                    </circle>
-                  )
+                  <circle
+                    key={i}
+                    className="ghost-player"
+                    cx={x}
+                    cy={y}
+                    r={11}
+                    fill={blue ? ct : tt}
+                    stroke="white"
+                    opacity=".48"
+                  >
+                    <title>
+                      R{s.number} {name}
+                    </title>
+                  </circle>
                 )
-              }),
+              })}
+              {s.throws.map(({ point, ct: blue, event }, i) => {
+                const [x, y] = xy(point),
+                  Icon = utilityIcon(event.Weapon)
+                const landed = s.time >= event.Land
+                return (
+                  <g
+                    className="ghost-utility"
+                    key={'u' + i}
+                    transform={'translate(' + x + ' ' + y + ')'}
+                    color={blue ? ct : tt}
+                    opacity=".82"
+                  >
+                    <title>
+                      R{s.number} {event.Player} {event.Weapon}
+                    </title>
+                    {landed && (Icon === Cloud || Icon === Flame) && (
+                      <circle
+                        r="30"
+                        fill="currentColor"
+                        fillOpacity=".14"
+                        stroke="currentColor"
+                        strokeDasharray="4 5"
+                      />
+                    )}
+                    <circle r="12" fill="#121214" stroke="currentColor" />
+                    <Icon x={-8} y={-8} size={16} />
+                  </g>
+                )
+              })}
+            </g>
+          ))}
+          {box && (
+            <rect
+              x={Math.min(box.a[0], box.b[0])}
+              y={Math.min(box.a[1], box.b[1])}
+              width={Math.abs(box.a[0] - box.b[0])}
+              height={Math.abs(box.a[1] - box.b[1])}
+              fill="#ffffff1a"
+              stroke="white"
+              strokeWidth="2"
+              strokeDasharray="6 4"
+            />
           )}
           {throws.map((e, i) => {
             const fade = e !== focus && /Smoke/.test(e.Weapon) ? clamp((e.Land + 0.8 - time) / 0.5, 1) : 1
@@ -406,23 +506,8 @@ export function Radar({
           {draft && <Drawing s={draft} />}
         </svg>
         {throws.map((e, i) => {
-          const path = e.Path!.map(xy),
-            progress = clamp((time - e.Time) / Math.max(0.1, e.Land - e.Time), 1)
-          let loc = progress * (path.length - 1)
-          if (e.Samples) {
-            const samples = e.Samples,
-              k = samples.findIndex((t) => t > time)
-            loc =
-              k < 0
-                ? path.length - 1
-                : k === 0
-                  ? 0
-                  : k - 1 + (time - samples[k - 1]) / (samples[k] - samples[k - 1])
-          }
-          const a = path[Math.floor(loc)],
-            b = path[Math.ceil(loc)]
-          const p: Vec =
-            focus === e ? path.at(-1)! : [a[0] + (b[0] - a[0]) * (loc % 1), a[1] + (b[1] - a[1]) * (loc % 1)]
+          const p = xy(focus === e ? e.Path!.at(-1)! : flight(e, time))
+          const progress = time >= e.Land ? 1 : 0
           const Icon = utilityIcon(e.Weapon)
           return (
             <button
@@ -430,7 +515,7 @@ export function Radar({
               className={
                 'util ' +
                 (focus === e ? 'focused ' : '') +
-                (progress === 1 && Icon === Cloud ? 'smoke' : Icon === Flame ? 'fire' : '')
+                (progress === 1 && Icon === Cloud ? 'smoke' : progress === 1 && Icon === Flame ? 'fire' : '')
               }
               style={{ ...style(p), pointerEvents: interactive ? 'auto' : 'none' }}
               title={e.Player + ' · ' + e.Weapon}
@@ -438,6 +523,11 @@ export function Radar({
               onClick={() => inspect(e)}
             >
               <Icon size={13} />
+              {layers.timers && progress === 1 && time < expiry(e) && (Icon === Cloud || Icon === Flame) && (
+                <small className="util-clock" title="Estimated seconds remaining">
+                  ~{Math.ceil(expiry(e) - time)}s
+                </small>
+              )}
             </button>
           )
         })}
@@ -476,6 +566,7 @@ export function Radar({
                   {r.Players[i]}
                 </span>
               )}
+              {recent[i]?.HP > p.HP && <small className="hp-loss">−{recent[i].HP - p.HP}</small>}
             </button>
           )
         })}

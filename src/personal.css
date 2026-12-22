@@ -3,13 +3,14 @@
   flex: 1.55;
 }
 .personal .prep-scroll {
-  height: clamp(245px, 100vh - 390px, 430px);
+  height: clamp(212px, 100vh - 432px, 430px);
 }
+.personal-equipment {margin-top:8px}
 .personal-kpis {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  background: #121213;
-  border: 1px solid #303032;
+  background: var(--inset);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 14px 0;
   margin: 10px 0 16px;
@@ -20,7 +21,7 @@
   padding: 0 16px;
 }
 .personal-kpis div + div {
-  border-left: 1px solid #303032;
+  border-left: 1px solid var(--line);
 }
 .personal-kpis strong {
   font-size: 21px;
@@ -36,14 +37,14 @@
   display: flex;
   justify-content: start;
   padding: 13px 15px;
-  border: 1px solid #343436;
-  background: #171718;
+  border: 1px solid var(--line);
+  background: var(--panel);
   border-radius: 7px;
   gap: 14px;
   text-align: left;
 }
 .personal-grid button:hover:enabled {
-  background: #242426;
+  background: var(--raised);
   border-color: #525256;
 }
 .personal-grid button b {
@@ -53,7 +54,7 @@
 }
 .personal-grid button small {
   display: block;
-  color: #a6a6a9;
+  color: var(--muted);
   margin-top: 3px;
 }
 .personal-grid button svg {
@@ -91,15 +92,15 @@
   gap: 4px;
   width: 40px;
   padding: 6px 0;
-  background: #222224;
+  background: var(--raised);
   border: 1px solid transparent;
   border-radius: 4px;
   color: #efeff0;
   font-variant-numeric: tabular-nums;
 }
 .personal-rounds button:is(:hover, :focus-visible) {
-  border-color: #ababaf;
-  background: #333336;
+  border-color: var(--muted);
+  background: var(--action-hover);
 }
 .personal-rounds :is(small, span) {
   color: #bebec4;

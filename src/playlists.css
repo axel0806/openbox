@@ -1,7 +1,6 @@
 .pl {
   font-size: 12px;
-  --dim: #a7a7a8;
-  --inset: #141415;
+  --dim: var(--muted);
 }
 .pl-line,
 .pl li {
@@ -15,7 +14,7 @@
   background: var(--inset);
   padding: 0 10px;
   height: 36px;
-  border: 1px solid #39393a;
+  border: 1px solid var(--input-line);
   border-radius: 6px;
   color: white;
   font: inherit;
@@ -157,7 +156,7 @@
   display: block;
   width: 100%;
   height: 28px;
-  background: #222223;
+  background: var(--raised);
   margin-top: 6px;
   border-color: transparent;
 }
@@ -207,7 +206,7 @@
   top: -30px;
   transform: translateX(-50%);
   z-index: 9;
-  background: #2a2a2b;
+  background: var(--action);
   color: white;
   border: 1px solid #4e4e4f;
   border-radius: 5px;
@@ -247,7 +246,7 @@
 }
 :is(.present-notes, .present-feed) small {
   display: block;
-  color: #a6a6a7;
+  color: var(--muted);
   font-weight: 650;
   font-size: 11px;
   text-transform: uppercase;
@@ -326,8 +325,8 @@
   gap: 5px;
 }
 .clip-tools {
-  background: #232324;
-  border: 1px solid #383839;
+  background: var(--raised);
+  border: 1px solid var(--input-line);
   border-radius: 7px;
   gap: 0;
   overflow: hidden;
@@ -340,7 +339,7 @@
   color: #dededf;
 }
 .clip-tools button + button {
-  border-left: 1px solid #3a3a3b;
+  border-left: 1px solid var(--input-line);
 }
 .clip-tools button:hover:not(:disabled),
 .pl button[aria-pressed='true'] {
@@ -361,7 +360,7 @@
 }
 .pl .clip-save {
   padding: 10px 12px;
-  background: #232324;
+  background: var(--raised);
   border-radius: 7px;
   margin-top: 12px;
   color: #95d5ff;
@@ -382,7 +381,7 @@
   flex: 0 0 36%;
 }
 .pl .pl-done {
-  border: 1px solid #3d3d3e;
+  border: 1px solid var(--input-line);
   border-radius: 50%;
   width: 23px;
   height: 23px;
@@ -411,10 +410,10 @@
   color: #c9c9ca;
 }
 .shortcuts kbd {
-  background: #282829;
+  background: var(--raised);
   padding: 3px 7px;
   border-radius: 5px;
-  border: 1px solid #3b3b3c;
+  border: 1px solid var(--input-line);
   color: white;
 }
 @media (max-width: 1350px) {

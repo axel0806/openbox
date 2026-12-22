@@ -8,7 +8,7 @@
   color: #bdbdbe;
 }
 .quick > div:first-child {
-  background: #141415;
+  background: var(--inset);
   border: 1px solid #5c5c5d;
   border-radius: 8px;
   color: var(--accent);
@@ -41,11 +41,11 @@
   white-space: nowrap;
 }
 .quick small {
-  color: #a9a9aa;
+  color: var(--muted);
   font-size: 11.5px;
 }
 .quick button:hover {
-  background: #2a2a2b;
+  background: var(--action);
 }
 .quick button[aria-current='true'] {
   background: #eeeeef12;

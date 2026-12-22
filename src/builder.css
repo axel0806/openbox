@@ -28,7 +28,7 @@
   position: relative;
   aspect-ratio: 1;
   border-radius: 8px;
-  background: #131314;
+  background: var(--inset);
   overflow: hidden;
 }
 .build-board img,
@@ -46,7 +46,7 @@
   font-size: 22px;
   font-weight: 700;
   paint-order: stroke;
-  stroke: #161617;
+  stroke: var(--panel);
   stroke-width: 4px;
 }
 .build-board .build-player text:first-of-type {
@@ -73,7 +73,7 @@
 }
 .builder select {
   color: var(--sb-text);
-  background: #141415;
+  background: var(--inset);
   border: 1px solid var(--sb-border);
   border-radius: 6px;
   min-width: 0;
@@ -92,7 +92,7 @@
 }
 .build-tools {
   border-radius: 7px;
-  background: #131314;
+  background: var(--inset);
   padding: 3px;
   gap: 1px;
 }
@@ -101,18 +101,18 @@
   border-radius: 5px;
   font-size: 12px;
   flex: 1;
-  color: #b6b6b7;
+  color: var(--muted);
 }
 .build-tools button[aria-pressed='true'] {
   color: var(--accent);
-  background: #2f2f30;
+  background: var(--action);
 }
 .build-tools button:hover,
 .build-cues button:hover {
   background: #ffffff0b;
 }
 .build-cues {
-  background: #151516;
+  background: var(--inset);
   border-radius: 8px;
   overflow: auto;
   flex: 1;

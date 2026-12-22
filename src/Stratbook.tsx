@@ -45,7 +45,12 @@ type Strat = {
 }
 
 type Notice = { text: string; error?: boolean }
-type Props = { draft: Snapshot; onLoad: (snapshot: Snapshot) => void; onClose: () => void }
+type Props = {
+  draft: Snapshot
+  lineup?: Omit<Strat, 'id' | 'roles'>
+  onLoad: (snapshot: Snapshot) => void
+  onClose: () => void
+}
 
 const maxBookBytes = 4 * 1024 * 1024
 const mapPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/i
@@ -262,7 +267,7 @@ function SnapshotPreview({ snapshot, replace }: { snapshot: Snapshot; replace?: 
   )
 }
 
-export default function Stratbook({ draft, onLoad, onClose }: Props) {
+export default function Stratbook({ draft, lineup, onLoad, onClose }: Props) {
   const [initial] = useState(() => {
     try {
       return { entries: readBook(), notice: null }
@@ -272,7 +277,9 @@ export default function Stratbook({ draft, onLoad, onClose }: Props) {
   })
   const [entries, setEntries] = useState<Strat[]>(initial.entries)
   const [selectedId, setSelectedId] = useState<string>()
-  const [editor, setEditor] = useState<Strat | null>(null)
+  const [editor, setEditor] = useState<Strat | null>(() =>
+    lineup ? { ...lineup, id: crypto.randomUUID(), roles: [] } : null,
+  )
   const [building, build] = useState(false)
   const [deletePending, setDeletePending] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(initial.notice)

@@ -171,6 +171,9 @@ export type Filters = typeof clean
 export function awpCount(r: Round, i: number) {
   return r.Frames[0].P.filter((p, j) => Number(j >= r.CT) === i && p.Gun.toUpperCase() === 'AWP').length
 }
+function matchesAwps(count: number, target: string) {
+  return target === '2+' ? count >= 2 : count === Number(target)
+}
 export function firstDuel(r: Round) {
   return r.Events.find((e) => {
     if (e.Kind !== 'Kill') return false
@@ -197,8 +200,8 @@ export function matches(r: Round, f: Filters) {
       (f.side && f.side !== ['CT', 'T'][i]) ||
       (f.own && buy(r, i) !== f.own) ||
       (f.enemy && buy(r, 1 - i) !== f.enemy) ||
-      (f.awps && String(Math.min(2, awpCount(r, i))) !== f.awps[0]) ||
-      (f.enemyAwps && String(Math.min(2, awpCount(r, 1 - i))) !== f.enemyAwps[0]) ||
+      (f.awps && !matchesAwps(awpCount(r, i), f.awps)) ||
+      (f.enemyAwps && !matchesAwps(awpCount(r, 1 - i), f.enemyAwps)) ||
       (f.opening &&
         (!duel || (Number(r.Players.indexOf(duel.Player) >= r.CT) === i ? 'Won' : 'Lost') !== f.opening)) ||
       (f.result && (r.Winner < 0 || (r.Winner === i ? 'Win' : 'Loss') !== f.result))

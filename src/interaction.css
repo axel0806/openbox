@@ -8,7 +8,7 @@
   border: 1px solid #404041;
   border-radius: 9px;
   padding: 5px;
-  background: #1d1d1e;
+  background: var(--panel);
   box-shadow: 0 10px 38px #0008;
 }
 .momentList button {
@@ -44,7 +44,7 @@
 .event:hover,
 .event:focus-visible {
   color: var(--accent);
-  background: #29292a;
+  background: var(--action);
   z-index: 6;
   border-radius: 4px;
   scale: 1;
@@ -64,7 +64,7 @@ summary,
 :focus-visible,
 .rate:focus-within,
 .drop:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 .strip button:focus-visible,
@@ -102,7 +102,7 @@ a:active,
 }
 .setting input:checked:before {
   transform: translateX(15px);
-  background: #1c1c1d;
+  background: var(--panel);
 }
 .dialog {
   scrollbar-color: #4a4a4b transparent;
@@ -113,10 +113,10 @@ a:active,
   scrollbar-color: #4a4a4b transparent;
 }
 .score {
-  filter: drop-shadow(0 2px 6px #121213);
+  filter: drop-shadow(0 2px 6px var(--inset));
 }
 .score strong {
-  text-shadow: 0 1px 5px #101011;
+  text-shadow: 0 1px 5px var(--inset);
 }
 .dialog .row b {
   overflow-wrap: anywhere;

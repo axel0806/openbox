@@ -159,7 +159,7 @@
   color: var(--dim);
 }
 .st-segment:not(.st-side-filter) {
-  background: #232324;
+  background: var(--raised);
   padding: 2px;
 }
 .st-panel .st-segment button {
@@ -181,7 +181,7 @@
   height: 5px;
   border: none;
   border-radius: 4px;
-  background: #343435;
+  background: var(--action-hover);
   --bar: #8cc7ab;
   overflow: hidden;
 }
@@ -195,7 +195,7 @@
   --bar: #ffb254;
 }
 .ob-stats meter::-webkit-meter-bar {
-  background: #343435;
+  background: var(--action-hover);
   border: none;
   height: 100%;
 }
@@ -255,7 +255,7 @@
 .st-table thead th {
   position: sticky;
   top: 0;
-  background: #282829;
+  background: var(--raised);
   color: #c1c1c2;
 }
 .st-table th:first-child {

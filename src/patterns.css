@@ -69,7 +69,7 @@
   width: 29px;
   height: 29px;
   border-radius: 5px;
-  background: #2a2a2b;
+  background: var(--action);
 }
 .pf-reset,
 .pf-area-control button {
@@ -94,7 +94,7 @@
   margin-bottom: 5px;
 }
 .pf-area-control {
-  background: #262627;
+  background: var(--raised);
   border-radius: 5px;
   gap: 0;
   --area: var(--accent);
@@ -264,7 +264,7 @@
 }
 .pf-jump {
   background: none;
-  color: #b7b7b8;
+  color: var(--muted);
 }
 .pf-details > .pf-pager {
   margin-top: 5px;

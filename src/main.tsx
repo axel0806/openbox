@@ -68,6 +68,9 @@ import QuickJump from './QuickJump'
 import Prep from './Prep'
 import Personal from './Personal'
 import Stratbook, { type Snapshot, type Stroke } from './Stratbook'
+import { defaults } from './overlays'
+import { utilityType } from './statsEngine'
+import { cueTypes } from './animation'
 import Playlists from './Playlists'
 import { bounds, matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
 import maps from './maps.json'
@@ -105,7 +108,16 @@ const tools = [
   ['circle', Circle, 'Circle (O)'],
   ['pin', MessageSquarePlus, 'Pin comment (C)'],
 ] as const
-const initial = { names: true, trails: false, utility: true, pins: true, lower: false, callouts: false }
+const initial = {
+  names: true,
+  trails: false,
+  utility: true,
+  damage: true,
+  timers: true,
+  pins: true,
+  lower: false,
+  callouts: false,
+}
 const blank: Library = { demos: [], plugin: false, recordings: [], sync: { configured: false, status: '' } }
 async function fetchMatch(id: string) {
   const data = await api<Match>('demo?id=' + encodeURIComponent(id))
@@ -192,6 +204,15 @@ function App() {
     pins = allNotes.filter((p) => p.round === n)
   const [syncPoint, align] = useState<SyncPoint>('Start')
   const [ghostSide, restrict] = useState('')
+  const [visibility, setVisibility] = useState(defaults)
+  const [lineup, setLineup] = useState<Moment>()
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) play(false)
+    }
+    document.addEventListener('visibilitychange', hide)
+    return () => document.removeEventListener('visibilitychange', hide)
+  }, [])
   const baseline = r ? anchorTime(r, syncPoint) : undefined
   const compared = useMemo(
     () =>
@@ -200,12 +221,15 @@ function App() {
         .flatMap((c) => {
           const round = c.game.Rounds[c.n]
           const target = anchorTime(round, syncPoint)
-          return target === undefined || baseline === undefined ? [] : [{ round, offset: target - baseline }]
+          return target === undefined || baseline === undefined
+            ? []
+            : [{ round, offset: target - baseline, index: clips.indexOf(c), number: c.n + 1 }]
         }),
     [clips, overlay, clip, syncPoint, baseline],
   )
   const ref = useRef(false)
   function close() {
+    setLineup(undefined)
     show('')
     place(null)
     warn('')
@@ -388,6 +412,7 @@ function App() {
   function load(game: Match, j = 0, t = 0) {
     align('Start')
     restrict('')
+    setVisibility(defaults)
     isolate('')
     setGames([game])
     change(j, t)
@@ -662,6 +687,42 @@ function App() {
     teams: r.Teams,
     strokes,
   }
+  function lineupDraft(e: Moment) {
+    const slot = r.Players.indexOf(e.Player)
+    const path = e.Path
+    if (slot < 0 || !path?.length) return
+    const meta = maps[m.Map as keyof typeof maps]
+    const project = ([x, y]: Vec): Vec => [
+      clamp((x - meta.pos_x) / meta.scale, 1024),
+      clamp((meta.pos_y - y) / meta.scale, 1024),
+    ]
+    const start = project(path[0]),
+      end = project(path.at(-1)!)
+    const kind = cueTypes.find(
+      (k) => k === (utilityType(e.Weapon) === 'Fire' ? 'Molotov' : utilityType(e.Weapon)),
+    )
+    const view = e.ThrowView
+    const command =
+      view?.length === 5 && view.every(Number.isFinite)
+        ? 'setpos ' + view.slice(0, 3).join(' ') + ' ; setang ' + view.slice(3).join(' ') + ' 0'
+        : ''
+    const draft: Snapshot = {
+      ...snapshot,
+      time: e.Time,
+      strokes: [...strokes, { kind: 'arrow', color: '#ffffff', points: [start, end] }],
+      plan: {
+        ct: r.CT,
+        starts: frame(r, e.Time).P.map((p, i) => (i === slot ? start : project([p.X, p.Y]))),
+        cues: kind ? [{ slot, kind, at: 0, point: end }] : [],
+      },
+    }
+    return {
+      snapshot: draft,
+      title: (e.Weapon + ' · ' + e.Player + ' · R' + (n + 1)).slice(0, 80),
+      side: slot < r.CT ? ('CT' as const) : ('T' as const),
+      notes: ['Release ' + clock(e.Time) + ' · Landing ' + clock(e.Land), command].filter(Boolean).join('\n'),
+    }
+  }
   const showOverlays = overlay.filter((k) => clips.some((c) => k === c.game.id + '/' + c.n))
   const chosen = selected >= 0 ? f.P[selected] : null
   const practice =
@@ -733,6 +794,7 @@ function App() {
             inspect,
             compared,
             ghostSide,
+            visibility,
             strokes,
             color,
             pins,
@@ -741,6 +803,7 @@ function App() {
             reset,
           }}
           map={m.Map}
+          reviewArea={analysis.onQueue}
           solo={solo}
           locations={locations}
           draw={(s) => update([...strokes, s])}
@@ -934,6 +997,19 @@ function App() {
                   : 'Throw ' + clock(focus!.Time) + ' · Landing ' + clock(focus!.Land)}
               </p>
             </div>
+            {focus && (
+              <button
+                className="icon"
+                title="Save lineup to Stratbook"
+                disabled={!focus.Path?.length || !r.Players.includes(focus.Player)}
+                onClick={() => {
+                  setLineup(focus)
+                  open('Stratbook')
+                }}
+              >
+                <BookOpen />
+              </button>
+            )}
             {focus && (
               <button className="btn" onClick={() => tick(Math.min(r.Duration, focus.Land))}>
                 See landing
@@ -1210,7 +1286,14 @@ function App() {
               </div>
             </div>
           )}
-          {modal === 'Stratbook' && <Stratbook draft={snapshot} onLoad={restore} onClose={close} />}
+          {modal === 'Stratbook' && (
+            <Stratbook
+              draft={snapshot}
+              lineup={lineup && lineupDraft(lineup)}
+              onLoad={restore}
+              onClose={close}
+            />
+          )}
           {modal === 'Search rounds' && <Search {...analysis} time={time} />}
           {modal === 'Pattern finder' && <Patterns {...analysis} time={time} focus={focus} />}
           {modal === 'Player report' && (
@@ -1249,6 +1332,10 @@ function App() {
               syncPoint={syncPoint}
               align={align}
               side={ghostSide}
+              visibility={visibility}
+              setVisibility={setVisibility}
+              utility={layers.utility}
+              clearSolo={() => isolate('')}
               restrict={restrict}
               current={key}
               available={compared.length}
@@ -1417,6 +1504,8 @@ function App() {
                         names: 'Player names',
                         callouts: 'Map callouts',
                         utility: 'Utility and trajectories',
+                        timers: 'Estimated smoke and fire timers',
+                        damage: 'Recent HP loss',
                         pins: 'Comment pins',
                         trails: 'Full round paths',
                         lower: 'Lower floor',

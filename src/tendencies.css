@@ -95,8 +95,8 @@
   transform: translate(-50%, -50%);
   white-space: nowrap;
   pointer-events: none;
-  color: #f4f4f5;
-  background: #151516bd;
+  color: var(--text);
+  background: #0a0a0abd;
   font-size: 10px;
   font-weight: 550;
   padding: 2px 4px;

@@ -10,7 +10,7 @@
 
 .ob-voice p {
   margin: 0;
-  color: #b6b6b7;
+  color: var(--muted);
 }
 
 .ob-voice__track,
@@ -24,13 +24,13 @@
 
 .ob-voice__track {
   padding: 12px;
-  background: #1b1b1c;
-  border: 1px solid #373738;
+  background: var(--panel);
+  border: 1px solid var(--input-line);
   border-radius: 8px;
 }
 
 .ob-voice__sync {
-  border-top: 1px solid #373738;
+  border-top: 1px solid var(--input-line);
   padding-top: 10px;
 }
 
@@ -59,9 +59,9 @@
 .ob-voice select {
   min-height: 34px;
   padding: 5px 9px;
-  border: 1px solid #373738;
+  border: 1px solid var(--input-line);
   border-radius: 6px;
-  background: #1b1b1c;
+  background: var(--panel);
   color: inherit;
   font: inherit;
 }
@@ -118,7 +118,7 @@
 }
 
 .ob-voice__help {
-  border-top: 1px solid #373738;
+  border-top: 1px solid var(--input-line);
   padding-top: 12px;
 }
 
@@ -136,7 +136,7 @@
 }
 .audio-preview .wave {
   position: relative;
-  background: #111112;
+  background: var(--inset);
   height: 48px;
   overflow: hidden;
   border-radius: 6px;
@@ -172,7 +172,7 @@
 }
 .audio-preview small {
   margin-left: auto;
-  color: #b6b6b7;
+  color: var(--muted);
 }
 .audio-preview button {
   font-size: 12px;
@@ -183,8 +183,8 @@
   gap: 10px;
   padding: 14px;
   margin-bottom: 16px;
-  background: #19191a;
-  border: 1px solid #3e3e3f;
+  background: var(--panel);
+  border: 1px solid var(--input-line);
   border-radius: 9px;
   color: #ebebec;
   font-size: 13px;
@@ -193,7 +193,7 @@
 .voice-priority {
   font-size: 12px;
   line-height: 1.55;
-  color: #b6b6b7;
+  color: var(--muted);
   margin: 0;
 }
 .voice-priority {
@@ -216,7 +216,7 @@
 }
 .embedded button {
   border: 1px solid #414142;
-  background: #262627;
+  background: var(--raised);
 }
 .embedded button:hover {
   border-color: var(--accent);

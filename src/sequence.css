@@ -32,7 +32,7 @@
   display: grid;
   place-items: center;
   background: var(--accent);
-  color: #19191a;
+  color: var(--panel);
   border-radius: 50%;
   width: 18px;
   height: 18px;
@@ -62,7 +62,7 @@
   height: 31px;
   border-radius: 5px;
   padding: 0 10px;
-  background: #2d2d2e;
+  background: var(--action);
 }
 .seq-steps {
   height: clamp(116px, calc(36vh - 118px), 182px);
@@ -100,7 +100,7 @@
   min-width: 0;
 }
 .seq-steps input {
-  background: #232324;
+  background: var(--raised);
   padding: 4px 8px;
   font-size: 12px;
   border: 0;

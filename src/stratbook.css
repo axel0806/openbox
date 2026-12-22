@@ -1,9 +1,9 @@
 .stratbook {
-  --sb-text: #f1f1f2;
-  --sb-muted: #adadae;
-  --sb-border: #373738;
-  --sb-surface: #1b1b1c;
-  --sb-inset: #161617;
+  --sb-text: var(--text);
+  --sb-muted: var(--muted);
+  --sb-border: var(--action-hover);
+  --sb-surface: var(--panel);
+  --sb-inset: var(--inset);
   --sb-accent: var(--accent, #eeeeef);
   container-type: inline-size;
   color: var(--sb-text);
@@ -49,7 +49,7 @@
   padding: 6px 11px;
   border: 1px solid var(--sb-border);
   border-radius: 6px;
-  background: #252526;
+  background: var(--raised);
   color: var(--sb-text);
   font-weight: 600;
   white-space: nowrap;
@@ -63,7 +63,7 @@
   flex: none;
 }
 .stratbook .sb-button:hover:enabled {
-  background: #2e2e2f;
+  background: var(--action);
   border-color: #585859;
 }
 .stratbook .sb-button:disabled {
@@ -147,11 +147,11 @@
 }
 
 .stratbook .sb-list-item:hover:enabled {
-  background: #262627;
+  background: var(--raised);
 }
 .stratbook .sb-list-item[aria-current='true'] {
   border-color: #444445;
-  background: #262627;
+  background: var(--raised);
   box-shadow: inset 2px 0 var(--sb-accent);
 }
 .stratbook .sb-list-item:disabled {
@@ -190,7 +190,7 @@
   border: 1px solid #66533a;
   border-radius: 4px;
   color: #f5ca85;
-  background: #2d2d2e;
+  background: var(--action);
   font-size: 10px;
   font-weight: 750;
 }
@@ -327,7 +327,7 @@
   overflow: hidden;
   border: 1px solid var(--sb-border);
   border-radius: 7px;
-  background: #121213;
+  background: var(--inset);
 }
 
 .stratbook .sb-radar > :is(img, svg) {

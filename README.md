@@ -2,6 +2,12 @@
 
 # Openbox
 
+In **Multi-view**, choose a sync point and open **Overlay details** to compare specific players and grenade types. Ctrl-drag on the radar to find rounds with a visible overlay dot or grenade in the box at that instant. Hold Shift as well to add rounds. The percentage uses overlays active at that time and excludes the reference round. Invert or replay the selection before moving the timeline.
+
+Select a throw and use **Save lineup to Stratbook** to capture an arrow, release time and available practice command. Supported grenades also become reusable animation cues. Smoke and fire timers are estimates. Recent HP loss compares snapshots 0.8 seconds apart. Toggle these in **Map layers**. Middle-drag pans while drawing. Leaving the browser tab pauses playback.
+
+Use **Shift+Q** for round filters. Focus an option list to see counts. Ctrl+Z and Ctrl+Shift+Z undo and redo changes inside the panel. Player reports also support team buy, enemy buy and starting weapon filters.
+
 The **Monochrome** desktop interface uses charcoal controls, white icons and blue and amber team colors. Radar images retain their original colors.
 
 Open **Statistics → Player report** or search for **Player report** with Ctrl+K. Star your player to remember them on this device. Choose **Analyze library** to include more local matches for this browser session. Filter by map, side or demo, then open **History** to replay individual rounds. The leaderboard compares players in the filtered sample. Roles describe observed actions and can overlap. Export saves a text summary. Player matching uses recorded IDs when available and falls back to names, so aliases can split a player's history or combine namesakes.

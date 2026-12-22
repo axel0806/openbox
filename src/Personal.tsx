@@ -31,6 +31,7 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
   const [scope, setScope] = useState('all')
   const [map, setMap] = useState('')
   const [side, setSide] = useState('')
+  const [equipment, filterEquipment] = useState({ buy: '', enemy: '', gun: '' })
   const [tab, setTab] = useState(titles[0])
   const [error, warn] = useState('')
   const [busy, wait] = useState('')
@@ -48,7 +49,13 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
   const profile = data.find((r) => r.id === id)
   const player = profile?.name ?? 'Saved player'
   const sample = data.filter(
-    (r) => (scope === 'all' || scope === r.demo) && (!map || r.map === map) && (!side || r.side === side),
+    (r) =>
+      (scope === 'all' || scope === r.demo) &&
+      (!map || r.map === map) &&
+      (!side || r.side === side) &&
+      (!equipment.buy || equipment.buy === r.buy) &&
+      (!equipment.enemy || equipment.enemy === r.enemy) &&
+      (!equipment.gun || equipment.gun === r.gun),
   )
   const rows = sample.filter((r) => r.id === id)
   const totals = record(rows)
@@ -59,6 +66,7 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
     .map(([key, items]) => ({ key, items, t: record(items) }))
     .sort((a, b) => b.t.kpr - a.t.kpr || b.items.length - a.items.length)
   function reset() {
+    filterEquipment({ buy: '', enemy: '', gun: '' })
     show(undefined)
     setMap('')
     setSide('')
@@ -161,6 +169,11 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
   }
   function download() {
     const report = [
+      [
+        equipment.buy || 'All buys',
+        equipment.enemy || 'All enemy buys',
+        equipment.gun || 'All starting weapons',
+      ].join(' · '),
       player + ' · ' + (map ? mapName(map) : 'All maps') + ' · ' + (side || 'Both sides'),
       rows.length +
         ' rounds · ' +
@@ -285,6 +298,32 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
           </button>
           <button className="icon" title="Export player report" disabled={!rows.length} onClick={download}>
             <Download size={16} />
+          </button>
+        </div>
+        <div className="prep-top personal-equipment">
+          {(['buy', 'enemy', 'gun'] as const).map((field, i) => {
+            const label = ['Team buy', 'Enemy buy', 'Starting weapon'][i]
+            return (
+              <select
+                key={field}
+                aria-label={'Profile ' + label.toLowerCase()}
+                value={equipment[field]}
+                onChange={(e) => {
+                  filterEquipment({ ...equipment, [field]: e.target.value })
+                  show(undefined)
+                }}
+              >
+                <option value="">{label} · Any</option>
+                {[...new Set(data.map((row) => row[field]))].sort().map((v) => (
+                  <option key={v} value={v}>
+                    {label} · {v}
+                  </option>
+                ))}
+              </select>
+            )
+          })}
+          <button className="btn" onClick={reset}>
+            Reset sample
           </button>
         </div>
         <p>
