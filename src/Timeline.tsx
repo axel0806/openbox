@@ -27,7 +27,19 @@ import {
   ListVideo,
   X,
 } from 'lucide-react'
-import { clock, clamp, ct, tt, killDetails, speeds, type Pin, type Match, type Moment } from './model'
+import {
+  read,
+  save,
+  clock,
+  clamp,
+  ct,
+  tt,
+  killDetails,
+  speeds,
+  type Pin,
+  type Match,
+  type Moment,
+} from './model'
 import { utilityIcon } from './Radar'
 export type Clip = { game: Match; n: number }
 export function Timeline({
@@ -171,9 +183,65 @@ export function Timeline({
     if (e.Kind === 'Utility') inspect(e)
     else seek(e.Time + 0.14)
   }
+  const [height, setHeight] = useState(() => read<number>('timelineHeight', 0))
+  const drag = useRef(0)
+  const [naturalHeight, measure] = useState(156)
+  const footer = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (height || !footer.current) return
+    const node = footer.current
+    const observer = new ResizeObserver(() => measure(node.offsetHeight))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [height])
+  function resizeTimeline(next: number) {
+    const value = next === 0 ? 0 : Math.round(clamp(next, 240, 112))
+    setHeight(value)
+    save('timelineHeight', value)
+  }
   const step = total > 110 ? 15 : total > 55 ? 10 : 5
   return (
-    <footer className="timeline">
+    <footer
+      ref={footer}
+      className={'timeline' + (height ? ' sized' : '')}
+      style={height ? { height } : undefined}
+    >
+      <div
+        role="separator"
+        aria-label="Timeline height"
+        aria-orientation="horizontal"
+        tabIndex={0}
+        aria-valuemin={112}
+        aria-valuemax={240}
+        aria-valuenow={height || naturalHeight}
+        className="timeline-grip"
+        title="Drag to resize timeline · Double-click to reset"
+        onDoubleClick={() => resizeTimeline(0)}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          const el = e.currentTarget
+          drag.current = el.parentElement!.offsetHeight + e.clientY
+          el.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            resizeTimeline(Math.max(1, drag.current - e.clientY))
+        }}
+        onKeyDown={(e) => {
+          if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter'].includes(e.key)) return
+          e.preventDefault()
+          e.stopPropagation()
+          resizeTimeline(
+            e.key === 'Home'
+              ? 112
+              : e.key === 'End'
+                ? 240
+                : e.key === 'Enter'
+                  ? 0
+                  : e.currentTarget.parentElement!.offsetHeight + (e.key === 'ArrowUp' ? 8 : -8),
+          )
+        }}
+      />
       <div className="rounds">
         {solo && (
           <button

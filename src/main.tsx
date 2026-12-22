@@ -835,7 +835,10 @@ function App() {
   const practice =
     chosen && chosen.HP > 0 ? [chosen.X, chosen.Y, chosen.Z, chosen.Pitch, chosen.Yaw] : focus?.ThrowView
   return (
-    <main className={'app' + (present ? ' presenting' : '') + (compact ? ' compact-sidebar' : '')}>
+    <main
+      style={{ '--split': desktop.divider + '%' } as React.CSSProperties}
+      className={'app' + (present ? ' presenting' : '') + (compact ? ' compact-sidebar' : '')}
+    >
       <nav className="sidebar" aria-label="Workspace">
         <header>
           <img src="/mark.svg?v=2" alt="" />

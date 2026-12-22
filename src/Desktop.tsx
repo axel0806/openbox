@@ -4,6 +4,7 @@ import { PanelLeft, PanelRight, Minus, Maximize2, Minimize2, X } from 'lucide-re
 type Mode = 'left' | 'right' | 'float' | 'full'
 type Pane = { title: string; mode: Mode; hidden: boolean }
 export function useDesktop() {
+  const [divider, setDivider] = useState(50)
   const [panes, set] = useState<Pane[]>([])
   const visible = panes.filter((p) => !p.hidden)
   const top = visible.at(-1)?.title
@@ -34,7 +35,7 @@ export function useDesktop() {
     set((all) => all.map((p) => (p.title === title ? { ...p, mode } : p)))
   }
   const split = visible.find((p) => p.mode === 'left' || p.mode === 'right')?.mode
-  return { panes, top, activate, minimize, close, layout, split }
+  return { divider, setDivider, panes, top, activate, minimize, close, layout, split }
 }
 type Box = { x: number; y: number; w: number; h: number }
 export function ToolWindow({
@@ -52,7 +53,7 @@ export function ToolWindow({
 }) {
   const { title, mode, hidden } = pane
   const [box, move] = useState<Box>()
-  const start = useRef<{ x: number; y: number; rect: Box; resize: boolean } | null>(null)
+  const start = useRef<{ x: number; y: number; rect: Box; edge: string; origin: Mode } | null>(null)
   const before = useRef<Mode>('float')
   function modeTo(m: Mode) {
     if (m === 'full') before.current = mode
@@ -61,7 +62,7 @@ export function ToolWindow({
   function maximize() {
     modeTo(mode === 'full' ? before.current : 'full')
   }
-  function begin(e: PointerEvent<HTMLElement>, resize = false) {
+  function begin(e: PointerEvent<HTMLElement>, edge = '') {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
     const el = e.currentTarget.closest('.tool-window')!,
       r = el.getBoundingClientRect(),
@@ -70,23 +71,40 @@ export function ToolWindow({
     start.current = {
       x: e.clientX,
       y: e.clientY,
-      resize,
+      edge,
+      origin: mode,
       rect: { x: r.left - parent.left, y: r.top - parent.top, w: r.width, h: r.height },
     }
   }
   function drag(e: PointerEvent<HTMLElement>) {
     if (!start.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return
-    const { x, y, rect: r, resize } = start.current,
-      dx = e.clientX - x,
+    const { x, y, rect: r, edge, origin } = start.current
+    const dx = e.clientX - x,
       dy = e.clientY - y
     if (!dx && !dy) return
     const parent = e.currentTarget.closest('.tool-window')!.parentElement!
     const W = parent.clientWidth,
-      H = parent.clientHeight
+      H = parent.parentElement!.clientHeight
     const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
-    const w = resize ? clamp(r.w + dx, 420, W - r.x) : Math.min(r.w, W * 0.94)
-    const h = resize ? clamp(r.h + dy, 240, H - r.y) : Math.min(r.h, H * 0.94)
-    move({ x: resize ? r.x : clamp(r.x + dx, 0, W - w), y: resize ? r.y : clamp(r.y + dy, 0, H - h), w, h })
+    const minW = Math.min(360, W / 2),
+      minH = Math.min(215, H)
+    if ((origin === 'left' && edge === 'e') || (origin === 'right' && edge === 'w')) {
+      const divider = origin === 'left' ? r.w : r.x
+      desktop.setDivider((clamp(divider + dx, minW, W - minW) * 100) / W)
+      return
+    }
+    if (edge) {
+      const right = edge.includes('e') ? clamp(r.x + r.w + dx, r.x + minW, W) : r.x + r.w
+      const bottom = edge.includes('s') ? clamp(r.y + r.h + dy, r.y + minH, H) : r.y + r.h
+      const left = edge.includes('w') ? clamp(r.x + dx, 0, right - minW) : r.x
+      const top = edge.includes('n') ? clamp(r.y + dy, 0, bottom - minH) : r.y
+      move({ x: left, y: top, w: right - left, h: bottom - top })
+    } else {
+      const w = Math.min(r.w, W * 0.94),
+        h = Math.min(r.h, H * 0.94)
+      const anchor = (x - parent.getBoundingClientRect().left - r.x) / r.w
+      move({ x: clamp(r.x + dx + (r.w - w) * anchor, 0, W - w), y: clamp(r.y + dy, 0, H - h), w, h })
+    }
     if (mode !== 'float') modeTo('float')
   }
   const gesture = {
@@ -104,7 +122,7 @@ export function ToolWindow({
             width: box.w,
             height: box.h,
             left: 'min(' + box.x + 'px, max(0px, 100% - ' + box.w + 'px))',
-            top: 'min(' + box.y + 'px, max(0px, 100% - ' + box.h + 'px))',
+            top: 'min(' + box.y + 'px, max(0px, 100dvh - ' + box.h + 'px))',
           }
         : {
             width: 'min(' + width + 'px, 94%)',
@@ -148,14 +166,23 @@ export function ToolWindow({
           </button>
         </header>
         <div className="dialog">{children}</div>
-        {mode !== 'full' && (
-          <div
-            className="size-grip"
-            title="Drag to resize"
-            onPointerDown={(e) => begin(e, true)}
-            {...gesture}
-          />
-        )}
+        {['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((edge) => {
+          const divider = (mode === 'left' && edge === 'e') || (mode === 'right' && edge === 'w')
+          return (
+            <div
+              key={edge}
+              className={
+                'resize-edge ' + edge + (edge === 'se' ? ' size-grip' : '') + (divider ? ' divider' : '')
+              }
+              title={divider ? 'Resize split · Double-click to center' : 'Drag to resize'}
+              onDoubleClick={() => {
+                if (divider) desktop.setDivider(50)
+              }}
+              onPointerDown={(e) => begin(e, edge)}
+              {...gesture}
+            />
+          )
+        })}
       </section>
     </Activity>
   )
