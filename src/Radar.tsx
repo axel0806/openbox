@@ -9,9 +9,10 @@ import { ct, tt, frame, clamp, type Vec, type Moment, type Round, type Frame, ty
 export type Tool = 'pan' | 'pin' | Stroke['kind']
 
 // Keep the recorded endpoints and round only the immediate neighborhood of a turn.
-function movement(round: Round, slot: number, project: (p: Vec) => Vec) {
+export function movement(round: Round, slot: number, project: (p: Vec) => Vec, until = Infinity) {
   const points: Vec[] = []
   for (const snap of round.Frames) {
+    if (snap.Time > until) break
     const p = snap.P[slot]
     if (!p?.HP) continue
     const pt = project([p.X, p.Y])
@@ -34,7 +35,7 @@ export type Layers = {
   names: boolean
   utility: boolean
   timers: boolean
-  feed:boolean
+  feed: boolean
   damage: boolean
   trails: boolean
   pins: boolean
@@ -162,6 +163,7 @@ export function Radar({
   reset: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Store offsets as fractions of the map so resizing preserves the point at its center.
   const [pan, setPan] = useState<Vec>([0, 0])
   const start = useRef<Vec | null>(null)
   const [draft, setDraft] = useState<Stroke | null>(null)
@@ -179,15 +181,11 @@ export function Radar({
     const old = previousZoom.current
     previousZoom.current = zoom
     if (old === zoom || !ref.current) return
-    const width = ref.current.getBoundingClientRect().width / zoom
     const player = f.P[selected]
     const anchor = wheelAnchor.current
     wheelAnchor.current = null
-    // Measure from the radar's transform origin, in unscaled CSS pixels.
     const target = player ? xy([player.X, player.Y]) : null
-    const [x, y] = target
-      ? target.map((v) => (v / 1024 - 0.5) * width)
-      : (anchor ?? [-pan[0] / old, -pan[1] / old])
+    const [x, y] = target ? target.map((v) => v / 1024 - 0.5) : (anchor ?? [-pan[0] / old, -pan[1] / old])
     setPan([pan[0] + x * (old - zoom), pan[1] + y * (old - zoom)])
   }, [zoom])
   const style = ([x, y]: Vec) => ({ left: x / 10.24 + '%', top: y / 10.24 + '%' })
@@ -228,7 +226,7 @@ export function Radar({
         ]
       })
     : []
-  const point = (e: PointerEvent): Vec => {
+  const point = (e: Pick<PointerEvent, 'clientX' | 'clientY'>): Vec => {
     const box = ref.current!.getBoundingClientRect()
     return [
       clamp(((e.clientX - box.x) / box.width) * 1024, 1024),
@@ -244,13 +242,17 @@ export function Radar({
   useEffect(() => {
     choose(null)
   }, [samples])
+  function beginPan(e: PointerEvent) {
+    const width = ref.current!.getBoundingClientRect().width / zoom
+    start.current = [e.clientX - pan[0] * width, e.clientY - pan[1] * width]
+  }
   function capture(e: PointerEvent<HTMLDivElement>) {
     if ((e.target as HTMLElement).closest('.area-review')) return
     if (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.metaKey) && compared.length)) {
       e.preventDefault()
       e.stopPropagation()
       e.currentTarget.setPointerCapture(e.pointerId)
-      if (e.button === 1) start.current = [e.clientX - pan[0], e.clientY - pan[1]]
+      if (e.button === 1) beginPan(e)
       else {
         pause()
         const a = point(e)
@@ -266,7 +268,7 @@ export function Radar({
     }
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tool === 'pan') {
-      start.current = [e.clientX - pan[0], e.clientY - pan[1]]
+      beginPan(e)
       return
     }
     pause()
@@ -277,7 +279,10 @@ export function Radar({
       setBox({ ...box, b: point(e) })
       return
     }
-    if (start.current) setPan([e.clientX - start.current[0], e.clientY - start.current[1]])
+    if (start.current) {
+      const width = ref.current!.getBoundingClientRect().width / zoom
+      setPan([(e.clientX - start.current[0]) / width, (e.clientY - start.current[1]) / width])
+    }
     if (draft)
       setDraft({
         ...draft,
@@ -322,6 +327,19 @@ export function Radar({
   return (
     <div
       className={'surface ' + tool}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest('.area-review')) return
+        const rect = ref.current!.getBoundingClientRect()
+        if (
+          e.clientX < rect.left ||
+          e.clientX > rect.right ||
+          e.clientY < rect.top ||
+          e.clientY > rect.bottom
+        )
+          return
+        e.preventDefault()
+        comment(point(e))
+      }}
       onPointerDownCapture={capture}
       onPointerDown={down}
       onPointerMove={move}
@@ -347,8 +365,8 @@ export function Radar({
         if (next === zoom) return
         const rect = ref.current.getBoundingClientRect()
         wheelAnchor.current = [
-          (e.clientX - rect.left - rect.width / 2) / zoom,
-          (e.clientY - rect.top - rect.height / 2) / zoom,
+          (e.clientX - rect.left - rect.width / 2) / rect.width,
+          (e.clientY - rect.top - rect.height / 2) / rect.height,
         ]
         setZoom(next)
       }}
@@ -380,7 +398,9 @@ export function Radar({
       <div
         className={'radar ' + (map === 'de_mirage' ? 'mirage' : '')}
         ref={ref}
-        style={{ transform: `translate(-50%,-50%) translate(${pan[0]}px,${pan[1]}px) scale(${zoom})` }}
+        style={{
+          transform: `translate(-50%,-50%) translate(${pan[0] * 100}%,${pan[1] * 100}%) scale(${zoom})`,
+        }}
       >
         <Base map={map} lower={layers.lower} />
         {labels.map(({ name, pt, x, y, half }) => (

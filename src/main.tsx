@@ -33,8 +33,10 @@ import {
   Search as SearchIcon,
   ChartNoAxesColumn,
   Radar as PatternIcon,
+  Route,
 } from 'lucide-react'
 import Search from './Search'
+import PathAtlas from './PathAtlas'
 import Patterns from './Patterns'
 import Stats from './Stats'
 import {
@@ -99,6 +101,7 @@ const panelWidths: Record<string, number> = {
   Playlists: 860,
   'Search rounds': 820,
   'Pattern finder': 1020,
+  'Player paths': 1120,
   Statistics: 960,
   Stratbook: 940,
 }
@@ -112,6 +115,7 @@ const analysisTools = [
   ['Scouting brief', NotebookText],
   ['Search rounds', SearchIcon],
   ['Pattern finder', PatternIcon],
+  ['Player paths', Route],
   ['Statistics', ChartNoAxesColumn],
   ['Player report', Users],
 ] as const
@@ -443,6 +447,7 @@ function App() {
   }
   function openPin(p: Pin) {
     seek(p.time)
+    layer((l) => ({ ...l, lower: !!p.lower, pins: true }))
     open('Comments')
     place([p.x, p.y])
   }
@@ -761,6 +766,30 @@ function App() {
       )}
     </>
   )
+  const pathAtlas = useMemo(
+    () =>
+      m && (
+        <PathAtlas
+          game={m}
+          current={n}
+          onOpen={(round, slot, lower) => {
+            const at = clips.findIndex((c) => c.game === m && c.n === round)
+            if (at < 0) {
+              setGames([m])
+              setFilters(clean)
+            }
+            change(at < 0 ? round : at, 0)
+            compare([])
+            resetView()
+            layer((l) => ({ ...l, trails: true, lower }))
+            isolate(slot < 0 ? '' : m.Rounds[round].Players[slot])
+            pick(slot)
+            close()
+          }}
+        />
+      ),
+    [m, n, clips, modal, present],
+  )
   if (!r)
     return (
       <main className="loading">
@@ -937,7 +966,7 @@ function App() {
             visibility,
             strokes,
             color,
-            pins,
+            pins: pins.filter((p) => !!p.lower === layers.lower),
             openPin,
             pause,
             reset,
@@ -1512,6 +1541,7 @@ function App() {
             }}
           />
         )}
+        {modal === 'Player paths' && pathAtlas}
         {modal === 'Search rounds' && <Search {...analysis} time={time} />}
         {(modal === 'Pattern finder' || modal === 'Scouting brief') && (
           <Patterns key={modal} brief={modal === 'Scouting brief'} {...analysis} time={time} focus={focus} />
@@ -1636,7 +1666,7 @@ function App() {
               Pin a comment on the map
             </button>
             {!allNotes.length && (
-              <p>No comments on this demo yet. Choose a position to save a note at the current time.</p>
+              <p>No comments on this demo yet. Right-click the radar to leave a note at the current time.</p>
             )}
             {allNotes.map((p) => (
               <div
@@ -1652,7 +1682,7 @@ function App() {
                       compare([])
                     }
                     change(i < 0 ? p.round : i, p.time)
-                    layer({ ...layers, pins: true })
+                    layer({ ...layers, pins: true, lower: !!p.lower })
                     resetView()
                     close()
                   }}
@@ -1680,14 +1710,18 @@ function App() {
               e.preventDefault()
               const text = String(new FormData(e.currentTarget).get('note')).trim()
               if (!text) return
-              notesFor([...allNotes, { round: n, time, text, id: crypto.randomUUID(), x: pin[0], y: pin[1] }])
+              notesFor([
+                ...allNotes,
+                { round: n, time, text, lower: layers.lower, id: crypto.randomUUID(), x: pin[0], y: pin[1] },
+              ])
               layer({ ...layers, pins: true })
               setTool('pan')
               close()
             }}
           >
             <p>
-              Round {n + 1} · {clock(time)} elapsed
+              Round {n + 1} · {clock(time)}.{Math.floor(time * 10) % 10} elapsed
+              {layers.lower && ' / Lower floor'}
             </p>
             <textarea
               required

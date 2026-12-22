@@ -202,9 +202,6 @@ a:active,
   .health > div {
     transition: width 0.18s ease-out;
   }
-  .radar {
-    transition: width 0.18s ease-out;
-  }
   @keyframes appear {
     from {
       opacity: 0;

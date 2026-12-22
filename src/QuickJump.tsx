@@ -10,6 +10,7 @@ const sections = [
   ['Search rounds', 'Q', 'utility kills sequence economy'],
   ['Round filters', 'Shift Q', 'buy weapon enemy bomb'],
   ['Scouting brief','Analysis','summary coaching AI analyst findings'],
+  ['Player paths', 'Analysis', 'routes movement all rounds trails positions'],
   ['Pattern finder', 'Analysis', 'heatmaps grenades utility pairs rotations routes pathing holds positioning'],
   ['Statistics', 'Analysis', 'opponent tendencies scouting'],
   ['Demo library', 'Library', 'matches folders favorites'],

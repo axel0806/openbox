@@ -95,7 +95,7 @@ export type Library = {
   plugin: boolean
   sync: { configured: boolean; status: string }
 }
-export type Pin = { id: string; x: number; y: number; time: number; round: number; text: string }
+export type Pin = { lower?: boolean; id: string; x: number; y: number; time: number; round: number; text: string }
 export const clock = (sec: number) =>
   Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0')
 export const money = (n: number) => '$' + n.toLocaleString('en-US')

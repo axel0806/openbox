@@ -77,6 +77,10 @@ Open a demo, then use **Multi-view → Add match** to load another match on the 
 - **Pattern finder** groups throws and maps position, kill and death density. Select a throw on the viewer first to start from that example.
 - **Statistics** summarizes the loaded rounds. Select a player on the radar and open their statistics to investigate individual events.
 
+Right-click a point on the radar to pause and add a comment there. Saving keeps the round, playback time, map coordinates and radar floor. Reopen it from the radar, timeline or Comments.
+
+Open **Player paths** in Analysis to compare every round in the active demo, including rounds outside the viewer filters. Hover a path or name to highlight that player across rounds. Click names to isolate one or more players across the grid. Click a selected name to remove it or **All players** to clear the selection. Filter by side or compare the first 15, 30 or 60 seconds. Hollow circles mark starts and filled dots mark the last recorded living position in that interval. Lower radar changes the background only. Click a map to replay from round start with trails enabled. A single selected player stays isolated in playback. Group selections stay in the grid. Opening an excluded round clears viewer filters and returns to the active demo.
+
 Select a player and click **Isolate player** to show only that name across the current round and overlays. Their paths appear together while selected or when **Full round paths** is enabled. Click the name beside the round strip to show everyone again.
 
 Use the review queue to step through matches with **J** and **K**. Timed results play from three seconds before the first event until five seconds after the last, bounded by the round. A result at zero without an end time plays the whole round. Click the diamond to seek to an exact hit or exit review to restore the full filtered round list. **Q** opens search, **Shift+Q** opens filters, and **Shift+Left/Right** seeks one second.
