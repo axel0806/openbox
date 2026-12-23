@@ -228,12 +228,12 @@ export function LibraryPanel({
           <b>Drop demos here or browse</b>
           <span>
             {localWeb
-              ? 'DEM or DEM.BZ2 · Processed and saved in this browser only'
+              ? 'DEM, BZ2, GZ or ZST · Saved in this browser only'
               : 'DEM, GZ, RAR, ZIP, BZ2 or ZST · 2 GB per demo'}
           </span>
           <input
             type="file"
-            accept={localWeb ? '.dem,.bz2' : '.dem,.gz,.rar,.zst,.zip,.bz2'}
+            accept={localWeb ? '.dem,.bz2,.gz,.zst' : '.dem,.gz,.rar,.zst,.zip,.bz2'}
             multiple
             hidden
             onChange={(e) => {

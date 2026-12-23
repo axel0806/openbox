@@ -1,5 +1,10 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gzipSync, zstdCompressSync } from 'node:zlib'
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH })
 try {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -40,16 +45,36 @@ try {
   assert.equal(await p.locator('.lib-item').count(),1)
   await p.keyboard.press('Escape')
   await btn('Import demo').click()
-  const input = p.locator('input[accept=".dem,.bz2"]')
+  const input = p.locator('input[accept=".dem,.bz2,.gz,.zst"]')
   await input.setInputFiles({
     name: 'invalid.dem',
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('bad'),
   })
   await p.getByText(/Invalid CS2 demo header/).waitFor()
+  for (const [extension, compress] of [['gz', gzipSync], ['zst', zstdCompressSync]]) {
+    await input.setInputFiles({
+      name: 'invalid.dem.' + extension,
+      mimeType: 'application/octet-stream',
+      buffer: compress(Buffer.from('not a demo')),
+    })
+    await p.getByText(new RegExp('invalid.dem.' + extension + ' .*Choose a single recording')).waitFor()
+  }
   if (process.env.OPENBOX_TEST_DEMO) {
-    await input.setInputFiles(process.env.OPENBOX_TEST_DEMO)
-    await p.waitForFunction(() => localStorage.getItem('ob:last')?.length === 22, null, { timeout: 100000 })
+    const raw = await readFile(process.env.OPENBOX_TEST_DEMO)
+    const expected = createHash('sha256').update(raw).digest('hex').slice(0, 20)
+    const dir = await mkdtemp(join(tmpdir(), 'openbox-formats-'))
+    try {
+      const gz = join(dir, 'match.dem.gz')
+      const zst = join(dir, 'match.dem.ZST')
+      await writeFile(gz, gzipSync(raw, { level: 1 }))
+      await writeFile(zst, zstdCompressSync(raw))
+      // Only a successful batch with one distinct recording opens the match.
+      await input.setInputFiles([gz, zst, process.env.OPENBOX_TEST_DEMO])
+      await p.waitForFunction((id) => localStorage.getItem('ob:last') === JSON.stringify(id), expected, { timeout: 180000 })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
     const id = await p.evaluate(() => localStorage.getItem('ob:last'))
     await p.reload()
     await btn('Import demo').waitFor()

@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bufio"
 	"compress/bzip2"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 	"syscall/js"
+
+	"github.com/klauspost/compress/zstd"
 )
 
 type stream struct{}
@@ -32,11 +36,35 @@ func init() {
 			}
 		}()
 		var raw io.Reader = stream{}
-		if strings.HasSuffix(strings.ToLower(js.Global().Get("demoName").String()), ".bz2") {
+		name := strings.ToLower(js.Global().Get("demoName").String())
+		switch {
+		case strings.HasSuffix(name, ".bz2"):
 			raw = bzip2.NewReader(raw)
+		case strings.HasSuffix(name, ".gz"):
+			r, err := gzip.NewReader(raw)
+			if err != nil {
+				fail("Invalid gzip recording")
+				return
+			}
+			defer r.Close()
+			raw = r
+		case strings.HasSuffix(name, ".zst"):
+			r, err := zstd.NewReader(raw, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(128<<20))
+			if err != nil {
+				fail(err.Error())
+				return
+			}
+			defer r.Close()
+			raw = r
+		}
+		limit := &io.LimitedReader{R: raw, N: maxDemo + 1}
+		recording := bufio.NewReader(limit)
+		if magic, err := recording.Peek(8); err != nil || string(magic) != "PBDEMS2\x00" {
+			fail("Invalid CS2 demo header. Choose a single recording, not an archive.")
+			return
 		}
 		digest := sha256.New()
-		input := io.TeeReader(io.LimitReader(raw, (2<<30)+1), digest)
+		input := io.TeeReader(recording, digest)
 		m, err := parseDemo(input)
 		if err != nil {
 			fail(err.Error())
@@ -48,6 +76,10 @@ func init() {
 		}
 		if _, err = io.Copy(io.Discard, input); err != nil {
 			fail(err.Error())
+			return
+		}
+		if limit.N == 0 {
+			fail("Expanded demo exceeds 2 GiB.")
 			return
 		}
 		for _, round := range m.Rounds {

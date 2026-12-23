@@ -65,10 +65,12 @@ export async function browserMatch(id: string): Promise<Match> {
 }
 type Result = { digest: string; map: string; skipped: number; rounds: Uint8Array<ArrayBuffer>[] }
 export async function importDemo(file: File, progress: (value: string) => void, signal: AbortSignal) {
-  if (!/\.(dem|bz2)$/i.test(file.name)) throw Error('Choose a CS2 .dem or .dem.bz2 file.')
+  const suffix = /\.(dem|bz2|gz|zst)$/i.exec(file.name)?.[1].toLowerCase()
+  if (!suffix) throw Error('Choose a DEM, BZ2, GZ or ZST recording. Use desktop for ZIP and RAR.')
   if (file.size > 2 ** 31) throw Error('Demo exceeds 2 GiB.')
-  const header = await file.slice(0, 8).text()
-  if (!header.startsWith(/\.bz2$/i.test(file.name) ? 'BZh' : 'PBDEMS2'))
+  const header = String.fromCharCode(...new Uint8Array(await file.slice(0, 8).arrayBuffer()))
+  const magic: Record<string, string> = { dem: 'PBDEMS2\0', bz2: 'BZh', gz: '\x1f\x8b', zst: '\x28\xb5\x2f\xfd' }
+  if (!header.startsWith(magic[suffix]))
     throw Error('Invalid CS2 demo header.')
   signal.throwIfAborted()
   progress('Starting parser')
