@@ -180,6 +180,7 @@ function App() {
     [loop, repeat] = useState(false),
     [speed, rate] = useState(1)
   const [selected, pick] = useState(-1),
+    [hovered, hoverPlayer] = useState(-1),
     [focus, highlight] = useState<Moment | null>(null)
   const [layers, layer] = useState<LayerFlags>(() => ({ ...initial, ...read('layers', initial) })),
     [zoom, setZoom] = useState(1),
@@ -359,6 +360,7 @@ function App() {
     rescan((v) => v + 1)
   }
   function change(i: number, t = 0, keepQueue = false) {
+    hoverPlayer(-1)
     if (teamState().follow) followHost(false)
     showShared(undefined)
     if (!keepQueue) setQueue([])
@@ -471,9 +473,14 @@ function App() {
     play(!playing)
   }
   function select(i: number) {
+    if (i < 0 || i === selected) {
+      pick(-1)
+      highlight(null)
+      return
+    }
     pause()
     if (solo && r.Players[i] !== solo) isolate(r.Players[i])
-    pick(selected === i ? -1 : i)
+    pick(i)
     highlight(null)
     roster(false)
   }
@@ -761,7 +768,8 @@ function App() {
       }
       const hot = tools.find((t) => t[2].endsWith('(' + e.key.toUpperCase() + ')'))
       if (hot && !e.ctrlKey && !e.metaKey) setTool(hot[0])
-      if (/^\d$/.test(e.key) && (+e.key || 10) <= r.Players.length) select((+e.key || 10) - 1)
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+          /^\d$/.test(e.key) && (+e.key || 10) <= r.Players.length) select((+e.key || 10) - 1)
     }
     window.addEventListener('pointerdown', pointer)
     window.addEventListener('keydown', handle)
@@ -1157,6 +1165,8 @@ function App() {
             layers,
             selected,
             select,
+            hovered,
+            hoverPlayer,
             focus,
             inspect,
             compared,
@@ -1334,7 +1344,7 @@ function App() {
           </button>
         </div>
         {[0, 1].map((side) => (
-          <Roster {...{ side, r, f, selected, select, activePlayers }} key={side} />
+          <Roster {...{ side, r, f, selected, select, activePlayers, hovered, hoverPlayer }} key={side} />
         ))}
         <div className="drawing toolbar">
           {tools.map(([name, Icon, label]) => (

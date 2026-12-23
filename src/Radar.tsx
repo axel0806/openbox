@@ -120,6 +120,8 @@ export function Radar({
   solo,
   selected,
   select,
+  hovered,
+  hoverPlayer,
   focus,
   inspect,
   visibility,
@@ -147,6 +149,8 @@ export function Radar({
   solo: string
   selected: number
   select: (i: number) => void
+  hovered: number
+  hoverPlayer: (i: number) => void
   focus: Moment | null
   inspect: (e: Moment) => void
   visibility: Visibility
@@ -166,6 +170,21 @@ export function Radar({
   // Store offsets as fractions of the map so resizing preserves the point at its center.
   const [pan, setPan] = useState<Vec>([0, 0])
   const start = useRef<Vec | null>(null)
+  const press = useRef<{ x: number; y: number; slot: number; round: Round } | null>(null)
+  function slotAt(e: PointerEvent) {
+    if (!(e.target as Element).closest('.dot')) return -1
+    let nearest = -1
+    let distance = Infinity
+    for (const dot of ref.current!.querySelectorAll<HTMLButtonElement>('.dot')) {
+      const rect = dot.getBoundingClientRect()
+      const d = Math.hypot(e.clientX - rect.x - rect.width / 2, e.clientY - rect.y - rect.height / 2)
+      if (d <= rect.width / 2 + 0.5 && d < distance) {
+        nearest = Number(dot.dataset.slot)
+        distance = d
+      }
+    }
+    return nearest
+  }
   const [draft, setDraft] = useState<Stroke | null>(null)
   const meta = maps[map as keyof typeof maps]
   const previousZoom = useRef(zoom)
@@ -268,6 +287,7 @@ export function Radar({
     }
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tool === 'pan') {
+      press.current = { x: e.clientX, y: e.clientY, slot: slotAt(e), round: r }
       beginPan(e)
       return
     }
@@ -275,6 +295,15 @@ export function Radar({
     setDraft({ kind: tool, color, points: [point(e)] })
   }
   function move(e: PointerEvent) {
+    if (press.current) {
+      if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) < 5) return
+      press.current = null
+      hoverPlayer(-1)
+    }
+    if (!start.current && !box && tool === 'pan') {
+      const slot = slotAt(e)
+      if (slot !== hovered) hoverPlayer(slot)
+    }
     if (box) {
       setBox({ ...box, b: point(e) })
       return
@@ -343,7 +372,14 @@ export function Radar({
       onPointerDownCapture={capture}
       onPointerDown={down}
       onPointerMove={move}
+      onPointerLeave={() => hoverPlayer(-1)}
       onPointerUp={(e) => {
+        const click = press.current
+        press.current = null
+        if (click && click.round === r && e.button === 0 &&
+            Math.hypot(e.clientX - click.x, e.clientY - click.y) < 5) {
+          if (click.slot >= 0 || selected >= 0 || focus) select(click.slot)
+        }
         if (box) {
           const ids = inBox(samples, box.a, point(e), xy)
           choose(box.add ? [...new Set([...(subset ?? []), ...ids])] : ids)
@@ -354,6 +390,8 @@ export function Radar({
         setDraft(null)
       }}
       onPointerCancel={() => {
+        press.current = null
+        hoverPlayer(-1)
         setBox(null)
         start.current = null
         setDraft(null)
@@ -435,7 +473,7 @@ export function Radar({
                     fill="none"
                     stroke={i < r.CT ? ct : tt}
                     strokeWidth={selected === i ? 5 : 3}
-                    opacity={selected === i ? 0.95 : 0.48}
+                    opacity={selected === i ? 0.95 : selected >= 0 && !layers.trails ? 0.18 : 0.48}
                     strokeLinejoin="round"
                   />
                 ),
@@ -568,10 +606,11 @@ export function Radar({
             <button
               key={i}
               title={r.Players[i] + ' · ' + p.HP + ' HP'}
-              className={'dot ' + (alive ? '' : 'dead ') + (active ? 'selected' : '')}
+              data-slot={i}
+              aria-pressed={selected === i}
+              className={'dot ' + (alive ? '' : 'dead ') + (active ? 'selected ' : '') + (hovered === i ? 'preview' : '')}
               style={{ ...style(pt), color: team, pointerEvents: interactive ? 'auto' : 'none' }}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => select(i)}
+              onClick={(e) => { if (e.detail === 0) select(i) }}
             >
               {alive ? (
                 <>

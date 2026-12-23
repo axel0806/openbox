@@ -168,6 +168,31 @@ try {
   await layers.getByRole('checkbox', { name: 'Full round paths' }).uncheck()
   await layers.getByTitle('Close', { exact: true }).click()
   assert.equal(await paths.count(), 0)
+  // Force two nearby targets and move the pressed one before release.
+  const stacked = await page.addStyleTag({ content: `
+    .dot[data-slot="0"] { left: 50% !important; top: 50% !important }
+    .dot[data-slot="1"] { left: calc(50% + 7px) !important; top: 50% !important; z-index: 8 !important }
+  ` })
+  const firstDot = page.locator('.dot[data-slot="0"]')
+  const rect = await firstDot.boundingBox()
+  const px = rect.x + rect.width / 2, py = rect.y + rect.height / 2
+  await page.mouse.move(px, py)
+  await page.locator('.roster.left .player.preview').first().waitFor()
+  assert.equal(await firstDot.locator('i').evaluate((el) => getComputedStyle(el).pointerEvents), 'none')
+  await page.mouse.down()
+  await stacked.evaluate((el) => el.remove())
+  await page.mouse.up()
+  await page.locator('.dot[data-slot="0"][aria-pressed=true]').waitFor()
+  await page.mouse.move(px + 65, py)
+  await page.mouse.down()
+  await page.mouse.move(px + 95, py + 30)
+  await page.mouse.up()
+  assert.equal(await firstDot.getAttribute('aria-pressed'), 'true')
+  await page.getByTitle('Reset view', { exact: true }).click()
+  await page.mouse.click(px + 65, py)
+  await page.locator('.dot.selected').waitFor({ state: 'hidden' })
+  await page.locator('.roster.left .player').first().hover()
+  await page.locator('.dot.preview[data-slot="0"]').waitFor()
   await page.locator('.roster.left .player').first().click()
   await page.locator('.dot.selected').waitFor()
   const center = async () => {

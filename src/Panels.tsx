@@ -53,6 +53,8 @@ export function Roster({
   side,
   selected,
   select,
+  hovered,
+  hoverPlayer,
 }: {
   r: Round
   activePlayers: number[]
@@ -60,6 +62,8 @@ export function Roster({
   side: number
   selected: number
   select: (i: number) => void
+  hovered: number
+  hoverPlayer: (i: number) => void
 }) {
   const alive = f.P.filter((p, i) => Number(i >= r.CT) === side && p.HP > 0).length
   return (
@@ -82,11 +86,15 @@ export function Roster({
               key={i}
               className={
                 'player ' +
+                (hovered === i ? 'preview ' : '') +
                 (selected === i ? 'picked ' : '') +
                 (p.HP ? '' : 'out') +
                 (activePlayers.includes(i) ? ' live-speaker' : '')
               }
               onClick={() => select(i)}
+              aria-pressed={selected === i}
+              onPointerEnter={() => hoverPlayer(i)}
+              onPointerLeave={() => hoverPlayer(-1)}
             >
               <div className="row">
                 <i>{(i + 1) % 10}</i>

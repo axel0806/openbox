@@ -296,10 +296,14 @@ nav {
   opacity: 0.85;
 }
 .dot {
+  border-radius: 50%;
   width: clamp(18px, 3.8cqh, 29px);
   aspect-ratio: 1;
   z-index: 3;
   isolation: isolate;
+}
+.dot > * {
+  pointer-events: none;
 }
 .dot strong {
   display: grid;
@@ -364,15 +368,18 @@ nav {
   background: var(--panel);
   border-radius: 50%;
 }
-.dot.selected,
-.dot:hover {
+.dot.preview {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+}
+.dot.selected {
   z-index: 5;
   outline: 2px solid white;
   outline-offset: 2px;
   border-radius: 50%;
 }
 .dot.selected span,
-.dot:hover span {
+.dot.preview span {
   top: calc(100% + 6px);
   background: var(--canvas);
 }
@@ -633,6 +640,7 @@ nav {
   border-bottom: 1px solid #ffffff0b;
 }
 .player:hover,
+.player.preview,
 .player.picked {
   background: color-mix(in srgb, var(--team) 8%, transparent);
 }
