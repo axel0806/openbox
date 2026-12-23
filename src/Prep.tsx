@@ -1,3 +1,4 @@
+import { FileAge, recentFile } from './FileAge'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Download, Play, Plus, Trash2, X } from 'lucide-react'
 import { clock, mapName, read, save, type Library, type Match } from './model'
@@ -55,6 +56,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
   const [error, warn] = useState('')
   const [remove, confirm] = useState(false)
   const [choice, choose] = useState('')
+  const [days, setDays] = useState(0)
   const [pending, check] = useState('')
   const [, refresh] = useState(0)
   const job = useRef<AbortController | null>(null)
@@ -369,6 +371,17 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
             <h4>
               Match selection<small>{sources.length} demos</small>
             </h4>
+            <label>
+              Files modified{' '}
+              <FileAge
+                days={days}
+                set={(n) => {
+                  setDays(n)
+                  choose('')
+                  check('')
+                }}
+              />
+            </label>
             <div className="prep-add">
               <select
                 aria-label="Add demo to report"
@@ -380,7 +393,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
               >
                 <option value="">Choose a demo…</option>
                 {lib.demos
-                  .filter((d) => !sources.some((s) => s.id === d.id))
+                  .filter((d) => recentFile(d.mtimeMs, days) && !sources.some((s) => s.id === d.id))
                   .map((d) => (
                     <option key={d.id} value={d.id}>
                       {catalog[d.id]?.teams?.join(' vs ') || d.name} · {d.name}

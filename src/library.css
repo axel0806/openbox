@@ -231,3 +231,10 @@
   font-size: 21px;
   color: var(--text);
 }
+
+.collection .lib-tools {
+  flex-wrap: wrap;
+}
+.collection .lib-tools label {
+  flex: 1 1 155px;
+}

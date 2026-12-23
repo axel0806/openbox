@@ -8,12 +8,13 @@
       name="description"
       content="Watch CS2 demos, compare rounds and build a stratbook in your browser. Keep recordings on your device or connect to a private team hub."
     />
-    <meta name="theme-color" content="#0b0b0c" />
+    <meta name="theme-color" content="#000000" />
     <link rel="icon" href="viewer/mark.svg" />
     <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
+    <script defer src="site.js"></script>
     <header>
       <a class="brand" href="./"><img src="viewer/mark.svg" width="27" height="27" alt="" />Openbox</a>
       <nav>
@@ -24,30 +25,58 @@
     </header>
     <main>
       <section class="hero">
-        <div class="signal"><i></i> CS2 demo review <span>/</span> Open source</div>
-        <h1>Read the round.<br /><em>Plan the next one.</em></h1>
-        <p>Replay a match, spot the same opening across ten rounds, and turn it into a plan for your team.</p>
-        <div class="actions">
-          <a class="primary" href="viewer/"
-            ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 4 20 12 7 20Z" fill="currentColor" /></svg
-            >Open in browser</a
-          >
-          <a
-            href="https://github.com/axel0806/openbox/releases/latest/download/Openbox-Monochrome-Windows-x64.zip"
-            ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"
-                stroke="currentColor"
-                stroke-width="1.7"
-                fill="none"
-              /></svg
-            >Download for Windows</a
-          >
+        <div class="copy">
+          <h1>See the plays<br />that win CS2<br />rounds.</h1>
+          <p>
+            Trace <strong>every player</strong>, compare utility and find openings across matches. Review your
+            demos on your own device.
+          </p>
+          <div class="actions">
+            <a class="primary" href="viewer/"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 4 20 12 7 20Z" fill="currentColor" /></svg
+              >Open in browser</a
+            >
+            <a
+              href="https://github.com/axel0806/openbox/releases/latest/download/Openbox-Monochrome-Windows-x64.zip"
+              ><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M2 3h9v8H2zm11 0h9v8h-9zM2 13h9v8H2zm11 0h9v8h-9z" /></svg
+              >Windows</a
+            >
+            <a href="https://github.com/axel0806/openbox">Source code ↗</a>
+          </div>
+          <small>No account required. Works offline.</small>
         </div>
-        <small>No account needed. Demos stay on your device.</small>
+        <div class="stage">
+          <img class="behind" src="review.png" alt="" />
+          <div class="player">
+            <div class="score">
+              <b>North <i>2</i></b
+              ><span>Mirage · R6</span><b><i>3</i> Apex</b>
+            </div>
+            <div class="map">
+              <img src="viewer/radars/de_mirage.png" alt="Mirage round six replay" /><canvas
+                width="960"
+                height="960"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+            <div class="transport">
+              <button aria-label="Play replay" disabled>▶</button
+              ><input type="range" min="0" max="92" step=".1" value="15" aria-label="Replay time" /><output
+                >0:15</output
+              >
+            </div>
+          </div>
+          <div class="marks" aria-hidden="true">
+            <span><img src="viewer/icons/ak47.svg" alt="" /></span
+            ><span><img src="viewer/icons/flashbang.svg" alt="" /></span
+            ><span><img src="viewer/icons/defuser.svg" alt="" /></span
+            ><span><img src="viewer/icons/molotov.svg" alt="" /></span>
+          </div>
+        </div>
       </section>
-      <figure>
+      <figure id="review">
         <a href="viewer/" aria-label="Explore the sample Mirage match in Openbox"
           ><img
             src="review.png"
@@ -60,7 +89,7 @@
           ><a href="viewer/#demo=example&round=6&t=15">Watch this round ↗</a>
         </figcaption>
       </figure>
-      <section id="review" class="rows">
+      <section class="rows">
         <h2>From a single peek to a full match plan.</h2>
         <article>
           <span>01</span>

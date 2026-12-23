@@ -1,3 +1,4 @@
+import { FileAge, recentFile } from './FileAge'
 import { localWeb } from './browser'
 import { removeDemo } from './browserLibrary'
 import { useState } from 'react'
@@ -45,6 +46,7 @@ type Props = {
   recovery: () => void
 }
 export function Collection({ lib, current, open, compare, recovery }: Props) {
+  const [days, setDays] = useState(0)
   const [query, search] = useState('')
   const [filter, choose] = useState('All demos')
   const [source, sourceBy] = useState('')
@@ -91,6 +93,7 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
         .toLowerCase()
       return (
         matches(d, filter) &&
+        recentFile(d.mtimeMs, days) &&
         (!source || d.source === source) &&
         query
           .trim()
@@ -146,6 +149,7 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
               </button>
             )}
           </label>
+          <FileAge days={days} set={setDays} />
           <select aria-label="Demo source" value={source} onChange={(e) => sourceBy(e.target.value)}>
             <option value="">All sources</option>
             {[...new Set(all.map((d) => d.source))].map((s) => (
@@ -169,6 +173,7 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
                 className="btn"
                 onClick={() => {
                   choose('All demos')
+                  setDays(0)
                   sourceBy('')
                   search('')
                 }}
