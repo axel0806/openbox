@@ -107,9 +107,29 @@ export type Library = {
   plugin: boolean
   sync: { configured: boolean; status: string }
 }
-export type Pin = { lower?: boolean; id: string; x: number; y: number; time: number; round: number; text: string }
+export type Pin = {
+  lower?: boolean
+  id: string
+  x: number
+  y: number
+  time: number
+  round: number
+  text: string
+}
 export const clock = (sec: number) =>
   Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0')
+export function matchingComments(pins: Pin[], terms: string[]) {
+  return pins
+    .filter((p) => {
+      const text = p.text.toLowerCase()
+      return terms.every((term) =>
+        /^r\d+$/.test(term)
+          ? p.round + 1 === Number(term.slice(1))
+          : clock(p.time) === term || text.includes(term),
+      )
+    })
+    .sort((a, b) => a.round - b.round || a.time - b.time)
+}
 export const money = (n: number) => '$' + n.toLocaleString('en-US')
 export const mapName = (s: string) =>
   s

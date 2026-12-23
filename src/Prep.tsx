@@ -1,7 +1,8 @@
+import PrepClips from './PrepClips'
 import { FileAge, recentFile } from './FileAge'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Download, Play, Plus, Trash2, X } from 'lucide-react'
-import { clock, mapName, read, save, type Library, type Match } from './model'
+import { mapName, read, save, type Library, type Match } from './model'
 import { buyTypes } from './statsEngine'
 import {
   summarize,
@@ -205,26 +206,6 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
   }
   function inspect(title: string, items: Row[], time: (r: Row) => number | undefined = () => 0) {
     show({ title, items: items.map((row) => ({ row, time: time(row) ?? 0 })) })
-  }
-  function watch(items: Evidence['items']) {
-    const map = items[0].row.map
-    void run('Opening rounds', (signal) =>
-      review(
-        {
-          title: board.title,
-          map,
-          items: items.map(({ row, time }) => ({
-            match: row.key,
-            demo: row.id,
-            round: row.n,
-            teams: row.teams,
-            time,
-            note: evidence?.title ?? board.title,
-          })),
-        },
-        signal,
-      ),
-    )
   }
   const split = (
     label: string,
@@ -684,28 +665,14 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                   {[...new Set(evidence.items.map((h) => h.row.map))].map((map) => {
                     const items = evidence.items.filter((h) => h.row.map === map)
                     return (
-                      <section key={map}>
-                        <h4>
-                          {mapName(map)}
-                          <button className="btn" onClick={() => watch(items)}>
-                            Review {items.length} rounds
-                          </button>
-                        </h4>
-                        {items.map((h) => (
-                          <button
-                            className="prep-split evidence"
-                            key={h.row.id + '/' + h.row.n}
-                            onClick={() => watch([h])}
-                          >
-                            <b>R{h.row.n + 1}</b>
-                            <span>{title(h.row.id)}</span>
-                            {h.row.side} · {h.row.buy} vs {h.row.enemy}
-                            <b>{h.row.win ? 'Won' : 'Lost'}</b>
-                            {clock(h.time)}
-                            <Play size={11} />
-                          </button>
-                        ))}
-                      </section>
+                      <PrepClips
+                        key={map}
+                        items={items}
+                        finding={evidence.title}
+                        report={board.title}
+                        title={title}
+                        watch={(list) => void run('Opening rounds', (signal) => review(list, signal))}
+                      />
                     )
                   })}
                 </>

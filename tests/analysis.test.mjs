@@ -10,16 +10,54 @@ import {
   parseSequence,
   findSequences,
 } from '../src/searchEngine.ts'
-import { bounds, encodePlaylist, decodePlaylist, segment, resolvePlaylist } from '../src/playlist.ts'
+import {
+  bounds,
+  clipWindow,
+  mergeClips,
+  encodePlaylist,
+  decodePlaylist,
+  segment,
+  resolvePlaylist,
+} from '../src/playlist.ts'
 import { indexPatterns, findPatterns, buildHeatmap } from '../src/patternEngine.ts'
 import { analyzeClips, scopeRounds, playerTotals, buildReview, reviewQueue } from '../src/statsEngine.ts'
 import maps from '../src/maps.json' with { type: 'json' }
 import { tendencies } from '../src/tendencyEngine.ts'
 import { callouts } from '../src/callouts.ts'
-import { matches, clean } from '../src/model.ts'
+import { matches, clean, matchingComments } from '../src/model.ts'
 import { putCue, position, isPlan } from '../src/animation.ts'
 const game = JSON.parse(gunzipSync(readFileSync(new URL('../server/example.json.gz', import.meta.url))))
 const clips = game.Rounds.map((_, n) => ({ game, n }))
+test('comment search combines exact round, elapsed time and text without reordering stored notes', () => {
+  const notes = [
+    { round: 10, time: 12, text: 'Flash middle' },
+    { round: 0, time: 12.5, text: 'Flash short' },
+    { round: 0, time: 4, text: 'Smoke window' },
+  ]
+  assert.deepEqual(matchingComments(notes, ['r1', 'flash', '0:12']), [notes[1]])
+  assert.deepEqual(matchingComments(notes, []), [notes[2], notes[1], notes[0]])
+  assert.equal(notes[0].round, 10)
+})
+test('prep clips clamp to round boundaries and keep existing coaching work on repeat saves', () => {
+  assert.deepEqual(clipWindow(5, 80, 'context'), { time: 0, until: 15, exact: true })
+  assert.deepEqual(clipWindow(77, 80, 'context'), { time: 67, until: 80, exact: true })
+  assert.deepEqual(clipWindow(15, 80, 'round'), { time: 0 })
+  const clip = segment(clips[0], {
+    ...clipWindow(8, game.Rounds[0].Duration, 'context'),
+    note: 'Opening',
+    lower: true,
+  })
+  const list = { title: 'Prep', map: game.Map, items: [{ ...clip, owner: 'IGL', done: true }] }
+  const incoming = { ...list, items: [clip, { ...clip, note: 'Trade' }] }
+  const saved = mergeClips(list, incoming)
+  assert.equal(saved.items.length, 2)
+  assert.equal(saved.items[0].done, true)
+  assert.equal(saved.items[0].owner, 'IGL')
+  assert.equal(list.items.length, 1)
+  assert.equal(resolvePlaylist(decodePlaylist(encodePlaylist(saved)), clips)[1].exact, true)
+  assert.equal(resolvePlaylist(decodePlaylist(encodePlaylist(saved)), clips)[0].lower, true)
+  assert.throws(() => mergeClips(list, { ...incoming, map: 'another' }), /same map/)
+})
 const search = (text) => findRounds(clips, parseSearch(text, searchNames(clips)))
 const index = indexPatterns(clips, game.Map)
 const filters = {

@@ -1,7 +1,7 @@
 import type { Match } from './model.ts'
 import type { Clip } from './searchEngine.ts'
 
-type Coaching = { exact?: boolean; owner?: string; done?: boolean }
+type Coaching = { exact?: boolean; owner?: string; done?: boolean; lower?: boolean }
 export type Hit = Coaching & { index: number; time: number; until?: number; note?: string }
 export function bounds(hit: Hit | undefined, duration: number) {
   if (!hit) return [0, duration]
@@ -23,6 +23,29 @@ export type Segment = Coaching & {
 export type Playlist = { title: string; map: string; items: Segment[] }
 export const maxSegments = 1000
 
+export type ClipMode = 'moment' | 'context' | 'round'
+export function clipWindow(time: number, duration: number, mode: ClipMode) {
+  const at = Math.max(0, Math.min(time, duration))
+  if (mode === 'round' || duration <= 0) return { time: 0 }
+  if (mode === 'moment') return { time: at }
+  return { time: Math.max(0, at - 10), until: Math.min(duration, at + 10), exact: true }
+}
+
+export function mergeClips(list: Playlist, incoming: Playlist) {
+  if (list.map !== incoming.map) throw Error('Choose a playlist on the same map.')
+  const key = (s: Segment) => JSON.stringify([s.match, s.round, s.time, s.until, !!s.exact, s.note, s.lower])
+  const seen = new Set(list.items.map(key))
+  const items = [...list.items]
+  for (const clip of incoming.items) {
+    const id = key(clip)
+    if (seen.has(id)) continue
+    seen.add(id)
+    items.push(clip)
+  }
+  if (items.length > maxSegments) throw Error('A playlist can hold up to ' + maxSegments + ' clips.')
+  return { ...list, items }
+}
+
 // Library IDs include local paths. Match the same recording across computers
 // using the round starts and teams already present in the parsed replay.
 export function matchKey(game: Match) {
@@ -30,7 +53,7 @@ export function matchKey(game: Match) {
 }
 export function segment(
   { game, n }: Clip,
-  { time, until, note = '', exact, owner, done }: Omit<Hit, 'index'>,
+  { time, until, note = '', exact, owner, done, lower }: Omit<Hit, 'index'>,
 ): Segment {
   return {
     match: matchKey(game),
@@ -43,6 +66,7 @@ export function segment(
     exact,
     owner,
     done,
+    lower,
   }
 }
 export function encodePlaylist(list: Playlist) {
@@ -80,7 +104,8 @@ export function decodePlaylist(raw: string): Playlist {
       (row.exact && (row.until === undefined || row.until <= row.time)) ||
       (row.owner !== undefined && !string(row.owner, 80)) ||
       (row.done !== undefined && typeof row.done !== 'boolean') ||
-      !string(row.note, 500)
+      (row.lower !== undefined && typeof row.lower !== 'boolean') ||
+      !string(row.note, 1500)
     )
       throw Error('A clip contains invalid match, timing or note data.')
     const { match, teams, round, time, until, note } = row
@@ -89,8 +114,9 @@ export function decodePlaylist(raw: string): Playlist {
   return { title: data.title.trim(), map: data.map, items }
 }
 
-function coaching({ owner, done, exact }: Coaching) {
+function coaching({ owner, done, exact, lower }: Coaching) {
   return {
+    ...(lower !== undefined && { lower }),
     ...(owner !== undefined && { owner }),
     ...(done !== undefined && { done }),
     ...(exact !== undefined && { exact }),

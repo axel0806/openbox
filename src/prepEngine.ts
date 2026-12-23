@@ -87,6 +87,7 @@ export function summarize(game: Match) {
           map: game.Map,
           key,
           n: clip.n,
+          duration: round.Duration,
           teams: round.Teams.join(' vs '),
           win: round.Winner === team,
           side: teams[team].side,

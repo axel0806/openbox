@@ -16,8 +16,21 @@ import {
   DatabaseBackup,
   Clock3,
   Layers3,
+  MessageSquare,
 } from 'lucide-react'
-import { api, read, save, mapName, matchDetails, type Entry, type Library, type Match } from './model'
+import {
+  api,
+  read,
+  save,
+  mapName,
+  matchDetails,
+  matchingComments,
+  clock,
+  type Pin,
+  type Entry,
+  type Library,
+  type Match,
+} from './model'
 import type { Catalog, CatalogItem } from './workspace'
 export function matchLabel(m: CatalogItem, blind: boolean) {
   const teams = m.teams ?? []
@@ -52,7 +65,7 @@ type Props = {
   lib: Library
   current: string
   compare: boolean
-  open: (d: Entry) => void
+  open: (d: Entry, pin?: Pin) => void
   recovery: () => void
 }
 export function Collection({ lib, current, open, compare, recovery }: Props) {
@@ -73,6 +86,9 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
     [],
   )
   const blind = read('hideFuture', false)
+  const pins = read<Record<string, Pin[]>>('pins', {})
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  const hits = new Map<string, Pin[]>()
   function update(id: string, patch: CatalogItem) {
     const latest = read<Catalog>('catalog', {})
     const changed = { ...latest, [id]: { ...latest[id], ...patch } }
@@ -85,9 +101,11 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
     { key: 'All demos', icon: Layers3 },
     { key: 'Favorites', icon: Star },
     { key: 'Recently opened', icon: Clock3 },
+    ...(!compare ? [{ key: 'Commented', icon: MessageSquare }] : []),
     ...folders.map((f) => ({ key: 'folder:' + f, icon: Folder })),
   ]
   const matches = (d: Entry, s: string) => {
+    if (s === 'Commented') return !!pins[d.id]?.length
     const m = catalog[d.id]
     return (
       s === 'All demos' ||
@@ -100,6 +118,7 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
   }
   const demos = all
     .filter((d) => {
+      if (!matches(d, filter) || !recentFile(d.mtimeMs, days) || (source && d.source !== source)) return false
       const m = { ...catalog[d.id], ...d.details }
       const haystack = [
         d.name,
@@ -112,16 +131,12 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
       ]
         .join(' ')
         .toLowerCase()
-      return (
-        matches(d, filter) &&
-        recentFile(d.mtimeMs, days) &&
-        (!source || d.source === source) &&
-        query
-          .trim()
-          .toLowerCase()
-          .split(/\s+/)
-          .every((word) => haystack.includes(word))
-      )
+      const missing = terms.filter((word) => !haystack.includes(word))
+      if (!compare && pins[d.id]?.length && (missing.length || filter === 'Commented')) {
+        const found = matchingComments(pins[d.id], missing)
+        if (found.length) hits.set(d.id, found)
+      }
+      return !missing.length || hits.has(d.id)
     })
     .sort((a, b) =>
       filter === 'Recently opened'
@@ -176,7 +191,7 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
             <Search size={15} />
             <input
               aria-label="Search library"
-              placeholder="Search teams, maps, tags or files"
+              placeholder={compare ? 'Teams, maps, tags or files' : 'Teams, maps, files or comments'}
               value={query}
               onChange={(e) => search(e.target.value)}
             />
@@ -258,6 +273,8 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
                         {[
                           m.map && mapName(m.map),
                           m.rounds && m.rounds + ' rounds',
+                          !!pins[d.id]?.length &&
+                            pins[d.id].length + (pins[d.id].length === 1 ? ' comment' : ' comments'),
                           d.source,
                           d.mtimeMs ? new Date(d.mtimeMs).toLocaleDateString() : '',
                           d.size ? Math.ceil(d.size / 1e6) + ' MB' : '',
@@ -288,6 +305,18 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
                     <SlidersHorizontal />
                   </button>
                 </div>
+                {hits.has(d.id) && (
+                  <div className="lib-comments">
+                    {hits.get(d.id)!.map((p) => (
+                      <button key={p.id} title={p.text} onClick={() => open(d, p)}>
+                        <small>
+                          R{p.round + 1} · {clock(p.time)}
+                        </small>
+                        <span>{p.text}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {editing === d.id && (
                   <form
                     className="lib-edit"

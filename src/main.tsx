@@ -38,6 +38,7 @@ import {
   Route,
 } from 'lucide-react'
 import Search from './Search'
+import Comments from './Comments'
 import PathAtlas from './PathAtlas'
 import Patterns from './Patterns'
 import Stats from './Stats'
@@ -373,6 +374,7 @@ function App() {
     const hit = items[at]
     if (!hit) return
     change(hit.index, bounds(hit, Infinity)[0], true)
+    if (hit.lower !== undefined) layer((l) => ({ ...l, lower: !!hit.lower, pins: true }))
     setCursor(at)
   }
   function nextClip(i: number) {
@@ -522,6 +524,32 @@ function App() {
     layer((l) => ({ ...l, lower: !!p.lower, pins: true }))
     open('Comments')
     place([p.x, p.y])
+  }
+  function reviewNotes(selected: Pin[]) {
+    const indexes = new Map<number, number>()
+    clips.forEach((clip, i) => {
+      if (clip.game === m) indexes.set(clip.n, i)
+    })
+    const valid = selected.filter((p) => m.Rounds[p.round]?.Duration > 0)
+    if (!valid.length) return warn('These comments refer to rounds unavailable in this demo.')
+    const reset = valid.some((p) => !indexes.has(p.round))
+    if (reset) {
+      setGames([m])
+      setFilters(clean)
+    }
+    resetView()
+    analysis.onQueue(valid.map((p) => {
+      const duration = m.Rounds[p.round].Duration
+      const at = clamp(p.time, duration)
+      return {
+        index: reset ? p.round : indexes.get(p.round)!,
+        time: Math.max(0, at - 5),
+        until: Math.min(duration, at + 5),
+        exact: true,
+        lower: !!p.lower,
+        note: p.text,
+      }
+    }))
   }
   function resume(game: Match) {
     const position = read<{ round: number; time: number } | null>('position:' + game.id, null)
@@ -742,11 +770,16 @@ function App() {
       window.removeEventListener('pointerdown', pointer)
     }
   })
-  function choose(d: Entry) {
+  function choose(d: Entry, comment?: Pin) {
     run(async () => {
       wait('Reading ' + d.name)
       const game = games.find((g) => g.id === d.id) || (await fetchMatch(d.id))
-      if (modal === 'Add match') {
+      if (comment) {
+        const round = game.Rounds[comment.round]
+        if (!round) throw Error('This round is unavailable in this demo.')
+        load(game, comment.round, clamp(comment.time, round.Duration))
+        layer((l) => ({ ...l, lower: !!comment.lower, pins: true }))
+      } else if (modal === 'Add match') {
         if (game.Map !== m.Map) throw Error('Choose a ' + mapName(m.Map) + ' match for this overlay.')
         if (games.includes(game)) throw Error('This match is already in Multi-view.')
         if (!game.Rounds.some((r) => matches(r, filters)))
@@ -1859,64 +1892,35 @@ function App() {
           </div>
         )}
         {modal === 'Comments' && (
-          <div className="stack">
-            <button
-              className="btn primary"
-              onClick={() => {
-                close()
-                setTool('pin')
-              }}
-            >
-              <MessageSquarePlus size={16} />
-              Pin a comment on the map
-            </button>
-            {!allNotes.length && (
-              <p>No comments on this demo yet. Right-click the radar to leave a note at the current time.</p>
-            )}
-            {allNotes.map((p) => (
-              <div
-                className={pin && pin[0] === p.x && pin[1] === p.y ? 'noteRow pinned' : 'noteRow'}
-                key={p.id}
-              >
-                <button
-                  onClick={() => {
-                    const i = clips.findIndex((c) => c.game === m && c.n === p.round)
-                    if (i < 0) {
-                      setGames([m])
-                      setFilters(clean)
-                      compare([])
-                    }
-                    change(i < 0 ? p.round : i, p.time)
-                    layer({ ...layers, pins: true, lower: !!p.lower })
-                    resetView()
-                    close()
-                  }}
-                >
-                  <small>
-                    Round {p.round + 1} · {clock(p.time)}
-                  </small>
-                  {p.text}
-                </button>
-                <button
-                  title="Share comment with team"
-                  className="icon"
-                  onClick={() => {
-                    stage({ kind: 'pin', pin: p, digest })
-                    open('Teams')
-                  }}
-                >
-                  <Users size={15} />
-                </button>
-                <button
-                  title="Delete comment"
-                  className="icon"
-                  onClick={() => notesFor(allNotes.filter((x) => x !== p))}
-                >
-                  <Trash2 />
-                </button>
-              </div>
-            ))}
-          </div>
+          <Comments
+            key={m.id}
+            notes={allNotes}
+            round={n}
+            focus={pin}
+            update={notesFor}
+            start={() => {
+              close()
+              setTool('pin')
+            }}
+            jump={(p) => {
+              if (!m.Rounds[p.round]) return warn('This round is unavailable in this demo.')
+              const i = clips.findIndex((c) => c.game === m && c.n === p.round)
+              if (i < 0) {
+                setGames([m])
+                setFilters(clean)
+                compare([])
+              }
+              change(i < 0 ? p.round : i, clamp(p.time, m.Rounds[p.round].Duration))
+              layer({ ...layers, pins: true, lower: !!p.lower })
+              resetView()
+              close()
+            }}
+            share={(p) => {
+              stage({ kind: 'pin', pin: p, digest })
+              open('Teams')
+            }}
+            review={reviewNotes}
+          />
         )}
         {modal === 'Add comment' && pin && (
           <form

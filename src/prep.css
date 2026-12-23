@@ -247,6 +247,49 @@
   border-radius: 9px;
   overflow: hidden;
 }
+.prep-clip-tools,
+.prep .prep-save,
+.prep-clip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.prep-clip-tools,
+.prep .prep-save {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.prep .prep-save {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 9px;
+}
+.prep-clips :is(select, input:not([type='checkbox'])) {
+  flex: 1 1 135px;
+  font-size: 12px;
+}
+.prep .prep-save input[aria-label='Note for selected clips'] {
+  flex-basis: 65%;
+}
+.prep-clips p {
+  overflow-wrap: anywhere;
+}
+.prep-clip-row {
+  border-top: 1px solid var(--line);
+}
+.prep-clip-row .evidence {
+  min-width: 0;
+  border-top: none;
+  gap: 7px;
+}
+.prep-clip-row .evidence b {
+  width: 35px;
+}
+.prep-clip-row input {
+  cursor: pointer;
+  flex: none;
+}
 .prep-split i i {
   display: block;
   background: var(--accent);

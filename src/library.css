@@ -1,3 +1,27 @@
+.lib-comments {
+  padding: 0 8px 8px 38px;
+}
+.lib-comments button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 6px;
+  gap: 12px;
+  text-align: left;
+  font-size: 12px;
+}
+.lib-comments button:hover {
+  background: var(--action-hover);
+}
+.lib-comments small {
+  color: var(--muted);
+  flex: none;
+}
+.lib-comments span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .lib-index {
   display: flex;
   justify-content: space-between;

@@ -109,11 +109,15 @@ Try `flash then death` or `T smoke then kill` in **Search rounds**. Use **Sequen
 
 ### Share a review
 
+**Demo library → Commented** lists local comments under each recording. Search by team, map, note text, exact round or elapsed time, for example `Mirage R6 flash` or `0:15`. Click a result to jump to the pin. In **Comments**, edit a note without moving it, undo a deletion while the panel stays open, or review the filtered comments in time order. Review plays five seconds on either side of each pin, clipped to round boundaries. Use **Playlists → Add queue** to save those clips and their notes.
+
 New demos open at the first playable round. Reopening from the library resumes the last paused position saved in this browser. Press **Ctrl + K** or click the command icon near the playback controls to jump to a tool, player, comment or round. Try `R2 0:15`. **Viewer settings → Hide timeline spoilers** hides round winner colors, future event and comment markers, and the voice activity strip. It leaves the score, analysis panels and map layers unchanged.
 
 Select a living player or a recorded grenade, then click **Practice position** to copy a console command for a local practice server on the same map. It uses recorded coordinates and, where available, view angles. A sampled position or release point is approximate. It cannot reproduce movement, jumping, crouching or release timing.
 
 Open **Playlists** beside the timeline and create a playlist for the current map. Add a moment, a round or the active review queue. Reorder clips and enter coaching notes to display during playback. Edits save in the local workspace.
+
+In **Match prep**, open the rounds behind a finding. Select individual rounds, wins or losses within a map. Choose the key moment, ten seconds on either side, or full rounds. **Review** previews the selection. **Save to playlist** creates a local playlist or appends to one on the same map. Repeating the same save skips duplicate clips and preserves assignments and completion status. Change the note or timing to keep a different cut.
 
 For precise cuts, click **Clip** or press `[`, seek forward within the round and click **Set end** or press `]`. Preview the selection, then choose **Save → Add selection** in a playlist. These clips play between the marked times. Search results and moments keep their lead-in and follow-through. Press `\` to clear the selection.
 

@@ -8,6 +8,7 @@ import {
   anchorTime,
   type SyncPoint,
   type Entry,
+  type Pin,
   type Library,
   type Match,
   type Frame,
@@ -201,7 +202,7 @@ export function LibraryPanel({
   recovery: () => void
   lib: Library
   current: string
-  open: (d: Entry) => void
+  open: (d: Entry, pin?: Pin) => void
   upload: (f: File[]) => void
   compare: boolean
 }) {

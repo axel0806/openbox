@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { snapshot, subscribe } from './workspace'
 import {
   Check,
   ClipboardList,
@@ -37,7 +38,7 @@ type Props = {
 }
 
 export default function Playlists({ clips, current, time, queue, range, onReview }: Props) {
-  const [book, setBook] = useState<Book>(() => read('playlists', {}))
+  const book = (useSyncExternalStore(subscribe, snapshot).playlists ?? {}) as Book
   const [selected, select] = useState(() => read('lastPlaylist', ''))
   const [title, setTitle] = useState('')
   const [error, setError] = useState('')
@@ -113,7 +114,6 @@ export default function Playlists({ clips, current, time, queue, range, onReview
   function commit(next: Book, id = selected) {
     try {
       save('playlists', next)
-      setBook(next)
       choose(id)
     } catch {
       setError('Browser storage is full. Export a playlist before removing older clips.')
@@ -400,7 +400,7 @@ export default function Playlists({ clips, current, time, queue, range, onReview
                             aria-label={'Clip ' + (i + 1) + ' note'}
                             value={row.note}
                             placeholder="Add a coaching note"
-                            maxLength={500}
+                            maxLength={1500}
                             onChange={(e) => patch(i, { note: e.target.value })}
                           />
                         </div>
