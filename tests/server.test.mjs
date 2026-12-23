@@ -160,8 +160,18 @@ test('lists and serves the bundled example', async () => {
 
 test('rejects invalid raw and compressed uploads without retaining files', async () => {
   const invalid = Buffer.from('not a demo')
+  const truncated = Buffer.from('PBDEMS2\0')
+  const incomplete = 'Incomplete CS2 demo. Download the full recording and retry.'
+  const damaged = 'Damaged or incomplete compressed demo. Download the full recording and retry.'
   const cases = [
     ['match.txt', invalid],
+    ['match.dem', truncated.subarray(0, 7), 'This is not a CS2 .dem recording.'],
+    ['match.dem', truncated, incomplete],
+    ['match.dem.gz', gzipSync(truncated), incomplete],
+    ['match.dem.zst', zstdCompressSync(truncated), incomplete],
+    ['match.dem.gz', gzipSync(Buffer.from('PBDEMS2\0payload')).subarray(0, -3), damaged],
+    ['match.dem.zst', zstdCompressSync(Buffer.from('PBDEMS2\0payload')).subarray(0, -1), damaged],
+    ['match.dem.zst', invalid, damaged],
     ['match.dem', invalid, 'This is not a CS2 .dem recording.'],
     ['match.dem.gz', gzipSync(invalid), 'This is not a CS2 .dem recording.'],
     ['match.dem.zst', zstdCompressSync(invalid), 'This is not a CS2 .dem recording.'],
@@ -176,6 +186,30 @@ test('rejects invalid raw and compressed uploads without retaining files', async
     if (error) assert.deepEqual(result, { error }, name)
     else assert.ok(result.error, name)
   }
+  assert.deepEqual(await readdir(join(workspace, '.data', 'demos')), [])
+})
+
+test('rejects a bad split header before the upload finishes', async () => {
+  const response = await new Promise((resolve, reject) => {
+    const req = httpRequest(origin + '/api/upload?name=broken.dem', {
+      method: 'POST',
+      headers: { ...uploadHeaders, 'Content-Length': 1024 ** 3 },
+      signal: AbortSignal.timeout(5000),
+    }, async (res) => {
+      try {
+        const chunks = []
+        for await (const chunk of res) chunks.push(chunk)
+        resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) })
+      } catch (error) {
+        reject(error)
+      } finally {
+        req.destroy()
+      }
+    })
+    req.on('error', reject)
+    req.write('PBDE', () => req.write('MS2!'))
+  })
+  assert.deepEqual(json(response, 400), { error: 'This is not a CS2 .dem recording.' })
   assert.deepEqual(await readdir(join(workspace, '.data', 'demos')), [])
 })
 

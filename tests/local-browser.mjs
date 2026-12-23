@@ -52,6 +52,12 @@ try {
     buffer: Buffer.from('bad'),
   })
   await p.getByText(/Invalid CS2 demo header/).waitFor()
+  await input.setInputFiles({
+    name: 'truncated.dem',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('PBDEMS2\0'),
+  })
+  await p.getByText(/Incomplete CS2 demo/).waitFor()
   for (const [extension, compress] of [['gz', gzipSync], ['zst', zstdCompressSync]]) {
     await input.setInputFiles({
       name: 'invalid.dem.' + extension,

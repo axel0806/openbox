@@ -72,6 +72,8 @@ export async function importDemo(file: File, progress: (value: string) => void, 
   const magic: Record<string, string> = { dem: 'PBDEMS2\0', bz2: 'BZh', gz: '\x1f\x8b', zst: '\x28\xb5\x2f\xfd' }
   if (!header.startsWith(magic[suffix]))
     throw Error('Invalid CS2 demo header.')
+  if (suffix === 'dem' && file.size === 8)
+    throw Error('Incomplete CS2 demo. Download the full recording and retry.')
   signal.throwIfAborted()
   progress('Starting parser')
   const worker = new Worker('./parser/read.js')

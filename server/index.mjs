@@ -178,6 +178,23 @@ async function parse(id) {
     )
   return pending.get(id)
 }
+const demoMagic = Buffer.from('PBDEMS2\0')
+async function* validateDemo(chunks) {
+  let size = 0
+  for await (const chunk of chunks) {
+    if (size < demoMagic.length) {
+      const prefix = chunk.subarray(0, demoMagic.length - size)
+      if (!prefix.equals(demoMagic.subarray(size, size + prefix.length)))
+        throw Error('This is not a CS2 .dem recording.')
+    }
+    size += chunk.length
+    if (size > 2 * 1024 ** 3) throw Error('Demo exceeds 2 GB')
+    yield chunk
+  }
+  if (size < demoMagic.length) throw Error('This is not a CS2 .dem recording.')
+  if (size === demoMagic.length) throw Error('Incomplete CS2 demo. Download the full recording and retry.')
+}
+
 async function store(input, file, name) {
   const temp = file + '.' + randomUUID() + '.part'
   const decompress = /\.gz$/i.test(name)
@@ -186,30 +203,14 @@ async function store(input, file, name) {
       ? [createZstdDecompress()]
       : []
   try {
-    await pipeline(
-      input,
-      ...decompress,
-      async function* (chunks) {
-        let n = 0
-        for await (const chunk of chunks) {
-          n += chunk.length
-          if (n > 2 * 1024 ** 3) throw Error('Demo exceeds 2 GB')
-          yield chunk
-        }
-      },
-      fs.createWriteStream(temp),
-    )
-    const fd = fs.openSync(temp, 'r'),
-      magic = Buffer.alloc(8)
-    try {
-      fs.readSync(fd, magic)
-    } finally {
-      fs.closeSync(fd)
-    }
-    if (magic.toString() !== 'PBDEMS2\0') throw Error('This is not a CS2 .dem recording.')
-    fs.renameSync(temp, file)
+    await pipeline(input, ...decompress, validateDemo, fs.createWriteStream(temp))
+    await fs.promises.rename(temp, file)
+  } catch (err) {
+    if (decompress.length && /^(Z_|ZSTD_)/.test(err.code))
+      throw Error('Damaged or incomplete compressed demo. Download the full recording and retry.')
+    throw err
   } finally {
-    fs.rmSync(temp, { force: true })
+    await fs.promises.rm(temp, { force: true })
   }
 }
 async function importArchive(req, name) {
@@ -224,7 +225,7 @@ async function importArchive(req, name) {
       async function* (chunks) {
         let total = 0,
           head = Buffer.alloc(0)
-        let limit = /\.dem\.zst$/i.test(name) ? 2 : 4
+        let limit = 4
         for await (const buf of chunks) {
           total += buf.length
           if (head.length < 8) {
@@ -456,14 +457,16 @@ const server = createServer(async (req, res) => {
     if (path === '/api/upload' && req.method === 'POST') {
       const name = (url.searchParams.get('name') || '').replace(/[^a-z0-9_.-]/gi, '_').slice(-150)
       let paths
-      if (/\.(rar|zst|zip|bz2)$/i.test(name)) {
-        paths = await importArchive(req, name)
-      } else {
-        if (!/\.dem(\.gz)?$/i.test(name))
-          throw Error('Choose a .dem, .dem.gz, .rar, .zip, .bz2 or .zst file.')
-        const file = join(inbox, randomUUID().slice(0, 8) + '--' + name.replace(/\.gz$/i, ''))
-        await store(req, file, name)
+      // Keep the HTTP response writable when a decoder rejects an unfinished upload.
+      const body = req.iterator({ destroyOnReturn: false })
+      if (/\.dem(\.(gz|zst))?$/i.test(name)) {
+        const file = join(inbox, randomUUID().slice(0, 8) + '--' + name.replace(/\.(gz|zst)$/i, ''))
+        await store(body, file, name)
         paths = [file]
+      } else if (/\.(rar|zst|zip|bz2)$/i.test(name)) {
+        paths = await importArchive(body, name)
+      } else {
+        throw Error('Choose a .dem, .dem.gz, .rar, .zip, .bz2 or .zst file.')
       }
       const { byPath } = await library(paths)
       const entries = paths.map((path) => byPath.get(path))
@@ -494,6 +497,7 @@ const server = createServer(async (req, res) => {
     }
     send({ error: 'Not found' }, 404)
   } catch (err) {
+    if (!req.complete && !res.headersSent) res.setHeader('Connection', 'close')
     if (!res.headersSent) send({ error: err.message }, 400)
   }
 })
