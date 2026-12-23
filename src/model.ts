@@ -1,6 +1,7 @@
 import { stored, snapshot, persist } from './workspace.ts'
 export type Vec = [number, number]
 export type Player = {
+  Boosted?: boolean
   Pitch?: number
   Place?: string
   X: number

@@ -106,14 +106,35 @@ export function summarize(game: Match) {
             }
           : undefined
       // Sample all teammates on the same recorded frame. Do not interpolate across gaps.
-      const snapshots: { time: number; alive: number }[] = []
+      type Point = { X: number; Y: number; Z: number; Boosted?: boolean }
+      const snapshots: {
+        time: number
+        alive: number
+        coords?: Point[]
+        opposition?: (Point & { place: string })[]
+      }[] = []
       for (const f of round.Frames) {
         if (f.Time > 45.5) break
         const second = Math.floor(f.Time)
         if (snapshots[second] || f.Time - second > 0.5) continue
         const states = players.map((p) => f.P[p.slot])
         if (states.some((p) => !p || (p.HP > 0 && !p.Place))) continue
-        snapshots[second] = { time: f.Time, alive: states.filter((p) => p.HP > 0).length }
+        const rivals = pistol ? (team === 0 ? f.P.slice(round.CT) : f.P.slice(0, round.CT)) : []
+        snapshots[second] = {
+          time: f.Time,
+          alive: states.filter((p) => p.HP > 0).length,
+          opposition:
+            rivals.length === 5 && rivals.every((p) => p?.HP > 0 && p.Place)
+              ? rivals.map(({ X, Y, Z, Boosted, Place }) => ({
+                  X,
+                  Y,
+                  Z,
+                  Boosted,
+                  place: placeName(Place, game.Map),
+                }))
+              : undefined,
+          coords: pistol ? states.map(({ X, Y, Z, Boosted }) => ({ X, Y, Z, Boosted })) : undefined,
+        }
       }
       return [
         {
@@ -124,6 +145,15 @@ export function summarize(game: Match) {
           n: clip.n,
           duration: round.Duration,
           teams: round.Teams.join(' vs '),
+          opponent: teams[1 - team].id.startsWith('demo:')
+            ? (team === 0 ? round.Players.slice(round.CT) : round.Players.slice(0, round.CT))
+                .slice()
+                .sort()
+                .join(', ') || 'Unknown opponent'
+            : teams[1 - team].label,
+          duel: opening
+            ? { killer: opening.event.Player, victim: opening.event.Victim, weapon: opening.event.Weapon }
+            : undefined,
           win: round.Winner === team,
           side: teams[team].side,
           buy: teams[team].buy,

@@ -1,8 +1,8 @@
 import PrepClips from './PrepClips'
 import { Setups, opening } from './Setups'
 import { Veto } from './Veto'
-import { PistolReport, pistolDefaults } from './PistolReport'
-import { pistolReport } from './pistols'
+import { PistolReport, pistolDefaults, savedSpots } from './PistolReport'
+import { pistolReport, failureGroups } from './pistols'
 import { FileAge, recentFile } from './FileAge'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Download, Play, Plus, Trash2, X } from 'lucide-react'
@@ -53,6 +53,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
   const [tracker, track] = useState('')
   const [setup, setSetup] = useState(opening)
   const [pistol, setPistol] = useState(pistolDefaults)
+  const [custom, rename] = useState(savedSpots)
   const [from, fromAt] = useState(0),
     [until, untilAt] = useState(20)
   const [prePlant, before] = useState(true)
@@ -299,13 +300,22 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
               (pistol.exact ? 'Exact callouts' : 'Grouped callouts'),
             ...(pistolPlayer ? ['With ' + rows[0].players.find((p) => p.id === pistolPlayer)?.name] : []),
             ...breakdown(rows, (r) => mapName(r.map) + ' · ' + r.side).flatMap((g) => {
-              const report = pistolReport(g.items, pistol.second, pistol.exact)
+              const report = pistolReport(g.items, pistol.second, pistol.exact, custom)
               return [
                 g.title + ' · ' + report.names.size + ' / ' + g.items.length + ' complete',
-                ...report.groups.map(
-                  (t) =>
-                    t.title + ' · ' + ratio(t.items.length, report.names.size) + ' · ' + t.wins + ' wins',
-                ),
+                ...report.groups.flatMap((t) => [
+                  t.title +
+                    ' · Share ' +
+                    ratio(t.items.length, report.names.size) +
+                    ' · Won ' +
+                    ratio(t.wins, t.items.length),
+                  ...breakdown(t.items, (r) => r.opponent).map(
+                    (o) => '  vs ' + o.title + ' · Won ' + ratio(o.wins, o.items.length),
+                  ),
+                  ...failureGroups(t.items).map(
+                    (f) => '  ' + f.label + ' · Lost ' + ratio(f.losses.length, f.sample.length),
+                  ),
+                ]),
               ]
             }),
             '',
@@ -769,6 +779,8 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                     <PistolReport
                       rows={rows}
                       rosterRows={allRows}
+                      custom={custom}
+                      rename={rename}
                       past={past}
                       lib={lib}
                       query={pistol}

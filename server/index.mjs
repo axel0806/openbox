@@ -60,7 +60,7 @@ const inbox = resolve('.data/demos')
 const comms = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'Recordings')
 for (const d of [inbox, '.data/cache']) fs.mkdirSync(d, { recursive: true })
 const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 20)
-const cache = (id) => '.data/cache/v8-' + id + '.json.gz'
+const cache = (id) => '.data/cache/v9-' + id + '.json.gz'
 const workspace = openWorkspace('.data/workspace.sqlite')
 const voiceDir = resolve('.data/voice')
 fs.mkdirSync(voiceDir, { recursive: true })
@@ -101,7 +101,7 @@ async function scan(uploads) {
           file,
           stat,
           legacy,
-          !['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8'].some((v) =>
+          !['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9'].some((v) =>
             fs.existsSync('.data/cache/' + v + '-' + legacy + '.json.gz'),
           ),
         )
@@ -202,14 +202,19 @@ async function store(input, file, name) {
     : /\.zst$/i.test(name)
       ? [createZstdDecompress()]
       : []
+  const output = fs.createWriteStream(temp)
+  const closed = new Promise((resolve) => output.once('close', resolve))
   try {
-    await pipeline(input, ...decompress, validateDemo, fs.createWriteStream(temp))
+    await pipeline(input, ...decompress, validateDemo, output)
     await fs.promises.rename(temp, file)
   } catch (err) {
     if (decompress.length && /^(Z_|ZSTD_)/.test(err.code))
       throw Error('Damaged or incomplete compressed demo. Download the full recording and retry.')
     throw err
   } finally {
+    // Header rejection can precede the asynchronous file open on Windows.
+    output.destroy()
+    await closed
     await fs.promises.rm(temp, { force: true })
   }
 }

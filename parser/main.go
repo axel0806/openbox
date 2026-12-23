@@ -47,6 +47,7 @@ type Frame struct {
 	Carrier string
 }
 type State struct {
+	Boosted                                               bool `json:",omitempty"`
 	Pitch                                                 float64
 	Place                                                 string `json:",omitempty"`
 	X, Y, Z, Yaw, HP, Armor, Cash, Kills, Deaths, Assists int
@@ -271,6 +272,19 @@ func parseDemo(f io.Reader) (*Match, error) {
 		frame := Frame{Time: t, Bomb: pos(v.X, v.Y), Carrier: name(b.Carrier)}
 		for i, q := range players {
 			s := state(q)
+			// Ground handles distinguish a live teammate boost from an elevated ledge.
+			if pawn := q.PlayerPawnEntity(); s.HP > 0 && pawn != nil {
+				if handle, ok := pawn.PropertyValue("m_hGroundEntity"); ok && handle.Any != nil && handle.UInt64() != 0 {
+					if ground := p.GameState().EntityByHandle(handle.UInt64()); ground != nil {
+						for _, other := range players {
+							if other != q && other.Team == q.Team && other.PlayerPawnEntity() == ground && other.IsAlive() {
+								s.Boosted = true
+								break
+							}
+						}
+					}
+				}
+			}
 			if s.HP <= 0 && len(r.Frames) > 0 {
 				prev := r.Frames[len(r.Frames)-1].P[i]
 				s.X = prev.X

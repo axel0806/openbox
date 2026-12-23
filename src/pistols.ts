@@ -61,22 +61,78 @@ export function loadout(row: Row) {
   )
   return counts(equipment) || 'No armor, kits or utility'
 }
-export function pistolReport(rows: Row[], second: number, exact: boolean) {
+export type Spot = { X: number; Y: number; Z: number; Boosted?: boolean }
+export type SpotName = Spot & { map: string; name: string }
+export function detailedPosition(map: string, place: string, point?: Spot, custom: SpotName[] = []) {
+  if (!point) return place
+  const { X: x, Y: y, Z: z } = point
+  let name = place
+  if (map === 'de_mirage') {
+    if (x >= -55 && x <= 170 && y >= -2190 && y <= -1830 && z < -110 && z > -220) name = 'Underbalc'
+    else if (place === 'Apartments' || (x >= -2100 && x <= -1000 && y >= 660 && y <= 900 && z > -150))
+      name = 'B Apps'
+    else if (place === 'B Site' && x < -2390 && y > -100 && y < 490) name = 'B Bench'
+    else if (place === 'A Site' && x >= -650 && x <= -280 && y < -2070) name = 'A Default'
+    else if (place === 'A Site' && x < -740 && y < -2020) name = 'Ticket'
+  }
+  let nearest = 96
+  for (const spot of custom) {
+    if (spot.map !== map || Math.abs(spot.Z - z) > 42) continue
+    const dist = Math.hypot(spot.X - x, spot.Y - y)
+    if (dist <= nearest) {
+      nearest = dist
+      name = spot.name
+    }
+  }
+  return point.Boosted ? 'Boosted ' + name : name
+}
+export function opposition(row: Row, second: number, exact: boolean, custom: SpotName[] = []) {
+  return counts(
+    row.snapshots[second]?.opposition?.map((p) =>
+      exact ? detailedPosition(row.map, p.place, p, custom) : lane(row.map, p.place),
+    ) ?? [],
+  )
+}
+export function failureGroups(rows: Row[]) {
+  const cases: [string, (r: Row) => boolean][] = [
+    ['Lost opening duel', (r) => r.opener === false],
+    ['Opening death untraded', (r) => r.opener === false && !r.traded],
+    ['Won opening duel', (r) => r.opener === true],
+    ['A plant', (r) => r.site === 'A'],
+    ['B plant', (r) => r.site === 'B'],
+    ['No confirmed plant', (r) => r.site !== 'A' && r.site !== 'B'],
+    [
+      'Damage before team utility',
+      (r) => r.firstDamage !== undefined && (!r.firstThrow || r.firstDamage < r.firstThrow.Time),
+    ],
+  ]
+  return cases
+    .map(([label, match]) => {
+      const sample = rows.filter(match)
+      return { label, sample, losses: sample.filter((r) => !r.win) }
+    })
+    .filter((c) => c.losses.length)
+    .sort((a, b) => b.losses.length - a.losses.length)
+}
+export function pistolReport(rows: Row[], second: number, exact: boolean, custom: SpotName[] = []) {
   const names = new Map<Row, string>()
   const mapped = new Map<string, string>()
   const spots = new Map<Row, string[]>()
   for (const row of rows) {
     const players = positions(row, second, true)
     if (!players) continue
-    const areas = players.map((p) => {
-      const area = exact ? p.place : lane(row.map, p.place)
-      if (area !== p.place) mapped.set(p.place, area)
+    const labels = players.map((p, i) =>
+      detailedPosition(row.map, p.place, row.snapshots[second].coords?.[i], custom),
+    )
+    const areas = players.map((p, i) => {
+      const area = exact ? labels[i] : lane(row.map, p.place)
+      if (!exact && area !== p.place) mapped.set(p.place, area)
       return area
     })
     names.set(row, counts(areas))
     spots.set(
       row,
-      players.map((p) => p.name + ' · ' + p.place),
+      players.map((p, i) => p.name + ' · ' + labels[i]),
     )
   }
   const groups = breakdown(rows, (r) => names.get(r) ?? '')

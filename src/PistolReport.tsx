@@ -1,18 +1,28 @@
-import { mapName, clock, type Library } from './model'
+import { Fragment } from 'react'
+import { mapName, clock, read, save, type Library } from './model'
 import { breakdown, pct, type Row } from './prepEngine'
-import { pistolReport, pace, loadout } from './pistols'
+import { pistolReport, pace, loadout, failureGroups, opposition, type SpotName } from './pistols'
 
-export const pistolDefaults = { second: 12, exact: false, threshold: 20, player: '' }
+export const pistolDefaults = { second: 12, exact: true, threshold: 20, player: '', sort: 'frequency' }
+export function savedSpots() {
+  return read<SpotName[]>('pistolSpots', [])
+}
 type Props = {
   rows: Row[]
   rosterRows: Row[]
+  custom: SpotName[]
+  rename: (spots: SpotName[]) => void
   past: Row[]
   lib: Library
   query: typeof pistolDefaults
   update: (q: typeof pistolDefaults) => void
   inspect: (title: string, items: Row[], time?: (r: Row) => number | undefined) => void
 }
-export function PistolReport({ rows, rosterRows, past, lib, query, update, inspect }: Props) {
+export function PistolReport({ rows, rosterRows, past, lib, query, update, inspect, custom, rename }: Props) {
+  function store(next: SpotName[]) {
+    save('pistolSpots', next)
+    rename(next)
+  }
   const files = new Map(lib.demos.map((d) => [d.id, d]))
   const { second, exact, threshold } = query
   const change = (patch: Partial<typeof query>) => update({ ...query, ...patch })
@@ -31,7 +41,17 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
             onChange={(e) => change({ exact: e.target.value === 'exact' })}
           >
             <option value="area">Group nearby callouts</option>
-            <option value="exact">Exact callouts</option>
+            <option value="exact">Detailed positions</option>
+          </select>
+          <select
+            aria-label="Sort pistol setups"
+            value={query.sort}
+            onChange={(e) => change({ sort: e.target.value })}
+          >
+            <option value="frequency">Most common</option>
+            <option value="positions">By position</option>
+            <option value="losses">Most losses</option>
+            <option value="rate">Highest win rate</option>
           </select>
           <select
             aria-label="Require pistol player"
@@ -74,14 +94,41 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
           Rounds 1 and 13 by score. Formations require five living teammates with known positions before the
           plant. Add demos of the same team to find repeats.
         </p>
+        {exact && (
+          <p>
+            Positions use map callouts and approximate Mirage landmarks. Boosted means standing on a teammate
+            in a newly parsed demo. Name a spot in Round history to group nearby positions across demos.
+          </p>
+        )}
+        {custom.length > 0 && (
+          <details>
+            <summary>Saved position names · {custom.length}</summary>
+            {custom.map((s, i) => (
+              <div className="scout-row" key={i}>
+                <span>
+                  {mapName(s.map)} · {s.name} ({s.X}, {s.Y})
+                </span>
+                <button onClick={() => store(custom.filter((x) => x !== s))}>Remove name</button>
+              </div>
+            ))}
+          </details>
+        )}
       </section>
       {sets.map(({ title, items }) => {
         const { map, side } = items[0]
-        const report = pistolReport(items, second, exact)
+        const report = pistolReport(items, second, exact, custom)
+        const ranked = [...report.groups].sort((a, b) => {
+          if (query.sort === 'positions')
+            return a.title.replace(/\d+ /g, '').localeCompare(b.title.replace(/\d+ /g, ''))
+          if (query.sort === 'losses') return b.items.length - b.wins - (a.items.length - a.wins)
+          if (query.sort === 'rate') return b.wins / b.items.length - a.wins / a.items.length
+          return 0
+        })
         const baseline = pistolReport(
           past.filter((r) => r.map === map && r.side === side),
           second,
           exact,
+          custom,
         )
         const count = report.names.size
         const at = (r: Row) => r.snapshots[second]?.time
@@ -117,7 +164,7 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
                 <p>
                   {report.groups[0].items.length === 1
                     ? 'No repeated setup at this time.'
-                    : 'Ranked by frequency among complete formations.'}{' '}
+                    : 'Share of complete formations.'}{' '}
                   {count < 5 ? 'Small sample.' : ''}
                 </p>
                 <table>
@@ -125,32 +172,143 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
                     <tr>
                       <th>Setup at +{second}s</th>
                       <th>Share</th>
-                      <th>Wins</th>
+                      <th>Win rate</th>
                       {baseline.names.size > 0 && <th>Comparison</th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {report.groups.map((g) => {
+                    {ranked.map((g) => {
                       const prev = baseline.groups.find((x) => x.title === g.title)?.items.length ?? 0
+                      const opponents = breakdown(g.items, (r) => r.opponent)
+                      const lost = g.items.filter((r) => !r.win)
+                      const cases = failureGroups(g.items)
+                      const matchups = breakdown(g.items, (r) => opposition(r, second, exact, custom))
                       return (
-                        <tr key={g.title}>
-                          <td>
-                            <button onClick={() => review(g.title + ' +' + second + 's', g.items, at)}>
-                              ▶ {g.title}
-                            </button>
-                          </td>
-                          <td>
-                            {g.items.length}/{count} · {pct(g.items.length, count)}
-                          </td>
-                          <td>
-                            {g.wins}/{g.items.length}
-                          </td>
-                          {baseline.names.size > 0 && (
+                        <Fragment key={g.title}>
+                          <tr>
                             <td>
-                              {prev}/{baseline.names.size}
+                              <button onClick={() => review(g.title + ' +' + second + 's', g.items, at)}>
+                                ▶ {g.title}
+                              </button>
                             </td>
-                          )}
-                        </tr>
+                            <td>
+                              {g.items.length}/{count} · {pct(g.items.length, count)}
+                            </td>
+                            <td>
+                              {pct(g.wins, g.items.length)} · {g.wins}/{g.items.length}
+                            </td>
+                            {baseline.names.size > 0 && (
+                              <td>
+                                {prev}/{baseline.names.size}
+                              </td>
+                            )}
+                          </tr>
+                          <tr className="pistol-breakdown">
+                            <td colSpan={baseline.names.size ? 4 : 3}>
+                              <details>
+                                <summary>
+                                  vs{' '}
+                                  {opponents
+                                    .slice(0, 2)
+                                    .map((o) => o.title)
+                                    .join(' / ')}
+                                  {opponents.length > 2 ? ' +' + (opponents.length - 2) : ''} · {lost.length}{' '}
+                                  {lost.length === 1 ? 'loss' : 'losses'}
+                                </summary>
+                                {opponents.map((o) => (
+                                  <button
+                                    key={o.title}
+                                    onClick={() => review(g.title + ' vs ' + o.title, o.items, at)}
+                                  >
+                                    <span>▶ vs {o.title}</span>
+                                    <b>
+                                      {pct(o.wins, o.items.length)} won · {o.wins}/{o.items.length}
+                                    </b>
+                                  </button>
+                                ))}
+                                {matchups.length > 0 && (
+                                  <>
+                                    <h4>
+                                      Facing at +{second}s <small>Your win rate</small>
+                                    </h4>
+                                    {matchups.map((m) => (
+                                      <button
+                                        key={m.title}
+                                        onClick={() => review(g.title + ' facing ' + m.title, m.items, at)}
+                                      >
+                                        <span>▶ {m.title}</span>
+                                        <b>
+                                          {pct(m.wins, m.items.length)} won · {m.wins}/{m.items.length}
+                                        </b>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                                {!!lost.length && (
+                                  <>
+                                    <h4>
+                                      Loss situations <small>Losses / rounds in each situation</small>
+                                    </h4>
+                                    {cases.map((c) => (
+                                      <button
+                                        key={c.label}
+                                        onClick={() =>
+                                          review(g.title + ' · Loss · ' + c.label, c.losses, (r) =>
+                                            c.label.endsWith('plant')
+                                              ? (r.plantTime ?? at(r))
+                                              : c.label.startsWith('Damage')
+                                                ? r.firstDamage
+                                                : r.openingTime,
+                                          )
+                                        }
+                                      >
+                                        <span>▶ {c.label}</span>
+                                        <b>
+                                          {pct(c.losses.length, c.sample.length)} lost · {c.losses.length}/
+                                          {c.sample.length}
+                                        </b>
+                                      </button>
+                                    ))}
+                                    <p>Situations can overlap. Select a row to replay its losses.</p>
+                                    <button onClick={() => review(g.title + ' · Losses', lost, at)}>
+                                      ▶ Review all losses
+                                    </button>
+                                    {lost.map((r) => (
+                                      <button
+                                        key={r.id + ':' + r.n}
+                                        onClick={() =>
+                                          review(
+                                            g.title + ' vs ' + r.opponent,
+                                            [r],
+                                            (x) => x.openingTime ?? at(x),
+                                          )
+                                        }
+                                      >
+                                        <span>
+                                          R{r.n + 1} vs {r.opponent} ·{' '}
+                                          {r.duel
+                                            ? r.duel.killer +
+                                              ' → ' +
+                                              r.duel.victim +
+                                              ' (' +
+                                              r.duel.weapon +
+                                              ')'
+                                            : 'No recorded opening kill'}{' '}
+                                          ·{' '}
+                                          {r.site === 'A' || r.site === 'B'
+                                            ? r.site + ' plant'
+                                            : 'No confirmed plant'}
+                                          <br />
+                                          Facing {opposition(r, second, exact, custom) || 'unknown formation'}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
+                              </details>
+                            </td>
+                          </tr>
+                        </Fragment>
                       )
                     })}
                   </tbody>
@@ -232,10 +390,44 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
               return (
                 <details key={r.id + ':' + r.n}>
                   <summary>
-                    {r.win ? 'W' : 'L'} · R{r.n + 1} · {name ?? 'Incomplete'} {repeat ? ' · Repeat' : ''} ·{' '}
-                    {files.get(r.id)?.name ?? r.teams}
+                    {r.win ? 'W' : 'L'} · R{r.n + 1} · {name ?? 'Incomplete'} {repeat ? ' · Repeat' : ''} · vs{' '}
+                    {r.opponent} · {files.get(r.id)?.name ?? r.teams}
                   </summary>
-                  <p>{report.spots.get(r)?.join(' / ')}</p>
+                  {report.spots.get(r)?.map((label, j) => {
+                    const spot = r.snapshots[second].coords?.[j]
+                    return (
+                      <form
+                        className="scout-row"
+                        key={j}
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          const name = String(new FormData(e.currentTarget).get('position') ?? '').trim()
+                          if (!spot || !name) return
+                          store([
+                            ...custom.filter(
+                              (s) => !(s.map === map && s.X === spot.X && s.Y === spot.Y && s.Z === spot.Z),
+                            ),
+                            { map, X: spot.X, Y: spot.Y, Z: spot.Z, name },
+                          ])
+                          e.currentTarget.reset()
+                        }}
+                      >
+                        <span>{label}</span>
+                        {spot && exact && (
+                          <>
+                            <input
+                              aria-label={'Name spot for ' + r.players[j].name}
+                              name="position"
+                              placeholder="Custom position"
+                              maxLength={36}
+                              required
+                            />
+                            <button type="submit">Save name</button>
+                          </>
+                        )}
+                      </form>
+                    )
+                  })}
                   {r.pistol?.gear.map(
                     (g, j) =>
                       g && (

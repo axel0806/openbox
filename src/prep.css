@@ -403,7 +403,8 @@
   padding: 8px 0;
   overflow-wrap: anywhere;
 }
-.pistol-report details[open] summary, .pistol-report summary:hover {
+.pistol-report details[open] summary,
+.pistol-report summary:hover {
   color: var(--accent);
 }
 .prep .pistol-report td:first-child button {
@@ -415,6 +416,26 @@
 }
 .pistol-report td:not(:first-child) {
   white-space: nowrap;
+}
+.pistol-report .pistol-breakdown td {
+  padding: 0 5px 8px;
+}
+.pistol-report .pistol-breakdown details {
+  border: none;
+  padding: 3px 0;
+}
+.pistol-breakdown summary {
+  padding-bottom: 5px;
+}
+.pistol-breakdown button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0;
+}
+.pistol-breakdown button b {
+  white-space: nowrap;
+  color: var(--muted);
 }
 .scout th,
 .scout td,

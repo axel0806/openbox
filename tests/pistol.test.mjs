@@ -3,12 +3,35 @@ import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import { summarize, contactOrder } from '../src/prepEngine.ts'
-import { loadout, pistolReport, pace } from '../src/pistols.ts'
+import { loadout, pistolReport, pace, detailedPosition, opposition, failureGroups } from '../src/pistols.ts'
 
 const game = JSON.parse(gunzipSync(readFileSync('server/example.json.gz')))
 game.id = 'example'
 const data = summarize(game)
 const [ct, t] = ['CT', 'T'].map((side) => data.sides.find((r) => r.side === side && r.pistol))
+test('detailed setups separate floors, teammate boosts, custom spots and opposing formations', () => {
+  const floor = { X: 50, Y: -2000, Z: -164 }
+  assert.equal(detailedPosition('de_mirage', 'A Site', floor), 'Underbalc')
+  assert.equal(detailedPosition('de_mirage', 'Palace', { ...floor, Z: -30 }), 'Palace')
+  assert.equal(
+    detailedPosition('de_mirage', 'Apartments', { X: -1300, Y: 800, Z: -60, Boosted: true }),
+    'Boosted B Apps',
+  )
+  const custom = [{ ...floor, map: 'de_mirage', name: 'Shadow' }]
+  assert.equal(detailedPosition('de_mirage', 'A Site', floor, custom), 'Shadow')
+  assert.equal(detailedPosition('de_mirage', 'Palace', { ...floor, Z: -30 }, custom), 'Palace')
+  assert.equal(detailedPosition('de_inferno', 'A Site', floor, custom), 'A Site')
+  assert.equal(opposition(ct, 12, true), pistolReport([t], 12, true).names.get(t))
+  assert.equal(ct.opponent, 'Apex')
+  assert.equal(t.opponent, 'North')
+})
+test('failure rates include wins under the same conditions and exclude unrelated rounds', () => {
+  const rows = [ct, { ...ct, win: true }, { ...ct, win: true, site: 'A' }]
+  const b = failureGroups(rows).find((c) => c.label === 'B plant')
+  assert.equal(b.sample.length, 2)
+  assert.deepEqual(b.losses, [ct])
+  assert.deepEqual(failureGroups([t]), [])
+})
 test('pistols use score and separate the two teams, starting equipment and throw times', () => {
   assert.equal(data.sides.filter((r) => r.pistol).length, 2)
   assert.equal(loadout(ct), '3 armor · 1 Flashbang · 1 kit')
