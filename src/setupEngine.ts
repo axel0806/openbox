@@ -1,5 +1,22 @@
 import type { Row } from './prepEngine.ts'
 
+export function positions(row: Row, second: number, intact: boolean) {
+  const sample = row.snapshots[second]
+  if (
+    !sample ||
+    !sample.alive ||
+    row.players.length !== 5 ||
+    (intact && sample.alive !== 5) ||
+    (row.plantTime !== undefined && sample.time >= row.plantTime)
+  )
+    return
+  const located = row.players.flatMap((p) => {
+    const visit = p.visits.find((v) => v.from <= sample.time && sample.time <= v.until)
+    return visit ? [{ name: p.name, place: visit.place, id: p.id }] : []
+  })
+  return located.length === sample.alive ? located : undefined
+}
+
 export function formation(rows: Row[], second: number, zones: string[], intact: boolean) {
   const groups = new Map<number, Row[]>()
   const lineups = new Map<string, Row[]>()
@@ -7,20 +24,8 @@ export function formation(rows: Row[], second: number, zones: string[], intact: 
   const stacked: Row[] = []
   const other: Row[] = []
   for (const row of rows) {
-    const sample = row.snapshots[second]
-    if (
-      !sample ||
-      !sample.alive ||
-      row.players.length !== 5 ||
-      (intact && sample.alive !== 5) ||
-      (row.plantTime !== undefined && sample.time >= row.plantTime)
-    )
-      continue
-    const located = row.players.flatMap((p) => {
-      const v = p.visits.find((v) => v.from <= sample.time && sample.time <= v.until)
-      return v ? [{ name: p.name, place: v.place }] : []
-    })
-    if (located.length !== sample.alive) continue
+    const located = positions(row, second, intact)
+    if (!located) continue
     eligible.push(row)
     const here = located.filter((p) => zones.includes(p.place))
     const count = here.length

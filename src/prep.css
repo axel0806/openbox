@@ -398,6 +398,24 @@
   cursor: pointer;
   color: var(--muted);
 }
+.pistol-report details {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.pistol-report details[open] summary, .pistol-report summary:hover {
+  color: var(--accent);
+}
+.prep .pistol-report td:first-child button {
+  max-width: none;
+  width: 100%;
+}
+.pistol-report h4:not(:first-child) {
+  margin-top: 18px;
+}
+.pistol-report td:not(:first-child) {
+  white-space: nowrap;
+}
 .scout th,
 .scout td,
 .scout .prep-split span {

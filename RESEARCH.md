@@ -82,5 +82,8 @@ Used yt-dlp to read the English captions of [the Skybox Edge session](https://ww
 
 ### Opening setups and vetoes
 
+- [50:00–52:59](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=3000s) reviews Vitality's Inferno pistols, lineup changes, repeated B stacks and the speed of attacking openings. The Pistols tab ranks observed five-player formations, supports a required player, and separates early damage, kills and team utility. These observations cannot predict whether the next round will repeat a stack.
+- [53:00–54:59](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=3180s) compares asymmetric buys and looks for teams taking space before throwing grenades. Playbook now lets you replay the rounds in which damage preceded a team throw and compare them with utility-first rounds.
+
 - [36:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2160s) mentions the veto simulation. Openbox now supports manual series simulation and explicitly recorded veto history. Played maps alone cannot establish which team picked or banned a map.
 - [57:00–59:59](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=3420s) discusses how a recurring three-player B defense changes an attacking plan. Setups measures simultaneous occupancy across selected callouts, shows the alternate rounds and links both groups to plant outcomes. Check multiple timings and both economy filters before relying on a tendency.

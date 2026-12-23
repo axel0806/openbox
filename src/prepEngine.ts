@@ -80,6 +80,31 @@ export function summarize(game: Match) {
       const firstDeath = opening && !opener ? opening.victim : undefined
       const traded = firstDeath !== undefined && moments.some((m) => m.trades.includes(firstDeath))
       const at = round.Frames.find((f) => f.Time >= 12)
+      const start = round.Frames[0]
+      const thrown = round.Events.find(
+        (e) => e.Kind === 'Utility' && players.some((p) => p.name === e.Player),
+      )
+      const firstThrow = thrown && { Time: thrown.Time, Player: thrown.Player, Weapon: thrown.Weapon }
+      const firstDamage = round.Contacts?.[0]?.Time
+      const pistol =
+        teams[team].buy === 'Pistol'
+          ? {
+              gear:
+                start?.Time <= 0.5
+                  ? players.map((p) => {
+                      const state = start.P[p.slot]
+                      if (!state) return undefined
+                      return {
+                        name: p.name,
+                        armor: state.Armor > 0,
+                        kit: state.Kit,
+                        gun: state.Gun,
+                        utility: state.Items ?? [],
+                      }
+                    })
+                  : [],
+            }
+          : undefined
       // Sample all teammates on the same recorded frame. Do not interpolate across gaps.
       const snapshots: { time: number; alive: number }[] = []
       for (const f of round.Frames) {
@@ -106,6 +131,10 @@ export function summarize(game: Match) {
           opener,
           openingTime: opening?.event.Time,
           snapshots,
+          firstDamage,
+          firstThrow,
+          hasContacts: Array.isArray(round.Contacts),
+          pistol,
           traded,
           fast: teams[team].side === 'T' ? fastGroup(round) : undefined,
           site: plant?.site,
@@ -132,6 +161,11 @@ export function summarize(game: Match) {
 }
 export type Summary = ReturnType<typeof summarize>
 export type Row = Summary['sides'][number]
+export function contactOrder(row: Row) {
+  if (row.firstDamage === undefined) return ''
+  if (!row.firstThrow || row.firstThrow.Time > row.firstDamage) return 'Damage first'
+  return row.firstThrow.Time === row.firstDamage ? 'Same time' : 'Utility first'
+}
 export function rosterMatch(anchor: Summary, team: number, next: Summary) {
   // A repeated name or a player listed for both sides is not reliable evidence.
   const unique = (s: Summary, side: number) => {

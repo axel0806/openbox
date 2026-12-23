@@ -1,6 +1,8 @@
 import PrepClips from './PrepClips'
 import { Setups, opening } from './Setups'
 import { Veto } from './Veto'
+import { PistolReport, pistolDefaults } from './PistolReport'
+import { pistolReport } from './pistols'
 import { FileAge, recentFile } from './FileAge'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Download, Play, Plus, Trash2, X } from 'lucide-react'
@@ -8,6 +10,7 @@ import { mapName, read, save, type Library, type Match } from './model'
 import { buyTypes } from './statsEngine'
 import {
   summarize,
+  contactOrder,
   locations,
   finishes,
   selectRows,
@@ -49,6 +52,7 @@ const ratio = (a: number, b: number) => pct(a, b) + ' (' + a + '/' + b + ')'
 export default function Prep({ game, lib, fetchGame, review }: Props) {
   const [tracker, track] = useState('')
   const [setup, setSetup] = useState(opening)
+  const [pistol, setPistol] = useState(pistolDefaults)
   const [from, fromAt] = useState(0),
     [until, untilAt] = useState(20)
   const [prePlant, before] = useState(true)
@@ -92,8 +96,16 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
   const scan = candidates.filter((d) => d.id !== 'example')
   const selected = found?.filter((item) => item.selected) ?? []
   const maps = [...new Set(sources.map((s) => cache.get(s.id)?.map).filter((v): v is string => !!v))]
-  const rows = selectRows(board, cache, false)
-  const past = selectRows(board, cache, true)
+  const pistols = tab === 'Pistols'
+  const sample = pistols ? { ...board, buy: 'Pistol', enemy: 'Pistol' } : board
+  const allRows = selectRows(sample, cache, false)
+  const pistolPlayer =
+    pistols && pistol.player && allRows.some((r) => r.players.some((p) => p.id === pistol.player))
+      ? pistol.player
+      : ''
+  const withPlayer = (r: Row) => !pistolPlayer || r.players.some((p) => p.id === pistolPlayer)
+  const rows = allRows.filter(withPlayer)
+  const past = selectRows(sample, cache, true).filter(withPlayer)
   const totals = metrics(rows),
     previous = metrics(past)
   const players = leaders(rows)
@@ -241,7 +253,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
       '',
       'Main sample · ' + rows.length + ' rounds · ' + winning(rows) + ' won',
       'Comparison · ' + past.length + ' rounds · ' + winning(past) + ' won',
-      [board.map && mapName(board.map), board.side, board.buy, board.enemy && 'vs ' + board.enemy]
+      [sample.map && mapName(sample.map), sample.side, sample.buy, sample.enemy && 'vs ' + sample.enemy]
         .filter(Boolean)
         .join(' · ') || 'All situations',
       '',
@@ -279,6 +291,26 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
           (p.adr ?? '—'),
       ),
       '',
+      ...(pistols
+        ? [
+            'Pistol formations at +' +
+              pistol.second +
+              's · ' +
+              (pistol.exact ? 'Exact callouts' : 'Grouped callouts'),
+            ...(pistolPlayer ? ['With ' + rows[0].players.find((p) => p.id === pistolPlayer)?.name] : []),
+            ...breakdown(rows, (r) => mapName(r.map) + ' · ' + r.side).flatMap((g) => {
+              const report = pistolReport(g.items, pistol.second, pistol.exact)
+              return [
+                g.title + ' · ' + report.names.size + ' / ' + g.items.length + ' complete',
+                ...report.groups.map(
+                  (t) =>
+                    t.title + ' · ' + ratio(t.items.length, report.names.size) + ' · ' + t.wins + ' wins',
+                ),
+              ]
+            }),
+            '',
+          ]
+        : []),
       'Plant destinations by economy',
       ...breakdown(rows, (r) => [mapName(r.map), r.side, r.buy + ' vs ' + r.enemy].join(' · ')).map(
         (g) =>
@@ -318,7 +350,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
     ['buy', 'Team buy', buyTypes],
     ['enemy', 'Opponent buy', buyTypes],
   ] as const
-  const tabs = ['Report', 'Map pool', 'Players', 'Playbook', 'Positions', 'Setups', 'Veto']
+  const tabs = ['Report', 'Pistols', 'Map pool', 'Players', 'Playbook', 'Positions', 'Setups', 'Veto']
   return (
     <div className="prep">
       {busy && (
@@ -619,41 +651,53 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
           <main>
             {tab !== 'Veto' && (
               <div className="prep-top">
-                {filters.map(([k, label, options]) => (
+                {filters
+                  .filter(([k]) => !pistols || k === 'map' || k === 'side')
+                  .map(([k, label, options]) => (
+                    <select
+                      aria-label={label}
+                      key={k}
+                      value={board[k]}
+                      onChange={(e) => change({ [k]: e.target.value })}
+                    >
+                      <option value="">{label}</option>
+                      {options.map((v) => (
+                        <option key={v} value={v}>
+                          {k === 'map' ? mapName(v) : v}
+                        </option>
+                      ))}
+                    </select>
+                  ))}
+                {!pistols && (
                   <select
-                    aria-label={label}
-                    key={k}
-                    value={board[k]}
-                    onChange={(e) => change({ [k]: e.target.value })}
+                    aria-label="Quick buy matchup"
+                    value=""
+                    onChange={(e) => {
+                      const [buy, enemy] = e.target.value.split('|')
+                      change({ buy, enemy })
+                    }}
                   >
-                    <option value="">{label}</option>
-                    {options.map((v) => (
-                      <option key={v} value={v}>
-                        {k === 'map' ? mapName(v) : v}
-                      </option>
-                    ))}
+                    <option disabled value="">
+                      Matchups
+                    </option>
+                    <option value="|">All buys</option>
+                    <option value="Pistol|Pistol">Pistols</option>
+                    <option value="Half buy|Full buy">Half vs full</option>
+                    <option value="Full buy|Half buy">Full vs half</option>
+                    <option value="Force buy|Full buy">Force vs full</option>
+                    <option value="Full buy|Force buy">Full vs force</option>
+                    <option value="Full buy|Full buy">Full vs full</option>
                   </select>
-                ))}
-                <select
-                  aria-label="Quick buy matchup"
-                  value=""
-                  onChange={(e) => {
-                    const [buy, enemy] = e.target.value.split('|')
-                    change({ buy, enemy })
+                )}
+                <button
+                  className="btn"
+                  onClick={() => {
+                    if (pistols) {
+                      setPistol(pistolDefaults)
+                      change({ side: '', map: '' })
+                    } else change({ side: '', map: '', buy: '', enemy: '' })
                   }}
                 >
-                  <option disabled value="">
-                    Matchups
-                  </option>
-                  <option value="|">All buys</option>
-                  <option value="Pistol|Pistol">Pistols</option>
-                  <option value="Half buy|Full buy">Half vs full</option>
-                  <option value="Full buy|Half buy">Full vs half</option>
-                  <option value="Force buy|Full buy">Force vs full</option>
-                  <option value="Full buy|Force buy">Full vs force</option>
-                  <option value="Full buy|Full buy">Full vs full</option>
-                </select>
-                <button className="btn" onClick={() => change({ side: '', map: '', buy: '', enemy: '' })}>
                   Reset
                 </button>
               </div>
@@ -708,7 +752,9 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                 </>
               ) : !rows.length ? (
                 <p>
-                  No main rounds. Keep at least one demo outside the comparison group and check your filters.
+                  {pistols
+                    ? 'No pistol rounds for this sample. Check map, side and team selection.'
+                    : 'No main rounds. Keep at least one demo outside the comparison group and check your filters.'}
                 </p>
               ) : (
                 <>
@@ -719,6 +765,17 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                       : 'Check team selections before comparing demos'}
                     {rows.length < 10 ? ' · Small sample' : ''}
                   </p>
+                  {pistols && (
+                    <PistolReport
+                      rows={rows}
+                      rosterRows={allRows}
+                      past={past}
+                      lib={lib}
+                      query={pistol}
+                      update={setPistol}
+                      inspect={inspect}
+                    />
+                  )}
                   {tab === 'Setups' && (
                     <Setups rows={rows} past={past} query={setup} update={setSetup} inspect={inspect} />
                   )}
@@ -891,6 +948,34 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                                 )
                               })}
                             </div>
+                            {g.items.some((r) => r.firstDamage !== undefined) && (
+                              <>
+                                <p>
+                                  First enemy damage vs this team's first throw ·{' '}
+                                  {g.items.filter((r) => r.firstDamage !== undefined).length} rounds with
+                                  damage timing
+                                </p>
+                                <div className="prep-cuts">
+                                  {breakdown(g.items, contactOrder).map((bucket) => (
+                                    <button
+                                      key={bucket.title}
+                                      onClick={() =>
+                                        inspect(
+                                          g.title + ' · ' + bucket.title,
+                                          bucket.items,
+                                          (r) => r.firstDamage,
+                                        )
+                                      }
+                                    >
+                                      {bucket.title}
+                                      <strong>
+                                        {bucket.items.length} · {winning(bucket.items)} won
+                                      </strong>
+                                    </button>
+                                  ))}
+                                </div>
+                              </>
+                            )}
                           </section>
                         )
                       })}
