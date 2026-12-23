@@ -51,6 +51,7 @@ try {
   await p.locator('.prep-split.evidence').filter({ hasText: 'Lost' }).waitFor()
   await btn('Back').click()
   await p.locator('.pistol-report details').last().locator('summary').click()
+  assert.equal(await p.getByRole('img',{name:'Pistol positions'}).locator('circle').count(),5)
   await p.getByLabel('Name spot for Atlas').fill('Test hold')
   await btn('Save name').first().click()
   await p.getByRole('button', { name: /▶ .*Test hold/ }).waitFor()

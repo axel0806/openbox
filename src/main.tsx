@@ -97,6 +97,8 @@ import Playlists from './Playlists'
 import { bounds, matchKey, resolvePlaylist, type Hit, type Playlist } from './playlist'
 import maps from './maps.json'
 import { callouts, placeName } from './callouts'
+import { detailedPosition,type SpotName } from './pistols'
+import { radarReference } from './landmarks'
 import '@fontsource-variable/inter'
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -174,6 +176,12 @@ function App() {
   }, [notice])
   const [bindings, rebind] = useState(loadBindings)
   const [compact, collapse] = useState(() => read('sidebarCompact', true))
+  const [spotNames,setSpotNames]=useState(()=>read<SpotName[]>('pistolSpots',[]))
+  useEffect(()=>{
+    const refresh=()=>setSpotNames(read<SpotName[]>('pistolSpots',[]))
+    window.addEventListener('openbox:spots',refresh)
+    return ()=>window.removeEventListener('openbox:spots',refresh)
+  },[])
   const [modal, show] = useState(''),
     [index, setIndex] = useState(0),
     [filters, setFilters] = useState<Filters>(clean)
@@ -1469,7 +1477,10 @@ function App() {
                 {chosen
                   ? [
                       chosen.Active || chosen.Gun || 'Eliminated',
-                      placeName(chosen.Place, m.Map) || 'Location unknown',
+                      [...new Set([
+                        detailedPosition(m.Map,placeName(chosen.Place,m.Map),chosen,spotNames),
+                        radarReference(m.Map,chosen),
+                      ])].filter(Boolean).join(' · ') || 'Location unknown',
                       chosen.HP + ' HP',
                       chosen.Armor + ' armor',
                       [chosen.Kills, chosen.Assists, chosen.Deaths].join('/') + ' K/A/D',

@@ -1,4 +1,5 @@
 import { positions } from './setupEngine.ts'
+import { landmark, radarPoint, radarReference } from './landmarks.ts'
 import { breakdown, type Row } from './prepEngine.ts'
 
 // Approximate lanes, not final destinations. Unmapped callouts keep their original names.
@@ -40,6 +41,7 @@ const lanes: Record<string, string[][]> = {
   ],
 }
 export function lane(map: string, place: string) {
+  map = map.replace(/_night$/, '')
   if (place === 'A Site' || place === 'B Site') return place[0]
   if (place === 'Mid' || place === 'Top Mid') return 'Mid'
   const i = lanes[map]?.findIndex((list) => list.includes(place)) ?? -1
@@ -66,7 +68,7 @@ export type SpotName = Spot & { map: string; name: string }
 export function detailedPosition(map: string, place: string, point?: Spot, custom: SpotName[] = []) {
   if (!point) return place
   const { X: x, Y: y, Z: z } = point
-  let name = place
+  let name = landmark(map, place, point)
   if (map === 'de_mirage') {
     if (x >= -55 && x <= 170 && y >= -2190 && y <= -1830 && z < -110 && z > -220) name = 'Underbalc'
     else if (place === 'Apartments' || (x >= -2100 && x <= -1000 && y >= 660 && y <= 900 && z > -150))
@@ -77,7 +79,12 @@ export function detailedPosition(map: string, place: string, point?: Spot, custo
   }
   let nearest = 96
   for (const spot of custom) {
-    if (spot.map !== map || Math.abs(spot.Z - z) > 42) continue
+    if (
+      spot.map !== map ||
+      Math.abs(spot.Z - z) > 42 ||
+      radarPoint(map, spot)?.floor !== radarPoint(map, point)?.floor
+    )
+      continue
     const dist = Math.hypot(spot.X - x, spot.Y - y)
     if (dist <= nearest) {
       nearest = dist
@@ -132,7 +139,11 @@ export function pistolReport(rows: Row[], second: number, exact: boolean, custom
     names.set(row, counts(areas))
     spots.set(
       row,
-      players.map((p, i) => p.name + ' · ' + labels[i]),
+      players.map((p, i) => {
+        const point = row.snapshots[second].coords?.[i]
+        const ref = point && radarReference(row.map, point)
+        return [p.name, labels[i], ref].filter(Boolean).join(' · ')
+      }),
     )
   }
   const groups = breakdown(rows, (r) => names.get(r) ?? '')

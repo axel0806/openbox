@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { radarPoint } from './landmarks'
 import { mapName, clock, read, save, type Library } from './model'
 import { breakdown, pct, type Row } from './prepEngine'
 import { pistolReport, pace, loadout, failureGroups, opposition, type SpotName } from './pistols'
@@ -6,6 +7,56 @@ import { pistolReport, pace, loadout, failureGroups, opposition, type SpotName }
 export const pistolDefaults = { second: 12, exact: true, threshold: 20, player: '', sort: 'frequency' }
 export function savedSpots() {
   return read<SpotName[]>('pistolSpots', [])
+}
+function PositionMap({ row, second }: { row: Row; second: number }) {
+  const points = row.snapshots[second]?.coords?.map((p) => radarPoint(row.map, p)) ?? []
+  if (row.map === 'rush_001' || points.some((p) => !p)) return null
+  const axis = Array.from({ length: 20 }, (_, i) => i)
+  return (
+    <div className="scout-row">
+      {[...new Set(points.map((p) => p!.floor))].map((floor) => (
+        <svg
+          key={floor}
+          role="img"
+          aria-label={'Pistol positions ' + floor}
+          viewBox="-20 -20 422 440"
+          style={{ width: 350, maxWidth: '100%', margin: 'auto' }}
+        >
+          <image
+            href={'./radars/' + row.map + (floor === 'lower' ? '_lower' : '') + '.png'}
+            width="400"
+            height="400"
+          />
+          {axis.map((i) => (
+            <g key={i} fontSize={11} fill="currentColor" textAnchor="middle">
+              <path d={'M0 ' + i * 20 + 'h400 M' + i * 20 + ' 0v400'} stroke="currentColor" opacity=".14" />
+              <text x={10 + i * 20} y="-5">
+                {String.fromCharCode(65 + i)}
+              </text>
+              <text x="-10" y={14 + i * 20}>
+                {i + 1}
+              </text>
+            </g>
+          ))}
+          <text x="200" y="415" fill="currentColor" textAnchor="middle">
+            {floor}
+          </text>
+          {points.map(
+            (p, i) =>
+              p?.floor === floor && (
+                <g key={i} transform={'translate(' + p.x + ' ' + p.y + ')'}>
+                  <title>{row.players[i].name}</title>
+                  <circle r="8" fill={row.side === 'CT' ? '#86c6ff' : '#ffce87'} stroke="#101214" />
+                  <text y="4" fontSize="11" fontWeight="bold" textAnchor="middle" fill="#101214">
+                    {i + 1}
+                  </text>
+                </g>
+              ),
+          )}
+        </svg>
+      ))}
+    </div>
+  )
 }
 type Props = {
   rows: Row[]
@@ -21,6 +72,7 @@ type Props = {
 export function PistolReport({ rows, rosterRows, past, lib, query, update, inspect, custom, rename }: Props) {
   function store(next: SpotName[]) {
     save('pistolSpots', next)
+    window.dispatchEvent(new Event('openbox:spots'))
     rename(next)
   }
   const files = new Map(lib.demos.map((d) => [d.id, d]))
@@ -96,8 +148,9 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
         </p>
         {exact && (
           <p>
-            Positions use map callouts and approximate Mirage landmarks. Boosted means standing on a teammate
-            in a newly parsed demo. Name a spot in Round history to group nearby positions across demos.
+            Positions combine recorded callouts with approximate radar landmarks. Round history includes grid
+            references (A–T from left, 1–20 from top). Boosted means standing on a teammate in a newly parsed
+            demo. Name a spot in Round history to group nearby positions across demos.
           </p>
         )}
         {custom.length > 0 && (
@@ -393,6 +446,7 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
                     {r.win ? 'W' : 'L'} · R{r.n + 1} · {name ?? 'Incomplete'} {repeat ? ' · Repeat' : ''} · vs{' '}
                     {r.opponent} · {files.get(r.id)?.name ?? r.teams}
                   </summary>
+                  {name && <PositionMap row={r} second={second} />}
                   {report.spots.get(r)?.map((label, j) => {
                     const spot = r.snapshots[second].coords?.[j]
                     return (
@@ -412,7 +466,9 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
                           e.currentTarget.reset()
                         }}
                       >
-                        <span>{label}</span>
+                        <span>
+                          {j + 1}. {label}
+                        </span>
                         {spot && exact && (
                           <>
                             <input
