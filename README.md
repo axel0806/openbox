@@ -12,6 +12,12 @@ To run from a clone, install Node 26, run **npm ci** and **npm run local**, then
 
 **Match prep → Positions** filters named location visits by player and time. Click a plant count to open only the matching rounds at first entry. **Playbook** groups recorded plants and early three-player site groupings by map, side and both buys. These are observations from imported recordings. They cannot establish intent.
 
+**Match prep → Setups** checks who is together on one recorded frame. Choose a map and side, then combine callouts such as B Site and Banana. Select a five-second bar or scrub the first 45 seconds. The chart shows the share of eligible rounds with at least three players in the area. Hover a bar for its sample size. Use **Matchups** to compare pistols, full buys and asymmetric buys. Review the stacks, their exceptions, specific player groups or subsequent A and B plants. Save selected rounds to a playlist from the results.
+
+Each time uses the first complete frame within half a second after the selected second. Rounds need a five-player lineup, a known location for every living teammate and a pre-plant frame. **All five alive** also excludes rounds after a teammate dies. The sample can shrink as the round progresses. Unconfirmed includes rounds without a known plant site.
+
+**Match prep → Veto** simulates alternating turns on an editable seven-map pool. BO1 bans six maps. BO3 starts with two bans, then two picks and two bans. BO5 uses two bans and four picks. The last map is the decider. Swap the team order before starting or undo individual actions. The practice draft resumes in the same browser. Only **Record actual veto** adds a completed series to local history. First-ban and pick counts use matching team names, format and map availability. This history stays in the current browser profile and is independent of demo imports, prep reports and team sync.
+
 ## Scout a team
 
 Open **Pattern finder** and choose a team, side, player and time range. Add more matches from Multi-view for a larger sample. **Rotations** highlights possible site switches and arrivals at the planted site. **Routes** compares three-callout paths, **Holds** finds sustained positions, and **Utility pairs** finds throws on the same side close together in time and space. Choose a minimum number of rounds to hide isolated plays. Hover evidence to isolate each path, click to jump, or review the recorded windows together. Frequencies use distinct rounds. The preview draws at most 100 paths plus the highlighted example.

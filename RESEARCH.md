@@ -79,3 +79,8 @@ The second review used captions across the full 66 minutes and sampled video fra
 | [46:00–66:04](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2760s) | Vitality on Inferno and closing questions. To reproduce the review locally, separate pistols, half vs full, full vs half and full vs full. Check early three-player B setups against rounds where the defense changed. |
 
 Used yt-dlp to read the English captions of [the Skybox Edge session](https://www.youtube.com/watch?v=G5zvoET9Rsk). Openbox now groups site arrivals and plants by both buys ([33:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1980s)), supports player location windows ([34:30](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2070s)), and splits rounds after a location visit by confirmed A or B plant ([42:35](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2555s)). The sample comes from the user's recordings. An unplanted round has no verified destination. Veto history and global comparisons need external data.
+
+### Opening setups and vetoes
+
+- [36:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2160s) mentions the veto simulation. Openbox now supports manual series simulation and explicitly recorded veto history. Played maps alone cannot establish which team picked or banned a map.
+- [57:00–59:59](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=3420s) discusses how a recurring three-player B defense changes an attacking plan. Setups measures simultaneous occupancy across selected callouts, shows the alternate rounds and links both groups to plant outcomes. Check multiple timings and both economy filters before relying on a tendency.

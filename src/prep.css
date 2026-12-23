@@ -362,6 +362,87 @@
 
 .prep-tabs {
   overflow-x: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.scout-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.scout-row > strong,
+.scout-row > details {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.prep .scout-row > input {
+  flex: 1 1 115px;
+}
+.prep .scout-row > input[type='range'] {
+  accent-color: var(--accent);
+  padding: 0;
+}
+.scout-row > button,
+.scout td button {
+  border: 1px solid var(--input-line);
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+.scout-row > button:hover:enabled,
+.scout td button:hover:enabled {
+  background: var(--action-hover);
+}
+.scout summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.scout th,
+.scout td,
+.scout .prep-split span {
+  overflow-wrap: anywhere;
+}
+.scout-row > button:disabled {
+  opacity: 0.45;
+}
+.setup-timing {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(36px, 1fr));
+  gap: 3px;
+  overflow-x: auto;
+  font-variant-numeric: tabular-nums;
+}
+.setup-timing button {
+  display: grid;
+  gap: 4px;
+  padding: 5px 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.setup-timing button > i {
+  height: 36px;
+  display: flex;
+  align-items: flex-end;
+  background: var(--action-hover);
+}
+.setup-timing i i {
+  width: 100%;
+  background: var(--accent);
+  opacity: 0.55;
+}
+.setup-timing button:is(:hover, [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--action-hover);
+}
+.setup-timing button:is(:hover, [aria-pressed='true']) i i {
+  opacity: 1;
+}
+.prep-body > main > .prep-top {
+  flex-wrap: wrap;
+}
+.prep-body > main > .prep-top select {
+  flex: 1 1 98px;
 }
 .prep-window,
 .prep-cuts {

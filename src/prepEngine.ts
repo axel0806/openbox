@@ -80,6 +80,16 @@ export function summarize(game: Match) {
       const firstDeath = opening && !opener ? opening.victim : undefined
       const traded = firstDeath !== undefined && moments.some((m) => m.trades.includes(firstDeath))
       const at = round.Frames.find((f) => f.Time >= 12)
+      // Sample all teammates on the same recorded frame. Do not interpolate across gaps.
+      const snapshots: { time: number; alive: number }[] = []
+      for (const f of round.Frames) {
+        if (f.Time > 45.5) break
+        const second = Math.floor(f.Time)
+        if (snapshots[second] || f.Time - second > 0.5) continue
+        const states = players.map((p) => f.P[p.slot])
+        if (states.some((p) => !p || (p.HP > 0 && !p.Place))) continue
+        snapshots[second] = { time: f.Time, alive: states.filter((p) => p.HP > 0).length }
+      }
       return [
         {
           group,
@@ -95,6 +105,7 @@ export function summarize(game: Match) {
           enemy: teams[1 - team].buy,
           opener,
           openingTime: opening?.event.Time,
+          snapshots,
           traded,
           fast: teams[team].side === 'T' ? fastGroup(round) : undefined,
           site: plant?.site,

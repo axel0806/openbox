@@ -1,4 +1,6 @@
 import PrepClips from './PrepClips'
+import { Setups, opening } from './Setups'
+import { Veto } from './Veto'
 import { FileAge, recentFile } from './FileAge'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Download, Play, Plus, Trash2, X } from 'lucide-react'
@@ -46,6 +48,7 @@ const winning = (items: Row[]) => pct(items.filter((r) => r.win).length, items.l
 const ratio = (a: number, b: number) => pct(a, b) + ' (' + a + '/' + b + ')'
 export default function Prep({ game, lib, fetchGame, review }: Props) {
   const [tracker, track] = useState('')
+  const [setup, setSetup] = useState(opening)
   const [from, fromAt] = useState(0),
     [until, untilAt] = useState(20)
   const [prePlant, before] = useState(true)
@@ -315,7 +318,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
     ['buy', 'Team buy', buyTypes],
     ['enemy', 'Opponent buy', buyTypes],
   ] as const
-  const tabs = ['Report', 'Map pool', 'Players', 'Playbook', 'Positions']
+  const tabs = ['Report', 'Map pool', 'Players', 'Playbook', 'Positions', 'Setups', 'Veto']
   return (
     <div className="prep">
       {busy && (
@@ -614,26 +617,47 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
             />
           </aside>
           <main>
-            <div className="prep-top">
-              {filters.map(([k, label, options]) => (
+            {tab !== 'Veto' && (
+              <div className="prep-top">
+                {filters.map(([k, label, options]) => (
+                  <select
+                    aria-label={label}
+                    key={k}
+                    value={board[k]}
+                    onChange={(e) => change({ [k]: e.target.value })}
+                  >
+                    <option value="">{label}</option>
+                    {options.map((v) => (
+                      <option key={v} value={v}>
+                        {k === 'map' ? mapName(v) : v}
+                      </option>
+                    ))}
+                  </select>
+                ))}
                 <select
-                  aria-label={label}
-                  key={k}
-                  value={board[k]}
-                  onChange={(e) => change({ [k]: e.target.value })}
+                  aria-label="Quick buy matchup"
+                  value=""
+                  onChange={(e) => {
+                    const [buy, enemy] = e.target.value.split('|')
+                    change({ buy, enemy })
+                  }}
                 >
-                  <option value="">{label}</option>
-                  {options.map((v) => (
-                    <option key={v} value={v}>
-                      {k === 'map' ? mapName(v) : v}
-                    </option>
-                  ))}
+                  <option disabled value="">
+                    Matchups
+                  </option>
+                  <option value="|">All buys</option>
+                  <option value="Pistol|Pistol">Pistols</option>
+                  <option value="Half buy|Full buy">Half vs full</option>
+                  <option value="Full buy|Half buy">Full vs half</option>
+                  <option value="Force buy|Full buy">Force vs full</option>
+                  <option value="Full buy|Force buy">Full vs force</option>
+                  <option value="Full buy|Full buy">Full vs full</option>
                 </select>
-              ))}
-              <button className="btn" onClick={() => change({ side: '', map: '', buy: '', enemy: '' })}>
-                Reset
-              </button>
-            </div>
+                <button className="btn" onClick={() => change({ side: '', map: '', buy: '', enemy: '' })}>
+                  Reset
+                </button>
+              </div>
+            )}
             <div className="prep-tabs">
               {tabs.map((t) => (
                 <button
@@ -650,9 +674,15 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
               ))}
             </div>
             <div className="prep-scroll" key={evidence?.title ?? tab}>
-              {missing.length > 0 && <p role="alert">Partial report · {missing.length} unavailable demos</p>}
-              {omitted > 0 && <p>{omitted} rounds excluded for uncertain team or outcome.</p>}
-              {evidence ? (
+              {tab !== 'Veto' && missing.length > 0 && (
+                <p role="alert">Partial report · {missing.length} unavailable demos</p>
+              )}
+              {tab !== 'Veto' && omitted > 0 && (
+                <p>{omitted} rounds excluded for uncertain team or outcome.</p>
+              )}
+              {tab === 'Veto' ? (
+                <Veto teams={game.Rounds[0].Teams} />
+              ) : evidence ? (
                 <>
                   <h4>
                     <button className="btn" onClick={() => show(undefined)}>
@@ -689,6 +719,9 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                       : 'Check team selections before comparing demos'}
                     {rows.length < 10 ? ' · Small sample' : ''}
                   </p>
+                  {tab === 'Setups' && (
+                    <Setups rows={rows} past={past} query={setup} update={setSetup} inspect={inspect} />
+                  )}
                   {tab === 'Report' && (
                     <>
                       <div className="prep-metrics">
