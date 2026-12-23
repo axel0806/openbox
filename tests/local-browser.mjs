@@ -129,6 +129,18 @@ try {
     await p.reload()
     await btn('Import demo').waitFor()
     assert.equal(await p.evaluate(() => localStorage.getItem('ob:last')), id)
+    if (process.env.OPENBOX_TEST_RATING) {
+      await btn('Player report').click()
+      await btn('OpenRating').click()
+      const table = p.locator('.rating-view tbody tr')
+      await table.first().waitFor()
+      assert.equal(await table.count(), 10)
+      await p.getByLabel('OpenRating sample').selectOption('All')
+      assert.equal(await table.count(), 10)
+      await p.getByLabel('OpenRating sample').selectOption('1')
+      await btn('Replay R2').click()
+      await p.getByTitle('Exit review and show all filtered rounds').click()
+    }
     await btn('Demo library').click()
     await p
       .getByText(/This browser ·/)

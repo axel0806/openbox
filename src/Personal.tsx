@@ -11,7 +11,7 @@ import {
   type PersonalRow,
   type MomentRef,
 } from './personalEngine'
-import type { Playlist } from './playlist'
+import { segment, type Playlist } from './playlist'
 import './personal.css'
 
 const cache = new Map<string, PersonalRow[]>()
@@ -23,7 +23,95 @@ type Props = {
   fetchGame: (id: string) => Promise<Match>
   review: (p: Playlist, s: AbortSignal) => Promise<void>
 }
-const titles = ['Highlights', 'Map & buy', 'Weapons', 'Opponents', 'Roles', 'History', 'Leaderboard']
+const titles = [
+  'Highlights',
+  'OpenRating',
+  'Map & buy',
+  'Weapons',
+  'Opponents',
+  'Roles',
+  'History',
+  'Leaderboard',
+]
+function Ratings({ game, round, replay }: { game: Match; round: number; replay: (n: number) => void }) {
+  const [scope, setScope] = useState('current')
+  const single = !['All', 'CT', 'T'].includes(scope)
+  const n = scope === 'current' ? round : single ? Number(scope) : 0
+  const r = game.Rounds[n]
+  const scores = single ? r.Impact : r.Ratings?.map((s) => s[scope as 'All' | 'CT' | 'T'])
+  const rows = r.Players.map((name, i) => ({ name, score: scores?.[i], side: i < r.CT ? 'CT' : 'T' })).sort(
+    (a, b) => (b.score?.Swing ?? 0) - (a.score?.Swing ?? 0),
+  )
+  return (
+    <section className="rating-view">
+      <div className="prep-top">
+        <strong>OpenRating · {mapName(game.Map)}</strong>
+        <select aria-label="OpenRating sample" value={scope} onChange={(e) => setScope(e.target.value)}>
+          <option value="current">Current round · R{round + 1}</option>
+          <option value="All">Entire match</option>
+          <option value="CT">CT rounds</option>
+          <option value="T">T rounds</option>
+          {game.Rounds.map((_, i) => (
+            <option value={i} key={i}>
+              Round {i + 1}
+            </option>
+          ))}
+        </select>
+        {single && (
+          <button className="btn" onClick={() => replay(n)}>
+            Replay R{n + 1}
+          </button>
+        )}
+      </div>
+      {!scores?.length ? (
+        <p>
+          No score for this sample. OpenRating needs a newly parsed 5v5 demo with stable player IDs. Older
+          browser imports can be reimported.
+        </p>
+      ) : (
+        <>
+          <p>
+            Estimated impact from the current demo. Swing is measured in percentage points per round.{' '}
+            {single
+              ? 'Single-round ratings are experimental. Use Swing to compare individual plays.'
+              : 'Side splits follow each player through halftime.'}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th>{single ? 'Side' : 'Rounds'}</th>
+                <th>Swing</th>
+                <th>Rating</th>
+                <th>KAST</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ name, score: s, side }, i) => (
+                <tr key={i}>
+                  <td>{name}</td>
+                  <td>{single ? side : s?.Rounds}</td>
+                  {s?.Rounds ? (
+                    <>
+                      <td style={{ color: s.Swing > 0 ? 'var(--info-fg)' : undefined }}>
+                        {s.Swing > 0 ? '+' : ''}
+                        {s.Swing.toFixed(2)} pp
+                      </td>
+                      <td>{s.Rating.toFixed(2)}</td>
+                      <td>{s.KAST.toFixed(0)}%</td>
+                    </>
+                  ) : (
+                    <td colSpan={3}>No rounds</td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
+  )
+}
 const start = (r: PersonalRow) => ({ row: r, time: 0 })
 export default function Personal({ game, round, slot, lib, fetchGame, review }: Props) {
   if (!cache.has(game.id)) cache.set(game.id, personalIndex(game))
@@ -227,126 +315,135 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
       )}
       {error && <p role="alert">{error}</p>}
       <fieldset disabled={!!busy}>
-        <div className="prep-top">
-          <select aria-label="Profile player" value={id} onChange={(e) => selectPlayer(e.target.value)}>
-            {!profile && <option value={id}>Pick a player</option>}
-            {roster.map(([key, items]) => (
-              <option key={key} value={key}>
-                {items[0].name}
-                {key === favorite ? ' ★' : ''}
-              </option>
-            ))}
-          </select>
-          <button
-            className="icon"
-            title={id === favorite ? 'Forget my player' : 'Remember my player'}
-            disabled={!profile}
-            onClick={() => {
-              const next = id === favorite ? '' : id
-              pin(next)
-              save('myPlayer', next)
-            }}
-          >
-            <Star size={16} fill={id === favorite ? 'currentColor' : 'none'} />
-          </button>
-          <select
-            aria-label="Report sample"
-            value={scope}
-            onChange={(e) => {
-              setScope(e.target.value)
-              show(undefined)
-            }}
-          >
-            <option value="all">All analyzed demos</option>
-            {entries
-              .filter((d) => cache.has(d.id))
-              .map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-          </select>
-          <select
-            aria-label="Profile map"
-            value={map}
-            onChange={(e) => {
-              setMap(e.target.value)
-              show(undefined)
-            }}
-          >
-            <option value="">All maps</option>
-            {[...new Set(data.map((r) => r.map))].map((m) => (
-              <option key={m} value={m}>
-                {mapName(m)}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Profile side"
-            value={side}
-            onChange={(e) => {
-              setSide(e.target.value)
-              show(undefined)
-            }}
-          >
-            <option value="">Both sides</option>
-            <option>CT</option>
-            <option>T</option>
-          </select>
-          <button className="btn" disabled={!pending.length} onClick={scan}>
-            {pending.length ? 'Analyze library · ' + pending.length : 'Library analyzed'}
-          </button>
-          <button className="icon" title="Export player report" disabled={!rows.length} onClick={download}>
-            <Download size={16} />
-          </button>
-        </div>
-        <div className="prep-top personal-equipment">
-          {(['buy', 'enemy', 'gun'] as const).map((field, i) => {
-            const label = ['Team buy', 'Enemy buy', 'Starting weapon'][i]
-            return (
-              <select
-                key={field}
-                aria-label={'Profile ' + label.toLowerCase()}
-                value={equipment[field]}
-                onChange={(e) => {
-                  filterEquipment({ ...equipment, [field]: e.target.value })
-                  show(undefined)
-                }}
-              >
-                <option value="">{label} · Any</option>
-                {[...new Set(data.map((row) => row[field]))].sort().map((v) => (
-                  <option key={v} value={v}>
-                    {label} · {v}
+        {tab !== 'OpenRating' && (
+          <>
+            <div className="prep-top">
+              <select aria-label="Profile player" value={id} onChange={(e) => selectPlayer(e.target.value)}>
+                {!profile && <option value={id}>Pick a player</option>}
+                {roster.map(([key, items]) => (
+                  <option key={key} value={key}>
+                    {items[0].name}
+                    {key === favorite ? ' ★' : ''}
                   </option>
                 ))}
               </select>
-            )
-          })}
-          <button className="btn" onClick={reset}>
-            Reset sample
-          </button>
-        </div>
-        <p>
-          {matches.length} {matches.length === 1 ? 'demo' : 'demos'} · {rows.length}{' '}
-          {rows.length === 1 ? 'round' : 'rounds'} · {totals.wins} {totals.wins === 1 ? 'win' : 'wins'} ·{' '}
-          {pct(totals.wins, rows.length)} win rate {rows.length < 10 ? ' · Small sample' : ''}{' '}
-          {id.startsWith('name:') ? ' · Matched by name' : ' · Matched by Steam ID'}
-        </p>
-        <div className="personal-kpis">
-          {[
-            ['Kills / deaths', totals.kills + ' / ' + totals.deaths],
-            ['Kills per round', totals.kpr.toFixed(2)],
-            ['ADR', totals.adr ?? '—'],
-            ['KAST', pct(totals.kast, totals.kastRounds)],
-            ['Headshots', pct(totals.headshots, totals.recordedHeadshots)],
-            ['Opening duels', totals.openWins + ' / ' + (totals.openWins + totals.openLosses)],
-          ].map(([label, v]) => (
-            <div key={label}>
-              <small>{label}</small>
-              <strong>{v}</strong>
+              <button
+                className="icon"
+                title={id === favorite ? 'Forget my player' : 'Remember my player'}
+                disabled={!profile}
+                onClick={() => {
+                  const next = id === favorite ? '' : id
+                  pin(next)
+                  save('myPlayer', next)
+                }}
+              >
+                <Star size={16} fill={id === favorite ? 'currentColor' : 'none'} />
+              </button>
+              <select
+                aria-label="Report sample"
+                value={scope}
+                onChange={(e) => {
+                  setScope(e.target.value)
+                  show(undefined)
+                }}
+              >
+                <option value="all">All analyzed demos</option>
+                {entries
+                  .filter((d) => cache.has(d.id))
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+              <select
+                aria-label="Profile map"
+                value={map}
+                onChange={(e) => {
+                  setMap(e.target.value)
+                  show(undefined)
+                }}
+              >
+                <option value="">All maps</option>
+                {[...new Set(data.map((r) => r.map))].map((m) => (
+                  <option key={m} value={m}>
+                    {mapName(m)}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Profile side"
+                value={side}
+                onChange={(e) => {
+                  setSide(e.target.value)
+                  show(undefined)
+                }}
+              >
+                <option value="">Both sides</option>
+                <option>CT</option>
+                <option>T</option>
+              </select>
+              <button className="btn" disabled={!pending.length} onClick={scan}>
+                {pending.length ? 'Analyze library · ' + pending.length : 'Library analyzed'}
+              </button>
+              <button
+                className="icon"
+                title="Export player report"
+                disabled={!rows.length}
+                onClick={download}
+              >
+                <Download size={16} />
+              </button>
             </div>
-          ))}
-        </div>
+            <div className="prep-top personal-equipment">
+              {(['buy', 'enemy', 'gun'] as const).map((field, i) => {
+                const label = ['Team buy', 'Enemy buy', 'Starting weapon'][i]
+                return (
+                  <select
+                    key={field}
+                    aria-label={'Profile ' + label.toLowerCase()}
+                    value={equipment[field]}
+                    onChange={(e) => {
+                      filterEquipment({ ...equipment, [field]: e.target.value })
+                      show(undefined)
+                    }}
+                  >
+                    <option value="">{label} · Any</option>
+                    {[...new Set(data.map((row) => row[field]))].sort().map((v) => (
+                      <option key={v} value={v}>
+                        {label} · {v}
+                      </option>
+                    ))}
+                  </select>
+                )
+              })}
+              <button className="btn" onClick={reset}>
+                Reset sample
+              </button>
+            </div>
+            <p>
+              {matches.length} {matches.length === 1 ? 'demo' : 'demos'} · {rows.length}{' '}
+              {rows.length === 1 ? 'round' : 'rounds'} · {totals.wins} {totals.wins === 1 ? 'win' : 'wins'} ·{' '}
+              {pct(totals.wins, rows.length)} win rate {rows.length < 10 ? ' · Small sample' : ''}{' '}
+              {id.startsWith('name:') ? ' · Matched by name' : ' · Matched by Steam ID'}
+            </p>
+            <div className="personal-kpis">
+              {[
+                ['Kills / deaths', totals.kills + ' / ' + totals.deaths],
+                ['Kills per round', totals.kpr.toFixed(2)],
+                ['ADR', totals.adr ?? '—'],
+                ['KAST', pct(totals.kast, totals.kastRounds)],
+                ['Headshots', pct(totals.headshots, totals.recordedHeadshots)],
+                ['Opening duels', totals.openWins + ' / ' + (totals.openWins + totals.openLosses)],
+              ].map(([label, v]) => (
+                <div key={label}>
+                  <small>{label}</small>
+                  <strong>{v}</strong>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
         <div className="prep-tabs">
           {titles.map((t) => (
             <button
@@ -362,7 +459,25 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
           ))}
         </div>
         <div className="prep-scroll" key={detail?.title ?? tab}>
-          {detail ? (
+          {tab === 'OpenRating' ? (
+            <Ratings
+              key={game.id}
+              game={game}
+              round={round}
+              replay={(n) => {
+                void run((signal) =>
+                  review(
+                    {
+                      title: 'OpenRating',
+                      map: game.Map,
+                      items: [segment({ game, n }, { time: 0, note: 'OpenRating · Round ' + (n + 1) })],
+                    },
+                    signal,
+                  ),
+                )
+              }}
+            />
+          ) : detail ? (
             <>
               <h4>
                 <button className="btn" onClick={() => show(undefined)}>

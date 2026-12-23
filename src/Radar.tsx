@@ -186,6 +186,7 @@ export function Radar({
     return nearest
   }
   const [draft, setDraft] = useState<Stroke | null>(null)
+  const rightPress = useRef<{ id: number; x: number; y: number; from: Vec; round: Round } | null>(null)
   const meta = maps[map as keyof typeof maps]
   const previousZoom = useRef(zoom)
   const wheelAnchor = useRef<Vec | null>(null)
@@ -267,6 +268,16 @@ export function Radar({
   }
   function capture(e: PointerEvent<HTMLDivElement>) {
     if ((e.target as HTMLElement).closest('.area-review')) return
+    if (e.button === 2) {
+      const rect = ref.current!.getBoundingClientRect()
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return
+      e.preventDefault()
+      e.stopPropagation()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      pause()
+      rightPress.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: point(e), round: r }
+      return
+    }
     if (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.metaKey) && compared.length)) {
       e.preventDefault()
       e.stopPropagation()
@@ -295,6 +306,13 @@ export function Radar({
     setDraft({ kind: tool, color, points: [point(e)] })
   }
   function move(e: PointerEvent) {
+    const right = rightPress.current
+    if (right?.id === e.pointerId) {
+      if (Math.hypot(e.clientX - right.x, e.clientY - right.y) >= 6)
+        setDraft({ kind: 'arrow', color, points: [right.from, point(e)] })
+      else setDraft(null)
+      return
+    }
     if (press.current) {
       if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) < 5) return
       press.current = null
@@ -367,13 +385,21 @@ export function Radar({
         )
           return
         e.preventDefault()
-        comment(point(e))
       }}
       onPointerDownCapture={capture}
       onPointerDown={down}
       onPointerMove={move}
       onPointerLeave={() => hoverPlayer(-1)}
       onPointerUp={(e) => {
+        const right = rightPress.current
+        if (right?.id === e.pointerId) {
+          rightPress.current = null
+          setDraft(null)
+          if (right.round !== r) return
+          if (Math.hypot(e.clientX - right.x, e.clientY - right.y) < 6) comment(right.from)
+          else draw({ kind: 'arrow', color, points: [right.from, point(e)] })
+          return
+        }
         const click = press.current
         press.current = null
         if (click && click.round === r && e.button === 0 &&
@@ -390,6 +416,7 @@ export function Radar({
         setDraft(null)
       }}
       onPointerCancel={() => {
+        rightPress.current = null
         press.current = null
         hoverPlayer(-1)
         setBox(null)

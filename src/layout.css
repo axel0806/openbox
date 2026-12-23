@@ -237,6 +237,13 @@ h2 {
   z-index: 26;
   max-width: 90vw;
 }
+.toast[role='status'] {
+  pointer-events: none;
+  color: var(--text);
+  border-color: var(--line);
+  font-size: 12px;
+  padding: 8px 12px;
+}
 @media (min-width: 1600px) and (min-height: 960px) {
   .app {
     grid-template-rows: 70px minmax(0, 1fr) auto;

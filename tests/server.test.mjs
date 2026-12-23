@@ -155,7 +155,10 @@ test('lists and serves the bundled example', async () => {
     [{ id: 'example', source: 'Example', cached: true }],
   )
   assert.deepEqual(library.sync, { configured: false, status: 'Disabled' })
-  assert.equal(match(await request('/api/demo?id=example')).Map, 'de_mirage')
+  const demo = match(await request('/api/demo?id=example'))
+  assert.equal(demo.Map, 'de_mirage')
+  assert.equal(demo.Rounds[0].Ratings.length, 10)
+  assert.ok(demo.Rounds.every(r => r.Impact.length === 10 && !r.IDs))
 })
 
 test('rejects invalid raw and compressed uploads without retaining files', async () => {

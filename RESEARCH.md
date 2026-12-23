@@ -66,4 +66,16 @@ The [EDGE feature matrix](https://skybox.gg/edge/) groups the product into repla
 
 ## Walkthrough follow-up
 
+The second review used captions across the full 66 minutes and sampled video frames every 25 seconds, with closer checks of the filters, trajectory search, roster and economy examples.
+
+| Skybox Edge session | Workflow and Openbox coverage |
+| --- | --- |
+| [00:00–06:00](https://www.youtube.com/watch?v=G5zvoET9Rsk) | Collect team demos and comms, then annotate opponent playlists. Openbox uses local imports, synced audio and shareable playlists. It has no automatic global pro demo catalog. |
+| [06:00–18:30](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=360s) | Compare map results, site holds, roles and player progression. Local player reports now include OpenRating by round, side and match. Pro benchmarks need a representative dataset. |
+| [18:30–23:54](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1110s) | Match both buys and sides before comparing players. Check sample size. The local leaderboard cannot infer the strength of opponents outside the library. |
+| [23:54–29:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1434s) | Narrow a Molotov to a short opening time window, then inspect exceptions. Use Pattern finder to compare throws and replay the underlying rounds. |
+| [29:00–39:41](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1740s) | Name recurring plays, inspect site arrivals by economy and compare timed positions. Stratbook and Match prep cover these tasks. A reliable veto simulator needs pick and ban history. |
+| [39:41–44:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2381s) | Isolate one AWPer across rounds and check where an early position leads. The [roster example](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2452s) inspired double-click isolation. Use Player paths for overlays and confirmed plants for destinations. |
+| [46:00–66:04](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2760s) | Vitality on Inferno and closing questions. To reproduce the review locally, separate pistols, half vs full, full vs half and full vs full. Check early three-player B setups against rounds where the defense changed. |
+
 Used yt-dlp to read the English captions of [the Skybox Edge session](https://www.youtube.com/watch?v=G5zvoET9Rsk). Openbox now groups site arrivals and plants by both buys ([33:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1980s)), supports player location windows ([34:30](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2070s)), and splits rounds after a location visit by confirmed A or B plant ([42:35](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2555s)). The sample comes from the user's recordings. An unplanted round has no verified destination. Veto history and global comparisons need external data.

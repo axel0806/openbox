@@ -53,7 +53,10 @@ export function killDetails(e: Moment) {
     .map((key) => killFlags[key])
 }
 export const speeds = [0.25, 0.5, 0.75, 1, 1.5, 2, 4, 5, 8]
+export type Impact = { Rounds: number; Rating: number; Swing: number; KAST: number; MinKAST: number; MaxKAST: number }
 export type Round = {
+  Ratings?: Record<'All' | 'CT' | 'T', Impact>[]
+  Impact?: Impact[]
   Voice?: { T: number; P: number; Data: string }[]
   IDs?: string[]
   Damage?: number[]

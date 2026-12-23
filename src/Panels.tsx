@@ -2,9 +2,12 @@ import { localWeb } from './browser'
 import { Collection } from './Library'
 import { defaults, grenadeTypes, type Visibility } from './overlays'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CloudDownload, Skull, Upload, X, Plus, Users, Filter } from 'lucide-react'
+import { CloudDownload, Skull, Upload, X, Plus, Users, Filter, SlidersHorizontal, Minus } from 'lucide-react'
 import {
   type Round,
+  read,
+  save,
+  clamp,
   anchorTime,
   type SyncPoint,
   type Entry,
@@ -47,6 +50,7 @@ export function Gear({ name }: { name: string }) {
   )
 }
 export function Roster({
+  isolate,
   activePlayers,
   r,
   f,
@@ -56,6 +60,7 @@ export function Roster({
   hovered,
   hoverPlayer,
 }: {
+  isolate: (i: number) => void
   r: Round
   activePlayers: number[]
   f: Frame
@@ -66,71 +71,180 @@ export function Roster({
   hoverPlayer: (i: number) => void
 }) {
   const alive = f.P.filter((p, i) => Number(i >= r.CT) === side && p.HP > 0).length
+  const key = 'rosterLayout' + side
+  const defaults = { x: -1, y: -1, width: 0, mode: 'Gear', folded: false }
+  const [layout, set] = useState(() => read(key, defaults))
+  const [options, settings] = useState(false)
+  const drag = useRef<{ x: number; y: number } | null>(null)
+  function update(patch: Partial<typeof layout>) {
+    const next = { ...layout, ...patch }
+    set(next)
+    save(key, next)
+  }
+  const label = side ? 'T' : 'CT'
+  const placed = layout.x >= 0
   return (
     <section
-      className={'roster ' + (side ? 'right' : 'left')}
-      style={{ '--team': side ? tt : ct } as React.CSSProperties}
+      className={'roster ' + (side ? 'right' : 'left') + ' roster-' + layout.mode}
+      style={
+        {
+          '--team': side ? tt : ct,
+          width: layout.width || undefined,
+          ...(placed && {
+            left: layout.x * 100 + '%',
+            right: 'auto',
+            top: layout.y * 100 + '%',
+            transform: 'translate(' + -layout.x * 100 + '%, ' + -layout.y * 100 + '%)',
+          }),
+        } as React.CSSProperties
+      }
     >
-      <header>
+      <header
+        title="Drag to move · Double-click to reset"
+        onDoubleClick={(e) => {
+          if (!(e.target as Element).closest('button')) update(defaults)
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || (e.target as Element).closest('button')) return
+          const rect = e.currentTarget.parentElement!.getBoundingClientRect()
+          drag.current = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          if (!drag.current) return
+          const panel = e.currentTarget.parentElement!
+          const box = panel.parentElement!.getBoundingClientRect()
+          set({
+            ...layout,
+            x: clamp((e.clientX - box.left - drag.current.x) / Math.max(1, box.width - panel.offsetWidth), 1),
+            y: clamp(
+              (e.clientY - box.top - drag.current.y) / Math.max(1, box.height - panel.offsetHeight),
+              1,
+            ),
+          })
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null
+          save(key, layout)
+        }}
+      >
         <span>{side ? 'T' : 'CT'}</span>
         <b>{r.Teams[side]}</b>
         <small>
           <Users size={14} />
           {alive}
         </small>
+        <button title={label + ' panel settings'} aria-expanded={options} onClick={() => settings(!options)}>
+          <SlidersHorizontal size={13} />
+        </button>
+        <button
+          title={(layout.folded ? 'Expand ' : 'Collapse ') + label + ' roster'}
+          onClick={() => {
+            settings(false)
+            update({ folded: !layout.folded })
+          }}
+        >
+          {layout.folded ? <Plus size={14} /> : <Minus size={14} />}
+        </button>
       </header>
-      {f.P.map(
-        (p, i) =>
-          Number(i >= r.CT) === side && (
-            <button
-              key={i}
-              className={
-                'player ' +
-                (hovered === i ? 'preview ' : '') +
-                (selected === i ? 'picked ' : '') +
-                (p.HP ? '' : 'out') +
-                (activePlayers.includes(i) ? ' live-speaker' : '')
-              }
-              onClick={() => select(i)}
-              aria-pressed={selected === i}
-              onPointerEnter={() => hoverPlayer(i)}
-              onPointerLeave={() => hoverPlayer(-1)}
-            >
-              <div className="row">
-                <i>{(i + 1) % 10}</i>
-                <strong>{r.Players[i]}</strong>
-                {f.Carrier === r.Players[i] && <Gear name="C4" />}
-                <small>{money(p.Cash)}</small>
-              </div>
-              <div className="gear">
-                {p.HP ? (
-                  <>
-                    <div className="gun">{p.Gun && <Gear name={p.Gun} />}</div>
-                    <div className="items">
-                      {p.Items?.map((s, k) => (
-                        <Gear name={s} key={k} />
-                      ))}
-                    </div>
-                    {p.Armor > 0 && <Gear name={p.Helmet ? 'helmet' : 'kevlar'} />}
-                    <b>{p.HP}</b>
-                  </>
-                ) : (
-                  <>
-                    <Skull size={15} />
-                    <span>Eliminated</span>
-                  </>
-                )}
-              </div>
-              <div className="health">
-                <div style={{ width: p.HP + '%' }} />
-              </div>
-            </button>
-          ),
+      {options && (
+        <div className="roster-options">
+          <select
+            aria-label={label + ' roster view'}
+            value={layout.mode}
+            onChange={(e) => update({ mode: e.target.value, folded: false })}
+          >
+            <option>Gear</option>
+            <option>Compact</option>
+            <option>Scoreboard</option>
+          </select>
+          <label>
+            Width{' '}
+            <input
+              type="range"
+              min="200"
+              max="360"
+              aria-label={label + ' roster width'}
+              value={layout.width || 240}
+              onChange={(e) => update({ width: +e.target.value })}
+            />
+          </label>
+          <small>Double-click a player to isolate. Drag the header to move.</small>
+          <button
+            className="btn"
+            onClick={() => {
+              update(defaults)
+              settings(false)
+            }}
+          >
+            Reset panel
+          </button>
+        </div>
       )}
-      <footer>
-        <span>{buy(r, side)}</span>
-        <b>{money(r.Value[side])}</b>
-      </footer>
+      {!layout.folded && (
+        <>
+          {f.P.map(
+            (p, i) =>
+              Number(i >= r.CT) === side && (
+                <button
+                  key={i}
+                  className={
+                    'player ' +
+                    (hovered === i ? 'preview ' : '') +
+                    (selected === i ? 'picked ' : '') +
+                    (p.HP ? '' : 'out') +
+                    (activePlayers.includes(i) ? ' live-speaker' : '')
+                  }
+                  onClick={() => select(i)}
+                  onDoubleClick={() => isolate(i)}
+                  title="Click to inspect · Double-click to isolate or restore"
+                  aria-pressed={selected === i}
+                  onPointerEnter={() => hoverPlayer(i)}
+                  onPointerLeave={() => hoverPlayer(-1)}
+                >
+                  <div className="row">
+                    <i>{(i + 1) % 10}</i>
+                    <strong>{r.Players[i]}</strong>
+                    {f.Carrier === r.Players[i] && <Gear name="C4" />}
+                    <small>
+                      {layout.mode === 'Scoreboard'
+                        ? [p.Kills, p.Assists, p.Deaths].join(' / ')
+                        : layout.mode === 'Compact'
+                          ? p.HP + ' HP'
+                          : money(p.Cash)}
+                    </small>
+                  </div>
+                  <div className="gear">
+                    {p.HP ? (
+                      <>
+                        <div className="gun">{p.Gun && <Gear name={p.Gun} />}</div>
+                        <div className="items">
+                          {p.Items?.map((s, k) => (
+                            <Gear name={s} key={k} />
+                          ))}
+                        </div>
+                        {p.Armor > 0 && <Gear name={p.Helmet ? 'helmet' : 'kevlar'} />}
+                        <b>{p.HP}</b>
+                      </>
+                    ) : (
+                      <>
+                        <Skull size={15} />
+                        <span>Eliminated</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="health">
+                    <div style={{ width: p.HP + '%' }} />
+                  </div>
+                </button>
+              ),
+          )}
+          <footer>
+            <span>{layout.mode === 'Scoreboard' ? 'K / A / D' : buy(r, side)}</span>
+            <b>{money(r.Value[side])}</b>
+          </footer>
+        </>
+      )}
     </section>
   )
 }

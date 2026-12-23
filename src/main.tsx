@@ -1,3 +1,4 @@
+import { Shortcuts, chord, loadBindings } from './Shortcuts'
 import { browserLibrary, importDemo } from './browserLibrary'
 import { localWeb, hosted, unavailable } from './browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -141,8 +142,8 @@ const menus = ['Demo library', 'Import demo', 'Add match']
 const tools = [
   ['pan', MousePointer2, 'Select & pan (V)'],
   ['pen', PenLine, 'Freehand (P)'],
-  ['arrow', MoveUpRight, 'Arrow (A)'],
-  ['circle', Circle, 'Circle (O)'],
+  ['arrow', MoveUpRight, 'Arrow · Right-drag to mark a route for this round (A)'],
+  ['circle', Circle, 'Circle (Shift+O)'],
   ['pin', MessageSquarePlus, 'Pin comment (C)'],
 ] as const
 const initial = {
@@ -171,14 +172,18 @@ function App() {
     const timer = setTimeout(() => notify(''), 2600)
     return () => clearTimeout(timer)
   }, [notice])
-  const [compact, collapse] = useState(() => read('sidebarCompact', false))
+  const [bindings, rebind] = useState(loadBindings)
+  const [compact, collapse] = useState(() => read('sidebarCompact', true))
   const [modal, show] = useState(''),
     [index, setIndex] = useState(0),
     [filters, setFilters] = useState<Filters>(clean)
   const [time, tick] = useState(0),
     [playing, play] = useState(false),
     [loop, repeat] = useState(false),
-    [speed, rate] = useState(1)
+    [baseSpeed, rate] = useState(1)
+  const [boost, setBoost] = useState(false)
+  const speed = boost ? 2 : baseSpeed
+  const space = useRef<{ code: string; timer: number; held: boolean; paused: boolean } | null>(null)
   const [selected, pick] = useState(-1),
     [hovered, hoverPlayer] = useState(-1),
     [focus, highlight] = useState<Moment | null>(null)
@@ -339,6 +344,11 @@ function App() {
     warn('')
   }
   function pause() {
+    if (space.current) {
+      clearTimeout(space.current.timer)
+      space.current = null
+      setBoost(false)
+    }
     play(false)
   }
   function open(s: string) {
@@ -359,12 +369,12 @@ function App() {
     setZoom(1)
     rescan((v) => v + 1)
   }
-  function change(i: number, t = 0, keepQueue = false) {
+  function change(i: number, t = 0, keepQueue = false, advancing = false) {
     hoverPlayer(-1)
     if (teamState().follow) followHost(false)
     showShared(undefined)
     if (!keepQueue) setQueue([])
-    pause()
+    if (!advancing) pause()
     setIndex(i)
     tick(t)
     pick(-1)
@@ -372,17 +382,17 @@ function App() {
     setTool('pan')
     roster(false)
   }
-  function jumpToHit(at: number, items = queue) {
+  function jumpToHit(at: number, items = queue, advancing = false) {
     const hit = items[at]
     if (!hit) return
-    change(hit.index, bounds(hit, Infinity)[0], true)
+    change(hit.index, bounds(hit, Infinity)[0], true, advancing)
     if (hit.lower !== undefined) layer((l) => ({ ...l, lower: !!hit.lower, pins: true }))
     setCursor(at)
   }
-  function nextClip(i: number) {
+  function nextClip(i: number, advancing = false) {
     if (i < 0 || i >= reviewClips.length) return
-    if (queue.length) jumpToHit(i)
-    else change(i)
+    if (queue.length) jumpToHit(i, queue, advancing)
+    else change(i, 0, false, advancing)
   }
   async function copyLink(i: number) {
     const { game, n } = reviewClips[i]
@@ -678,8 +688,7 @@ function App() {
       if (t >= endOfHit) {
         if (loop) t = startOfHit
         else if (!(present && pauseAfter) && reviewIndex + 1 < reviewClips.length) {
-          nextClip(reviewIndex + 1)
-          play(true)
+          nextClip(reviewIndex + 1, true)
           return
         } else {
           tick(endOfHit)
@@ -694,6 +703,25 @@ function App() {
     return () => cancelAnimationFrame(id)
   }, [r, playing, speed, loop, index, cursor, queue, present, pauseAfter])
   useEffect(() => {
+    function release(tap: boolean) {
+      const key = space.current
+      if (!key) return
+      clearTimeout(key.timer)
+      space.current = null
+      if (key.held) {
+        setBoost(false)
+        if (key.paused) play(false)
+      } else if (tap && !modal && !busy) toggle()
+    }
+    function keyup(e: KeyboardEvent) {
+      if (space.current && e.code === space.current.code) {
+        e.preventDefault()
+        release(true)
+      }
+    }
+    function cancel() {
+      release(false)
+    }
     function pointer() {
       keyboard.current = false
     }
@@ -718,62 +746,78 @@ function App() {
       }
       if (modal || busy || !r || ['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName))
         return
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        open('Quick jump')
+      if ((e.target as HTMLElement)?.isContentEditable || e.defaultPrevented) return
+      if (e.key === '?') return open('Keyboard shortcuts')
+      if (e.code === 'Space' && keyboard.current && (e.target as HTMLElement)?.closest('button')) return
+      const combo = chord(e)
+      const action = combo && Object.keys(bindings).find((key) => bindings[key] === combo)
+      if (!action) return
+      e.preventDefault()
+      if (e.repeat && !action.includes('Arrow')) return
+      if (action === 'Ctrl+K') return open('Quick jump')
+      if (action === 'Space') {
+        if (e.repeat || space.current) return
+        const key = { code: e.code, held: false, paused: !playing, timer: 0 }
+        space.current = key
+        key.timer = window.setTimeout(() => {
+          if (space.current !== key) return
+          key.held = true
+          if (teamState().follow) followHost(false)
+          if (key.paused) toggle()
+          setBoost(true)
+        }, 300)
         return
       }
-      if (e.code === 'Space' && keyboard.current && (e.target as HTMLElement)?.closest('button')) return
-      if (e.code === 'Space') {
-        e.preventDefault()
-        toggle()
+      const shift = action.startsWith('Shift+')
+      const key = action.replace('Shift+', '')
+      if (key === 'ArrowRight') seek(time + (shift ? 1 : 5))
+      if (key === 'ArrowLeft') seek(time - (shift ? 1 : 5))
+      if (action === 'F') presentMode(!present)
+      if (action === '[' || action === 'I') mark('start')
+      if (action === ']' || action === 'O') mark('end')
+      if (action === '\\') mark('clear')
+      if (action === 'L') {
+        repeat(!loop)
+        stopAfter(false)
       }
-      if (e.key === 'ArrowRight') seek(time + (e.shiftKey ? 1 : 5))
-      if (e.key === 'ArrowLeft') seek(time - (e.shiftKey ? 1 : 5))
-      if (!e.altKey && !e.ctrlKey && !e.metaKey) {
-        if (e.key === '?') open('Keyboard shortcuts')
-        if (e.key === 'f' && !e.repeat) presentMode(!present)
-        if (e.key === '[') mark('start')
-        if (e.key === ']') mark('end')
-        if (e.key === '\\') mark('clear')
-        if (e.key === 'l') {
-          repeat(!loop)
-          stopAfter(false)
-        }
-        if (['.', ',', '<', '>'].includes(e.key)) {
-          const times = r.Events.filter((evt) => !e.shiftKey || evt.Kind === 'Kill').map((evt) => evt.Time)
-          const next =
-            e.key === '.' || e.key === '>'
-              ? times.find((s) => s > time + 0.001)
-              : times.reverse().find((s) => s < time - 0.001)
-          if (next !== undefined) seek(next)
-        }
-        if (e.key === 'r') resetView()
-        if (e.key === 'z' || e.key === 'x')
-          rate(speeds[clamp(speeds.indexOf(speed) + (e.key === 'z' ? -1 : 1), speeds.length - 1)])
-        if (e.key.toLowerCase() === 'j' || e.key.toLowerCase() === 'k') {
-          const direction = e.key.toLowerCase() === 'j' ? -1 : 1
-          let i = reviewIndex + direction
-          if (e.shiftKey) {
-            while (reviewClips[i]?.game === m) i += direction
-            if (direction < 0) while (i > 0 && reviewClips[i - 1].game === reviewClips[i].game) i--
-          }
-          nextClip(i)
-        }
-        if (e.key === 'q' || e.key === 'Q') open(e.shiftKey ? 'Round filters' : 'Search rounds')
+      if (key === '.' || key === ',') {
+        const times = r.Events.filter((evt) => !shift || evt.Kind === 'Kill').map((evt) => evt.Time)
+        const next = key === '.' ? times.find((s) => s > time + 0.001) : times.reverse().find((s) => s < time - 0.001)
+        if (next !== undefined) seek(next)
       }
-      if (['z', 'y'].includes(e.key.toLowerCase()) && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault()
-        undo(e.shiftKey || e.key.toLowerCase() === 'y')
+      if (action === 'R') resetView()
+      if (action === 'Z' || action === 'X')
+        rate(speeds[clamp(speeds.indexOf(baseSpeed) + (action === 'Z' ? -1 : 1), speeds.length - 1)])
+      if (key === 'J' || key === 'K') {
+        const direction = key === 'J' ? -1 : 1
+        let i = reviewIndex + direction
+        if (shift) {
+          while (reviewClips[i]?.game === m) i += direction
+          if (direction < 0) while (i > 0 && reviewClips[i - 1].game === reviewClips[i].game) i--
+        }
+        nextClip(i)
       }
-      const hot = tools.find((t) => t[2].endsWith('(' + e.key.toUpperCase() + ')'))
-      if (hot && !e.ctrlKey && !e.metaKey) setTool(hot[0])
-      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
-          /^\d$/.test(e.key) && (+e.key || 10) <= r.Players.length) select((+e.key || 10) - 1)
+      if (key === 'Q') open(shift ? 'Round filters' : 'Search rounds')
+      if (action === 'Shift+P') open('Playlists')
+      if (action === 'B') { collapse(!compact); save('sidebarCompact', !compact) }
+      if (action === 'Ctrl+Z') undo(false)
+      if (action === 'Ctrl+Y' || action === 'Ctrl+Shift+Z') undo(true)
+      const tool = tools.find((t) => t[2].endsWith('(' + action + ')'))
+      if (tool || action === 'M') {
+        setTool(tool ? tool[0] : 'pin')
+        if (tool?.[0] !== 'pan') pause()
+      }
+      if (/^\d$/.test(action) && (+action || 10) <= r.Players.length) select((+action || 10) - 1)
     }
     window.addEventListener('pointerdown', pointer)
     window.addEventListener('keydown', handle)
+    window.addEventListener('keyup', keyup)
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', cancel)
     return () => {
+      window.removeEventListener('keyup', keyup)
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', cancel)
       window.removeEventListener('keydown', handle)
       window.removeEventListener('pointerdown', pointer)
     }
@@ -883,7 +927,8 @@ function App() {
           )}
         </div>
       )}
-      {notice && !error && (
+      {boost && <div role="status" className="toast">2× · Release {bindings.Space} to {space.current?.paused ? 'pause' : 'return to ' + baseSpeed + '×'}</div>}
+      {!boost && notice && !error && (
         <div role="status" className="toast">
           {notice}
         </div>
@@ -1186,7 +1231,11 @@ function App() {
           reviewArea={analysis.onQueue}
           solo={solo}
           locations={locations}
-          draw={(s) => update([...strokes, s])}
+          draw={(s) => {
+            update([...strokes, s])
+            if (s.kind === 'arrow') notify('Route marked for round ' + (n + 1) + ' · Drawing only' +
+              (bindings['Ctrl+Z'] ? ' · ' + bindings['Ctrl+Z'] + ' to undo' : ''))
+          }}
           comment={(p) => {
             place(p)
             open('Add comment')
@@ -1344,13 +1393,14 @@ function App() {
           </button>
         </div>
         {[0, 1].map((side) => (
-          <Roster {...{ side, r, f, selected, select, activePlayers, hovered, hoverPlayer }} key={side} />
+          <Roster {...{ side, r, f, selected, select, activePlayers, hovered, hoverPlayer }} key={side}
+            isolate={(i) => { pause(); pick(i); highlight(null); isolate(solo === r.Players[i] ? '' : r.Players[i]) }} />
         ))}
         <div className="drawing toolbar">
           {tools.map(([name, Icon, label]) => (
             <button
               key={name}
-              title={label}
+              title={label.replace(/\(([^()]+)\)$/, (_, key) => bindings[key] ? '(' + bindings[key] + ')' : '')}
               className={'icon ' + (tool === name ? 'active' : '')}
               onClick={() => {
                 setTool(name)
@@ -1509,6 +1559,7 @@ function App() {
         )}
       </section>
       <Timeline
+        playKey={bindings.Space}
         copyLink={copyLink}
         blind={blind}
         toggleBlind={toggleBlind}
@@ -1666,66 +1717,7 @@ function App() {
           <Prep lib={lib} game={m} fetchGame={(id) => fetchMatch(id, false)} review={reviewPlaylist} />
         )}
         {modal === 'Keyboard shortcuts' && (
-          <div className="shortcuts">
-            {[
-              [
-                'Playback',
-                'Space',
-                'Play or pause',
-                'Ctrl + K',
-                'Quick jump',
-                'F',
-                'Presentation mode',
-                '← / →',
-                'Seek five seconds',
-                'Shift + ← / →',
-                'Seek one second',
-                'J / K',
-                'Previous or next round',
-                'L',
-                'Loop round or clip',
-              ],
-              [
-                'Review',
-                '[ / ]',
-                'Mark clip start or end',
-                '\\',
-                'Clear selection',
-                ', / .',
-                'Previous or next event',
-                'Shift + , / .',
-                'Previous or next kill',
-                'Q / Shift + Q',
-                'Search or filter rounds',
-              ],
-              [
-                'Radar',
-                '1 – 9 / 0',
-                'Select a player',
-                'V / P',
-                'Pan or draw',
-                'A / O / C',
-                'Arrow, circle or comment',
-                'Ctrl + Z / Y',
-                'Undo or redo drawing',
-                'Esc',
-                'Close or clear focus',
-              ],
-            ].map(([label, ...rows]) => (
-              <section key={label}>
-                <strong>{label}</strong>
-                {rows.map(
-                  (name, i) =>
-                    i % 2 === 0 && (
-                      <div key={name}>
-                        {rows[i + 1]}
-                        <kbd>{name}</kbd>
-                      </div>
-                    ),
-                )}
-              </section>
-            ))}
-          </div>
+          <Shortcuts bindings={bindings} change={rebind} />
         )}
         {modal === 'Backup & restore' && <Recovery />}
         {modal === 'Playlists' && (
@@ -2004,10 +1996,10 @@ function App() {
                 </label>
               ))}
             <p>
-              Q search · Shift+Q filters · J/K previous or next round · Space play/pause · ← / → skip 5s
-              (Shift 1s) · 1–0 inspect players · V pan · P pen · A arrow · O circle · C comment · Esc dismiss
-              · Z/X speed · R reset map · Shift+J/K switch matches · Right-click a round to copy a replay link
+              Right-click the radar to comment or drag with the right button to draw a round arrow.
+              Right-click a round to copy its replay link.
             </p>
+            <button className="btn" onClick={() => open('Keyboard shortcuts')}>Edit keyboard shortcuts (?)</button>
           </div>
         )}
       </>

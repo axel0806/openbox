@@ -123,6 +123,19 @@ try {
     const match = await fetch(address + '/api/demo?id=' + id)
     const data = await match.json()
     assert.ok(data.Rounds.length)
+    if (process.env.OPENBOX_TEST_RATING) {
+      const first = data.Rounds[0]
+      assert.equal(first.Ratings.length, 10)
+      for (const r of data.Rounds) {
+        assert.equal(r.Impact.length, 10)
+        assert.ok(Math.abs(r.Impact.reduce((sum, s) => sum + s.Swing, 0)) < 1e-6)
+      }
+      first.IDs.forEach((id, i) => {
+        const swings = data.Rounds.map(r => r.Impact[r.IDs.indexOf(id)].Swing)
+        const mean = swings.reduce((a, b) => a + b, 0) / swings.length
+        assert.ok(Math.abs(mean - first.Ratings[i].All.Swing) < 1e-6)
+      })
+    }
     if (process.env.OPENBOX_TEST_VOICE) {
       assert.equal(data.Rounds[0].Voice.length, 100)
       assert.equal(data.Rounds[0].Voice[0].P, 0)

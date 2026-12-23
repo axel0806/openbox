@@ -91,6 +91,14 @@ Open a demo, then use **Multi-view → Add match** to load another match on the 
 
 Right-click a point on the radar to pause and add a comment there. Saving keeps the round, playback time, map coordinates and radar floor. Reopen it from the radar, timeline or Comments.
 
+Right-drag to draw a route arrow for the current round. It is a visual annotation and does not change player movement. Use Ctrl+Z to undo it. Tap Space to play or pause. Hold Space for 300 ms to play at 2× and release to return to your prior speed and play state.
+
+Press **?** to search and change keyboard shortcuts. Select a binding, press the new keys or use Backspace to clear it. Escape cancels. **I** and **O** mark the beginning and end of a clip, **Shift+O** draws circles and **B** toggles the sidebar. New profiles start with the sidebar collapsed.
+
+Drag a team header to move it. Each roster has its own width, collapse state and Gear, Compact or Scoreboard view. Double-click a player to isolate them on the radar.
+
+Open **Player report → OpenRating** for the current round, a specific round, the whole match or either side. Use **Replay** on a round to review it. [OpenRating](https://github.com/axel0806/openrating) runs locally on newly parsed 5v5 demos with stable player IDs. Reimport older browser demos to calculate ratings. Swing estimates the change in win probability in percentage points per round. Single-round ratings are experimental and can vary sharply. Missing data can prevent match totals even if individual rounds are available.
+
 **Overlay rounds** in Player paths stacks all matching paths on a single radar. Click a player name, drag the elapsed-time slider to compare openings, or filter by side and outcome. Hover a round to preview it, click to lock, then replay it. The route icon on a selected player opens that player's overlay directly.
 
 **Teams** is optional. Connect to a self-hosted hub with its URL and a private invitation, or choose **Host here** on desktop. See [Teams setup](TEAMS.md).

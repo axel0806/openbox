@@ -1,3 +1,15 @@
+.workspace .roster > header {cursor:grab;user-select:none;touch-action:none;gap:6px;padding:0 9px}
+.workspace .roster > header:active {cursor:grabbing}
+.roster > header button {padding:3px;color:var(--muted);flex:none}
+.roster > header button:hover,.roster > header button[aria-expanded=true] {color:var(--text);background:var(--action-hover)}
+.roster-options {display:grid;gap:9px;padding:10px;font-size:12px;background:var(--panel)}
+.roster-options label {display:flex;gap:8px;align-items:center}
+.roster-options input {min-width:0;width:100%;accent-color:var(--accent)}
+.roster-options select {padding:5px;background:var(--inset);color:inherit;border:1px solid var(--line)}
+.roster-options small {color:var(--muted);line-height:1.5}
+.workspace .roster:has(.roster-options) {max-height:90%;overflow:auto;z-index:10}
+.workspace .roster:is(.roster-Compact,.roster-Scoreboard) .player {height:36px;min-height:32px}
+.roster:is(.roster-Compact,.roster-Scoreboard) .gear {display:none}
 .app:not(.presenting) {
   --split-width: clamp(min(360px, 50%), var(--split), max(50%, 100% - 360px));
   --rail: clamp(168px, 13.3vw, 204px);
@@ -165,13 +177,18 @@
   opacity: 0;
   transform: translateX(-9px);
 }
-.compact-sidebar .sidebar header {
-  min-height: 78px;
-}
+.compact-sidebar .sidebar header img { visibility: hidden; }
 .compact-sidebar .sidebar header button {
-  top: 48px;
   right: 5px;
 }
+.binding-editor {font-size:12px;display:grid;gap:12px}
+.binding-editor > .row {gap:8px}
+.binding-editor input {background:var(--inset);color:inherit;border:1px solid var(--line);padding:8px;flex:1}
+.binding-editor p {margin:0;color:var(--muted)}
+.binding-editor p[role=alert] {color:var(--accent);position:sticky;top:0;background:var(--panel);padding:8px;z-index:2}
+.binding-editor section > div {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
+.binding-editor section button {min-width:76px;font-variant-numeric:tabular-nums}
+.binding-editor button[aria-pressed=true] {outline:1px solid var(--accent)}
 @media (prefers-reduced-motion: no-preference) {
   .app:not(.presenting) {
     transition: grid-template-columns 0.29s cubic-bezier(0.22, 0.8, 0.25, 1);

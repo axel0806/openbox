@@ -52,6 +52,7 @@ export function Timeline({
   index,
   time,
   playing,
+  playKey,
   speed,
   loop,
   change,
@@ -96,6 +97,7 @@ export function Timeline({
   index: number
   time: number
   playing: boolean
+  playKey: string
   speed: number
   loop: boolean
   change: (i: number) => void
@@ -526,7 +528,7 @@ export function Timeline({
           <button className="icon" title="Back 5s (←)" onClick={() => seek(time - 5)}>
             <Rewind fill="currentColor" />
           </button>
-          <button className="play" title={playing ? 'Pause (Space)' : 'Play (Space)'} onClick={toggle}>
+          <button className="play" title={(playing ? 'Pause' : 'Play') + (playKey ? ' (' + playKey + ')' : '')} onClick={toggle}>
             {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </button>
           <button className="icon" title="Forward 5s (→)" onClick={() => seek(time + 5)}>

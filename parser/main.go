@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/axel0806/openrating"
 	demo "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs"
 	c "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/common"
 	e "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/events"
@@ -19,6 +20,10 @@ type Match struct {
 	Rounds       []*Round
 }
 type Round struct {
+	// Only the first round carries the map totals, aligned with its opening slots.
+	Ratings         []openrating.Splits `json:",omitempty"`
+	Impact          []openrating.Score  `json:",omitempty"`
+	scoring         openrating.Round
 	Voice           []Packet `json:",omitempty"`
 	IDs             []string `json:",omitempty"`
 	Start, Duration float64
@@ -162,7 +167,15 @@ func parseDemo(f io.Reader) (*Match, error) {
 		}
 	})
 	p.RegisterNetMessageHandler(func(h *msg.CDemoFileHeader) { m.Map = h.GetMapName() })
-	p.RegisterEventHandler(func(e.RoundStart) { r = nil })
+	// Continue collecting exit kills for OpenRating after the replay round ends.
+	var score *openrating.Round
+	var damage map[string]map[string]int
+	var taken map[string]int
+	var ids map[*c.Player]string
+	var kit, defusing bool
+	tick := func() int { return p.GameState().IngameTick() }
+	p.RegisterEventHandler(func(e.RoundStart) { r = nil; score = nil })
+	p.RegisterEventHandler(func(e.RoundEndOfficial) { score = nil })
 	p.RegisterEventHandler(func(e.RoundFreezetimeEnd) {
 		gs := p.GameState()
 		if gs.IsWarmupPeriod() {
@@ -172,6 +185,13 @@ func parseDemo(f io.Reader) (*Match, error) {
 		players = nil
 		grenades = map[*c.GrenadeProjectile]*Event{}
 		r = &Round{Start: now(), Winner: -1, Events: []*Event{}}
+		score = &r.scoring
+		score.Teams = map[string]map[string]int{"ct": {}, "t": {}}
+		score.Dealt = map[string]int{}
+		damage = map[string]map[string]int{}
+		taken = map[string]int{}
+		ids = map[*c.Player]string{}
+		kit, defusing = false, false
 		for i, t := range teams {
 			r.Teams[i] = t.ClanName()
 			r.Score[i] = t.Score()
@@ -183,6 +203,10 @@ func parseDemo(f io.Reader) (*Match, error) {
 			sort.Slice(members, func(i, j int) bool { return members[i].SteamID64 < members[j].SteamID64 })
 			for _, q := range members {
 				if q.IsConnected {
+					id := fmt.Sprint(q.SteamID64)
+					ids[q] = id
+					score.Teams[[2]string{"ct", "t"}[i]][id] = q.EquipmentValueCurrent()
+					damage[id] = map[string]int{}
 					players = append(players, q)
 					r.Players = append(r.Players, q.Name)
 					r.IDs = append(r.IDs, fmt.Sprint(q.SteamID64))
@@ -197,6 +221,15 @@ func parseDemo(f io.Reader) (*Match, error) {
 		r.Contacts = []Contact{}
 	})
 	p.RegisterEventHandler(func(h e.PlayerHurt) {
+		if score != nil && ids[h.Player] != "" {
+			v, a := ids[h.Player], ids[h.Attacker]
+			n := max(0, min(h.HealthDamageTaken, 100-taken[v]))
+			taken[v] += n
+			if a != "" && h.Attacker.Team != h.Player.Team {
+				damage[v][a] += n
+				score.Dealt[a] += n
+			}
+		}
 		if r == nil || h.Attacker == nil || h.Player == nil || h.Attacker.Team == h.Player.Team {
 			return
 		}
@@ -211,6 +244,15 @@ func parseDemo(f io.Reader) (*Match, error) {
 		}
 	})
 	p.RegisterEventHandler(func(e.FrameDone) {
+		if score != nil {
+			kit, defusing = false, false
+			for _, q := range players {
+				if q.Team == c.TeamCounterTerrorists && q.IsAlive() {
+					kit = kit || q.HasDefuseKit()
+					defusing = defusing || q.IsDefusing
+				}
+			}
+		}
 		if r == nil {
 			return
 		}
@@ -240,6 +282,21 @@ func parseDemo(f io.Reader) (*Match, error) {
 		r.Frames = append(r.Frames, frame)
 	})
 	p.RegisterEventHandler(func(k e.Kill) {
+		if score != nil {
+			d := openrating.Death{Tick: tick(), Victim: ids[k.Victim], Damage: damage[ids[k.Victim]], Kit: kit, Defusing: defusing}
+			d.World = k.Weapon != nil && k.Weapon.String() == "World"
+			if k.Killer != nil && k.Victim != nil && k.Killer.Team != k.Victim.Team {
+				d.Killer = ids[k.Killer]
+			} else if !d.World {
+				d.Friendly = ids[k.Killer]
+			}
+			if k.AssistedFlash {
+				d.Flash = ids[k.Assister]
+			} else {
+				d.Assist = ids[k.Assister]
+			}
+			score.Events = append(score.Events, d)
+		}
 		if r == nil {
 			return
 		}
@@ -254,6 +311,9 @@ func parseDemo(f io.Reader) (*Match, error) {
 		})
 	})
 	p.RegisterEventHandler(func(b e.BombPlanted) {
+		if r != nil && score != nil {
+			score.Plant = tick()
+		}
 		if r != nil {
 			site := ""
 			if b.Site == e.BombsiteA || b.Site == e.BombsiteB {
@@ -263,6 +323,9 @@ func parseDemo(f io.Reader) (*Match, error) {
 		}
 	})
 	p.RegisterEventHandler(func(b e.BombDefused) {
+		if score != nil {
+			score.Defuser = ids[b.Player]
+		}
 		if r != nil {
 			r.Events = append(r.Events, &Event{Time: elapsed(), Kind: "Defuse", Player: name(b.Player)})
 		}
@@ -302,6 +365,8 @@ func parseDemo(f io.Reader) (*Match, error) {
 			r.Winner = 1
 		}
 		n := r.Score[0] + r.Score[1]
+		r.scoring.Winner = [2]string{"ct", "t"}[r.Winner]
+		r.scoring.End = tick()
 		if n < len(m.Rounds) {
 			m.Rounds = m.Rounds[:n]
 		}
@@ -310,6 +375,34 @@ func parseDemo(f io.Reader) (*Match, error) {
 	})
 	if err := p.ParseToEnd(); err != nil {
 		return nil, err
+	}
+	if len(m.Rounds) > 0 {
+		input := make([]openrating.Round, len(m.Rounds))
+		for i, round := range m.Rounds {
+			input[i] = round.scoring
+			round.scoring = openrating.Round{}
+			valid := len(round.IDs) == 10 && round.CT == 5
+			for _, id := range round.IDs {
+				if id == "0" {
+					valid = false
+				}
+			}
+			if !valid {
+				input[i] = openrating.Round{}
+				continue
+			}
+			if scores, err := openrating.Analyze(m.Map, input[i:i+1]); err == nil {
+				for _, id := range round.IDs {
+					round.Impact = append(round.Impact, scores[id].All)
+				}
+			}
+		}
+		if scores, err := openrating.Analyze(m.Map, input); err == nil {
+			first := m.Rounds[0]
+			for _, id := range first.IDs {
+				first.Ratings = append(first.Ratings, scores[id])
+			}
+		}
 	}
 	return &m, nil
 }
