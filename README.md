@@ -55,7 +55,9 @@ Open [http://127.0.0.1:5274](http://127.0.0.1:5274). The bundled Mirage example 
 
 ## Demo library
 
-Star favorites, use the sliders on a demo to assign a folder and comma-separated tags, and filter by source or recently opened matches. Folders are virtual. Open a match once to index its teams, map and round count. The first library scan fingerprints recording contents and can take longer on large folders. Matching copies share one entry. Renames retain the same associations after indexing. Keep previously reviewed files in place for the first scan so old cached IDs can be recognized.
+Star favorites, use the sliders on a demo to assign a folder and comma-separated tags, and filter by source or recently opened matches. Folders are virtual. Browser imports are searchable by team and map immediately. For desktop or older imports, filter the library and choose **Index** to read the visible demos one at a time without changing your recently opened list. You can stop after the current match. Scores reflect the last complete round in the recording, which may end before the match does. Hiding future events also hides these scores.
+
+The first library scan fingerprints recording contents and can take longer on large folders. Matching copies share one entry. Renames retain the same associations after indexing. Keep previously reviewed files in place for the first scan so old cached IDs can be recognized.
 
 ZIP archives with nested demos and single `.bz2` or `.dem.bz2` recordings are supported alongside the formats below. Encrypted archives are unsupported.
 
@@ -130,6 +132,8 @@ The local parser stores compressed voice packets and roster IDs in the v5 demo c
 ### Scout an opponent
 
 Open **Match prep** and select the team to study in the current demo. Add other library demos across maps. Openbox suggests a team when the initial lineups share at least three players or there is a matching team name. Check each selection before using the report. The side is identified by its starting roster and can change at halftime. Rounds without a clear match or known winner are excluded. Steam IDs are preferred, with names for older recordings.
+
+Use **Find roster** to scan the other demos in a library folder or modification date range. The first selected team anchors the search. Each result must share at least three distinct opening players on one side. A team name alone cannot qualify a match. Review the shared player counts and uncheck unwanted matches before adding the selection to the report. Results based on player names can be less reliable than Steam IDs.
 
 Mark earlier demos **Comparison group** to compare them with the main group. Map, side and both buy filters apply to both groups. The report shows the eligible sample for each measure. Click **Yes**, **No** or a comparison rate for round evidence. **Review** opens a queue for one map at a time. Map pool, Players and Positions describe the main sample. Positions use the first frame at or after 12 seconds and require a living player with a named location.
 

@@ -10,6 +10,7 @@ import {
   selectRows,
   leaders,
   suggest,
+  rosterMatch,
   validBoard,
 } from '../src/prepEngine.ts'
 const game = JSON.parse(gunzipSync(readFileSync('server/example.json.gz')))
@@ -56,6 +57,27 @@ test('Steam IDs match a renamed roster through a side swap and omit uncertain ro
     ['CT', 'T'],
   )
   assert.equal(leaders(index.sides.filter((r) => r.group === 0)).length, 5)
+})
+
+test('roster discovery requires three distinct players on one side, regardless of clan name', () => {
+  const anchor = {
+    ...data,
+    playerNames: { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 'name:standin': 'Standin' },
+    rosters: [
+      ['1', '2', '3', '4', 'name:standin'],
+      ['6', '7', '8'],
+    ],
+  }
+  const find = (a, b) => rosterMatch(anchor, 0, { ...data, rosters: [a, b] })
+  assert.deepEqual(find(['6'], ['3', '1', '2']), {
+    team: 1, count: 3, names: 0, players: ['C', 'A', 'B'],
+  })
+  assert.deepEqual(find(['4', '3', 'name:standin'], []), {
+    team: 0, count: 3, names: 1, players: ['D', 'C', 'Standin'],
+  })
+  assert.equal(find(['1', '2', '2'], []), undefined)
+  assert.equal(find(['1', '2', '3'], ['3']), undefined)
+  assert.equal(find(['1', '2'], ['3', '4']), undefined)
 })
 
 test('position windows deduplicate teammates and split by confirmed plant', () => {

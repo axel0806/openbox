@@ -112,6 +112,14 @@ try {
     })
     assert.ok(response.ok)
     const { id } = await response.json()
+    await clean.keyboard.press('Escape')
+    await clean.getByRole('button', { name: 'Demo library', exact: true }).click()
+    await clean.getByRole('button', { name: 'Index 1 demo', exact: true }).click()
+    const indexed = clean.locator('.lib-open').filter({ hasText: 'Imported' })
+    await indexed.locator('strong').filter({ hasText: /\d+–\d+/ }).waitFor({ timeout: 90000 })
+    await clean.getByRole('button', { name: /Recently opened/ }).click()
+    assert.equal(await indexed.count(), 0)
+    await clean.keyboard.press('Escape')
     const match = await fetch(address + '/api/demo?id=' + id)
     const data = await match.json()
     assert.ok(data.Rounds.length)
@@ -136,6 +144,10 @@ try {
     }
   }
   console.log('Portable build passed clean-profile recovery and audio checks')
+  if (process.env.OPENBOX_TEST_VIEWER) {
+    process.env.OPENBOX_URL = address
+    await import('./viewer.mjs')
+  }
 } finally {
   await browser?.close()
   if (server && server.exitCode === null && server.signalCode === null) {

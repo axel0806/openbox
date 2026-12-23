@@ -102,6 +102,34 @@
 .prep-add select {
   flex: 1;
 }
+.prep-find,
+.prep-results,
+.prep-body aside > select {
+  margin-top: 8px;
+  flex: none;
+}
+.prep-results {
+  max-height: 225px;
+  overflow: auto;
+  padding: 10px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+.prep-results h4 {
+  margin: 0;
+}
+.prep-results label {
+  margin: 8px 0;
+  color: inherit;
+}
+.prep-results small {
+  display: block;
+}
+.prep-results .btn {
+  width: 100%;
+}
 .prep-sources {
   overflow: auto;
   min-height: 98px;

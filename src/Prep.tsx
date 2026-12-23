@@ -13,6 +13,7 @@ import {
   pct,
   breakdown,
   suggest,
+  rosterMatch,
   type Board,
   type Row,
   type Summary,
@@ -57,6 +58,17 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
   const [remove, confirm] = useState(false)
   const [choice, choose] = useState('')
   const [days, setDays] = useState(0)
+  const [folder, setFolder] = useState('')
+  const [found, results] = useState<
+    {
+      id: string
+      team: 0 | 1
+      count: number
+      players: string[]
+      names: number
+      selected: boolean
+    }[]
+  >()
   const [pending, check] = useState('')
   const [, refresh] = useState(0)
   const job = useRef<AbortController | null>(null)
@@ -66,6 +78,15 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
   const catalog = read<Catalog>('catalog', {})
   const title = (key: string) => names.get(key) ?? (key === game.id ? 'Current match' : 'Missing demo')
   const sources = board.sources
+  const folders = [...new Set(lib.demos.flatMap((d) => catalog[d.id]?.folder || []))].sort()
+  const candidates = lib.demos.filter(
+    (d) =>
+      recentFile(d.mtimeMs, days) &&
+      (!folder || catalog[d.id]?.folder === folder) &&
+      !sources.some((s) => s.id === d.id),
+  )
+  const scan = candidates.filter((d) => d.id !== 'example')
+  const selected = found?.filter((item) => item.selected) ?? []
   const maps = [...new Set(sources.map((s) => cache.get(s.id)?.map).filter((v): v is string => !!v))]
   const rows = selectRows(board, cache, false)
   const past = selectRows(board, cache, true)
@@ -80,6 +101,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
     return sum + (data ? data.rounds - data.sides.filter((r) => r.group === s.team).length : 0)
   }, 0)
   const pick = (key: string, next: Board) => {
+    results(undefined)
     set(next)
     select(key)
     warn('')
@@ -90,6 +112,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
     session = { id: key, board: next, tab }
   }
   function change(patch: Partial<Board>) {
+    if (patch.sources) results(undefined)
     const next = { ...board, ...patch }
     set(next)
     show(undefined)
@@ -153,6 +176,32 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
     change({ sources: [...sources, { id: key, team, baseline: false }] })
     choose('')
     check('')
+  }
+  function findRoster() {
+    void run('Finding roster', async (signal) => {
+      results(undefined)
+      choose('')
+      check('')
+      const first = sources[0]
+      const anchor = await index(first.id, signal)
+      const matches: NonNullable<typeof found> = []
+      const failed: string[] = []
+      for (const [i, d] of scan.entries()) {
+        signal.throwIfAborted()
+        wait('Checking roster ' + (i + 1) + ' / ' + scan.length)
+        try {
+          const next = await index(d.id, signal)
+          const match = rosterMatch(anchor, first.team, next)
+          if (match) matches.push({ id: d.id, ...match, selected: true })
+        } catch {
+          signal.throwIfAborted()
+          failed.push(d.name)
+        }
+      }
+      signal.throwIfAborted()
+      results(matches.sort((a, b) => b.count - a.count))
+      if (failed.length) warn('Unavailable demos · ' + failed.join(', '))
+    })
   }
   function inspect(title: string, items: Row[], time: (r: Row) => number | undefined = () => 0) {
     show({ title, items: items.map((row) => ({ row, time: time(row) ?? 0 })) })
@@ -377,11 +426,29 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                 days={days}
                 set={(n) => {
                   setDays(n)
+                  results(undefined)
                   choose('')
                   check('')
                 }}
               />
             </label>
+            {folders.length > 0 && (
+              <select
+                aria-label="Library folder"
+                value={folder}
+                onChange={(e) => {
+                  setFolder(e.target.value)
+                  choose('')
+                  check('')
+                  results(undefined)
+                }}
+              >
+                <option value="">All folders</option>
+                {folders.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            )}
             <div className="prep-add">
               <select
                 aria-label="Add demo to report"
@@ -392,13 +459,11 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                 }}
               >
                 <option value="">Choose a demo…</option>
-                {lib.demos
-                  .filter((d) => recentFile(d.mtimeMs, days) && !sources.some((s) => s.id === d.id))
-                  .map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {catalog[d.id]?.teams?.join(' vs ') || d.name} · {d.name}
-                    </option>
-                  ))}
+                {candidates.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {[(d.details ?? catalog[d.id])?.teams?.join(' vs '), d.name].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
               </select>
               <button
                 title="Add selected demo"
@@ -417,6 +482,70 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                 <Plus size={16} />
               </button>
             </div>
+            {scan.length > 0 && !found && (
+              <button
+                className="btn prep-find"
+                onClick={findRoster}
+                title="Look for at least three players from the first selected team in the other demos"
+              >
+                Find roster in {scan.length} {scan.length === 1 ? 'demo' : 'demos'}
+              </button>
+            )}
+            {found && (
+              <div className="prep-results">
+                <h4>
+                  {found.length ? 'Shared players' : 'No roster matches'}
+                  <button className="icon" title="Dismiss roster results" onClick={() => results(undefined)}>
+                    <X size={14} />
+                  </button>
+                </h4>
+                <small>
+                  3+ players from {cache.get(sources[0].id)?.teams[sources[0].team]} in the opening round
+                </small>
+                {found.map((item) => (
+                  <label key={item.id}>
+                    <input
+                      type="checkbox"
+                      checked={item.selected}
+                      onChange={() =>
+                        results(
+                          found.map((other) =>
+                            other === item ? { ...item, selected: !item.selected } : other,
+                          ),
+                        )
+                      }
+                    />
+                    <span>
+                      {cache.get(item.id)!.teams[item.team]} · {mapName(cache.get(item.id)!.map)}
+                      <small>
+                        {item.count} shared
+                        {item.names ? ' · ' + item.names + ' by name' : ' by ID'}
+                      </small>
+                      <small>{item.players.join(', ')}</small>
+                      <small>{title(item.id)}</small>
+                    </span>
+                  </label>
+                ))}
+                {found.length > 0 && (
+                  <button
+                    className="btn"
+                    disabled={!selected.length}
+                    onClick={() => {
+                      change({
+                        sources: [
+                          ...sources,
+                          ...selected.map(({ id, team }) => ({ id, team, baseline: false })),
+                        ],
+                      })
+                      choose('')
+                      check('')
+                    }}
+                  >
+                    Add {selected.length} to report
+                  </button>
+                )}
+              </div>
+            )}
             {pending && (
               <div className="prep-pick">
                 Which team are you scouting?

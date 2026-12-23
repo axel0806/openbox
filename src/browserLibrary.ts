@@ -1,4 +1,4 @@
-import type { Entry, Match, Library } from './model'
+import { matchDetails, type Entry, type Match, type Library, type ResultRound } from './model'
 import maps from './maps.json'
 
 const sample: Entry = {
@@ -63,15 +63,25 @@ export async function browserMatch(id: string): Promise<Match> {
   const game = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json()
   return { ...game, id }
 }
-type Result = { digest: string; map: string; skipped: number; rounds: Uint8Array<ArrayBuffer>[] }
+type Result = {
+  digest: string
+  map: string
+  skipped: number
+  rounds: Uint8Array<ArrayBuffer>[]
+  last: ResultRound
+}
 export async function importDemo(file: File, progress: (value: string) => void, signal: AbortSignal) {
   const suffix = /\.(dem|bz2|gz|zst)$/i.exec(file.name)?.[1].toLowerCase()
   if (!suffix) throw Error('Choose a DEM, BZ2, GZ or ZST recording. Use desktop for ZIP and RAR.')
   if (file.size > 2 ** 31) throw Error('Demo exceeds 2 GiB.')
   const header = String.fromCharCode(...new Uint8Array(await file.slice(0, 8).arrayBuffer()))
-  const magic: Record<string, string> = { dem: 'PBDEMS2\0', bz2: 'BZh', gz: '\x1f\x8b', zst: '\x28\xb5\x2f\xfd' }
-  if (!header.startsWith(magic[suffix]))
-    throw Error('Invalid CS2 demo header.')
+  const magic: Record<string, string> = {
+    dem: 'PBDEMS2\0',
+    bz2: 'BZh',
+    gz: '\x1f\x8b',
+    zst: '\x28\xb5\x2f\xfd',
+  }
+  if (!header.startsWith(magic[suffix])) throw Error('Invalid CS2 demo header.')
   if (suffix === 'dem' && file.size === 8)
     throw Error('Incomplete CS2 demo. Download the full recording and retry.')
   signal.throwIfAborted()
@@ -96,6 +106,7 @@ export async function importDemo(file: File, progress: (value: string) => void, 
   if (!Object.hasOwn(maps, map) || map === 'rush_001') throw Error('Radar unavailable for ' + map)
   const id = digest.slice(0, 20)
   const entry: Entry = {
+    details: matchDetails(map, rounds.length, result.last),
     id,
     digest,
     name: file.name,

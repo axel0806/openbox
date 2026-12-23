@@ -68,6 +68,10 @@ function valid(data: unknown): data is Workspace {
         !object(v) ||
         ['folder', 'map'].some((k) => v[k] !== undefined && typeof v[k] !== 'string') ||
         ['teams', 'tags'].some((k) => v[k] !== undefined && !strings(v[k])) ||
+        (v.score !== undefined &&
+          (!Array.isArray(v.score) ||
+            v.score.length !== 2 ||
+            !v.score.every((n) => Number.isSafeInteger(n) && n >= 0))) ||
         ['rounds', 'lastOpened'].some((k) => v[k] !== undefined && !Number.isFinite(v[k])) ||
         (v.favorite !== undefined && typeof v.favorite !== 'boolean')
       )

@@ -81,7 +81,18 @@ export function anchorTime(round: Round, mode: SyncPoint) {
   })?.Time
 }
 export type Match = { Map: string; Rounds: Round[]; id: string; VoiceSkipped?: number }
+export type ResultRound = Pick<Round, 'Teams' | 'Score' | 'Winner'>
+export function matchDetails(map: string, rounds: number, last: ResultRound) {
+  // Scores are captured at round start. Keep the last round's team order across side swaps.
+  return {
+    map,
+    rounds,
+    teams: last.Teams,
+    score: last.Score.map((points, side) => points + Number(last.Winner === side)),
+  }
+}
 export type Entry = {
+  details?: ReturnType<typeof matchDetails>
   digest?: string
   name: string
   id: string

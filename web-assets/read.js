@@ -24,9 +24,10 @@ onmessage = async ({ data: file }) => {
   }
   self.demoRound = (bytes) => rounds.push(bytes)
   self.demoDone = (map, skipped, digest) => {
+    const { Teams, Score, Winner } = JSON.parse(new TextDecoder().decode(rounds.at(-1)))
     finished = true
     postMessage(
-      { map, skipped, digest, rounds },
+      { map, skipped, digest, rounds, last: { Teams, Score, Winner } },
       rounds.map((r) => r.buffer),
     )
   }

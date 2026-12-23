@@ -1,4 +1,4 @@
-import { browserLibrary, browserMatch, importDemo } from './browserLibrary'
+import { browserLibrary, importDemo } from './browserLibrary'
 import { localWeb, hosted, unavailable } from './browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -68,7 +68,7 @@ import {
 import { Radar, type Layers as LayerFlags, type Tool } from './Radar'
 import { Dialog, FilterPanel, LibraryPanel, Logo, MultiPanel, Roster } from './Panels'
 import { Timeline } from './Timeline'
-import { indexMatch } from './Library'
+import { fetchMatch, matchLabel } from './Library'
 import { Recovery, SaveWarning, migrate } from './Recovery'
 import { init, seed } from './workspace'
 import Voice from './Voice'
@@ -156,17 +156,10 @@ const initial = {
   callouts: false,
 }
 const blank: Library = { demos: [], plugin: false, recordings: [], sync: { configured: false, status: '' } }
-async function fetchMatch(id: string) {
-  const data = localWeb ? await browserMatch(id) : await api<Match>('demo?id=' + encodeURIComponent(id))
-  if (!Object.hasOwn(maps, data.Map) || data.Map === 'rush_001')
-    throw Error('Radar unavailable for ' + data.Map)
-  const game = { ...data, id }
-  indexMatch(game)
-  return game
-}
 
 function App() {
   const [imports, setImports] = useState<Entry[]>([])
+  const [importErrors, setImportErrors] = useState<string[]>([])
   const [lib, setLib] = useState(blank),
     [games, setGames] = useState<Match[]>([])
   const [error, warn] = useState(''),
@@ -773,14 +766,15 @@ function App() {
       const batch: Entry[] = []
       const failures: string[] = []
       for (const [i, file] of files.entries()) {
+        const prefix = files.length > 1 ? i + 1 + ' / ' + files.length + ' · ' : ''
         wait(
-          (files.length > 1 ? i + 1 + ' / ' + files.length + ' · ' : '') +
+          prefix +
             (/\.(rar|zst|zip|bz2)$/i.test(file.name) ? 'Extracting ' : 'Importing ') +
             file.name,
         )
         try {
           const result = localWeb
-            ? await importDemo(file, (msg) => wait(msg + ' · ' + file.name), controller.signal)
+            ? await importDemo(file, (msg) => wait(prefix + msg + ' · ' + file.name), controller.signal)
             : await api<Entry & { entries: Entry[] }>('upload?name=' + encodeURIComponent(file.name), file)
           for (const item of result.entries || [result])
             if (!batch.some((d) => d.id === item.id)) batch.push(item)
@@ -797,11 +791,11 @@ function App() {
       if (batch.length === 1 && !failures.length) {
         wait('Parsing ' + batch[0].name)
         resume(await fetchMatch(batch[0].id))
-      } else if (batch.length) {
+      } else if (batch.length || failures.length > 1) {
         setImports(batch)
+        setImportErrors(failures)
         show('Imported demos')
-      }
-      if (failures.length) warn(failures.join(' · '))
+      } else if (failures.length) warn(failures[0])
     }).finally(() => {
       importing.current = null
     })
@@ -1625,7 +1619,9 @@ function App() {
           />
         )}
         {modal === 'Teams' && teamPanel}
-        {modal === 'Match prep' && <Prep lib={lib} game={m} fetchGame={fetchMatch} review={reviewPlaylist} />}
+        {modal === 'Match prep' && (
+          <Prep lib={lib} game={m} fetchGame={(id) => fetchMatch(id, false)} review={reviewPlaylist} />
+        )}
         {modal === 'Keyboard shortcuts' && (
           <div className="shortcuts">
             {[
@@ -1711,14 +1707,27 @@ function App() {
         )}
         {modal === 'Imported demos' && (
           <div className="stack">
-            <p>Added {imports.length} demos to the library. Choose a demo to start reviewing.</p>
+            <div className="row">
+              <p>
+                {imports.length} {imports.length === 1 ? 'match' : 'matches'} in library · {importErrors.length} failed
+              </p>
+              <button className="btn" onClick={() => open('Demo library')}>Demo library</button>
+            </div>
+            {importErrors.length > 0 && (
+              <div className="import-errors" role="alert">
+                {importErrors.map((message, i) => <p key={i}>{message}</p>)}
+              </div>
+            )}
             <div className="list">
               {imports.map((d) => (
                 <button key={d.id} onClick={() => choose(d)}>
                   <FileVideo size={18} />
                   <span>
-                    {d.name}
-                    <small>{Math.round(d.size / 1e6)} MB</small>
+                    {d.details ? matchLabel(d.details, blind) : d.name}
+                    <small>
+                      {d.details && mapName(d.details.map) + ' · ' + d.details.rounds + ' rounds · ' + d.name + ' · '}
+                      {Math.ceil(d.size / 1e6)} MB
+                    </small>
                   </span>
                   <ArrowUpRight size={16} />
                 </button>
@@ -1748,7 +1757,7 @@ function App() {
             round={n}
             slot={selected}
             lib={lib}
-            fetchGame={fetchMatch}
+            fetchGame={(id) => fetchMatch(id, false)}
             review={reviewPlaylist}
           />
         )}

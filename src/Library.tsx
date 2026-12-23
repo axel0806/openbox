@@ -1,7 +1,8 @@
 import { FileAge, recentFile } from './FileAge'
 import { localWeb } from './browser'
-import { removeDemo } from './browserLibrary'
-import { useState } from 'react'
+import { browserMatch, removeDemo } from './browserLibrary'
+import { useEffect, useRef, useState } from 'react'
+import maps from './maps.json'
 import {
   Star,
   Folder,
@@ -16,27 +17,36 @@ import {
   Clock3,
   Layers3,
 } from 'lucide-react'
-import { read, save, mapName, type Entry, type Library, type Match } from './model'
+import { api, read, save, mapName, matchDetails, type Entry, type Library, type Match } from './model'
 import type { Catalog, CatalogItem } from './workspace'
-export function indexMatch(game: Match) {
+export function matchLabel(m: CatalogItem, blind: boolean) {
+  const teams = m.teams ?? []
+  if (blind || !Array.isArray(m.score) || m.score.length !== 2) return teams.join(' vs ')
+  return teams.join('  ' + m.score.join('–') + '  ')
+}
+export async function fetchMatch(id: string, opened = true) {
+  const data = localWeb ? await browserMatch(id) : await api<Match>('demo?id=' + encodeURIComponent(id))
+  if (!Object.hasOwn(maps, data.Map) || data.Map === 'rush_001')
+    throw Error('Radar unavailable for ' + data.Map)
+  const game = { ...data, id }
   const catalog = read<Catalog>('catalog', {})
   const prior = catalog[game.id]
   if (
+    prior?.score &&
     prior?.map === game.Map &&
     prior.rounds === game.Rounds.length &&
-    Date.now() - (prior.lastOpened ?? 0) < 60000
+    (!opened || Date.now() - (prior.lastOpened ?? 0) < 60000)
   )
-    return
+    return game
   save('catalog', {
     ...catalog,
     [game.id]: {
       ...prior,
-      teams: game.Rounds[0].Teams,
-      map: game.Map,
-      rounds: game.Rounds.length,
-      lastOpened: Date.now(),
+      ...matchDetails(game.Map, game.Rounds.length, game.Rounds[game.Rounds.length - 1]),
+      ...(opened ? { lastOpened: Date.now() } : {}),
     },
   })
+  return game
 }
 type Props = {
   lib: Library
@@ -53,8 +63,19 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
   const [sort, order] = useState('Newest')
   const [catalog, set] = useState<Catalog>(() => read('catalog', {}))
   const [editing, edit] = useState('')
+  const [progress, report] = useState('')
+  const [errors, failures] = useState<string[]>([])
+  const stop = useRef(false)
+  useEffect(
+    () => () => {
+      stop.current = true
+    },
+    [],
+  )
+  const blind = read('hideFuture', false)
   function update(id: string, patch: CatalogItem) {
-    const changed = { ...catalog, [id]: { ...catalog[id], ...patch } }
+    const latest = read<Catalog>('catalog', {})
+    const changed = { ...latest, [id]: { ...latest[id], ...patch } }
     save('catalog', changed)
     set(changed)
   }
@@ -79,7 +100,7 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
   }
   const demos = all
     .filter((d) => {
-      const m = catalog[d.id]
+      const m = { ...catalog[d.id], ...d.details }
       const haystack = [
         d.name,
         d.source,
@@ -111,6 +132,22 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
             ? b.size - a.size
             : b.mtimeMs - a.mtimeMs,
     )
+  const missing = demos.filter((d) => !d.details && !catalog[d.id]?.score && d.id !== 'example')
+  async function indexVisible() {
+    stop.current = false
+    failures([])
+    for (const [i, d] of missing.entries()) {
+      if (stop.current) break
+      report('Indexing ' + (i + 1) + ' / ' + missing.length + ' · ' + d.name)
+      try {
+        await fetchMatch(d.id, false)
+        set(read<Catalog>('catalog', {}))
+      } catch (e) {
+        failures((list) => [...list, d.name + ' · ' + (e as Error).message])
+      }
+    }
+    report('')
+  }
   return (
     <section className="collection">
       <aside>
@@ -183,7 +220,7 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
             </div>
           )}
           {demos.map((d) => {
-            const m = catalog[d.id] ?? {}
+            const m = { ...catalog[d.id], ...d.details }
             return (
               <div key={d.id} className="lib-item">
                 <div className="lib-row">
@@ -214,7 +251,9 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
                       <FileVideo size={21} />
                     )}
                     <div>
-                      <strong>{m.teams?.join(' vs ') || d.name}</strong>
+                      <strong title="Score after the last complete round">
+                        {matchLabel(m, blind) || d.name}
+                      </strong>
                       <small>
                         {[
                           m.map && mapName(m.map),
@@ -317,9 +356,36 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
             )
           })}
         </div>
-        <small>
-          {demos.length} of {all.length} demos · Open a demo to index its teams and map.
-        </small>
+        <div className="lib-index">
+          <small role="status">{progress || demos.length + ' of ' + all.length + ' demos'}</small>
+          {progress ? (
+            <button
+              className="btn"
+              onClick={() => {
+                stop.current = true
+              }}
+            >
+              Stop after this match
+            </button>
+          ) : (
+            missing.length > 0 && (
+              <button
+                className="btn"
+                title="Read teams, map and score for the visible demos without opening them"
+                onClick={indexVisible}
+              >
+                Index {missing.length} {missing.length === 1 ? 'demo' : 'demos'}
+              </button>
+            )
+          )}
+        </div>
+        {errors.length > 0 && (
+          <div className="import-errors" role="alert">
+            {errors.map((error, i) => (
+              <p key={i}>{error}</p>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   )

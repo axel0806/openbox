@@ -8,6 +8,7 @@ export type CatalogItem = {
   map?: string
   teams?: string[]
   rounds?: number
+  score?: number[]
   lastOpened?: number
 }
 export type Catalog = Record<string, CatalogItem>

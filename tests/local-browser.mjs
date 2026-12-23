@@ -42,7 +42,7 @@ try {
   await p.getByLabel('File modified').selectOption('14')
   await p.getByText('No matching demos').waitFor()
   await btn('Reset filters').click()
-  assert.equal(await p.locator('.lib-item').count(),1)
+  assert.equal(await p.locator('.lib-item').count(), 1)
   await p.keyboard.press('Escape')
   await btn('Import demo').click()
   const input = p.locator('input[accept=".dem,.bz2,.gz,.zst"]')
@@ -58,7 +58,10 @@ try {
     buffer: Buffer.from('PBDEMS2\0'),
   })
   await p.getByText(/Incomplete CS2 demo/).waitFor()
-  for (const [extension, compress] of [['gz', gzipSync], ['zst', zstdCompressSync]]) {
+  for (const [extension, compress] of [
+    ['gz', gzipSync],
+    ['zst', zstdCompressSync],
+  ]) {
     await input.setInputFiles({
       name: 'invalid.dem.' + extension,
       mimeType: 'application/octet-stream',
@@ -75,13 +78,34 @@ try {
       const zst = join(dir, 'match.dem.ZST')
       await writeFile(gz, gzipSync(raw, { level: 1 }))
       await writeFile(zst, zstdCompressSync(raw))
+      const bad = join(dir, 'broken.dem')
+      await writeFile(bad, 'bad')
+      await input.setInputFiles([bad, gz])
+      await p.getByText('1 match in library · 1 failed').waitFor({ timeout: 90000 })
+      await p
+        .locator('.import-errors')
+        .getByText(/broken.dem/)
+        .waitFor()
+      assert.match(await p.locator('.list button').filter({ hasText: 'match.dem.gz' }).innerText(), /\d+–\d+/)
+      assert.notEqual(await p.evaluate(() => localStorage.getItem('ob:last')), JSON.stringify(expected))
+      await p.keyboard.press('Escape')
+      await btn('Demo library').click()
+      const imported = p.locator('.lib-open').filter({ hasText: 'This browser' })
+      const team = (await imported.locator('strong').innerText()).split(/\d+–\d+/)[0].trim()
+      await p.getByLabel('Search library').fill(team)
+      await imported.waitFor()
+      await p.keyboard.press('Escape')
+      await btn('Import demo').click()
       // Only a successful batch with one distinct recording opens the match.
       await input.setInputFiles([gz, zst, process.env.OPENBOX_TEST_DEMO])
-      await p.waitForFunction((id) => localStorage.getItem('ob:last') === JSON.stringify(id), expected, { timeout: 180000 })
+      await p.waitForFunction((id) => localStorage.getItem('ob:last') === JSON.stringify(id), expected, {
+        timeout: 180000,
+      })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
     const id = await p.evaluate(() => localStorage.getItem('ob:last'))
+    await p.evaluate(() => localStorage.setItem('ob:hideFuture', 'true'))
     await p.reload()
     await btn('Import demo').waitFor()
     assert.equal(await p.evaluate(() => localStorage.getItem('ob:last')), id)
@@ -90,6 +114,9 @@ try {
       .getByText(/This browser ·/)
       .first()
       .waitFor()
+    const hidden = await p.locator('.lib-open').filter({ hasText: 'This browser' }).locator('strong').innerText()
+    assert.doesNotMatch(hidden, /\d+–\d+/)
+    assert.match(hidden, / vs /)
   }
   assert.deepEqual(errors, [])
   console.log('Local viewer, offline reload, demo import and browser storage passed')

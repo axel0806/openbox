@@ -115,13 +115,32 @@ export function summarize(game: Match) {
   )
   // Never count both sides of an ambiguous round after roster changes.
   const safe = sides.filter((row) => sides.filter((s) => s.n === row.n && s.group === row.group).length === 1)
-  return { teams: first.Teams, rosters, map: game.Map, rounds: game.Rounds.length, sides: safe }
+  const playerNames = Object.fromEntries(ids.map((id, i) => [id, first.Players[i]]))
+  return { teams: first.Teams, rosters, playerNames, map: game.Map, rounds: game.Rounds.length, sides: safe }
 }
 export type Summary = ReturnType<typeof summarize>
 export type Row = Summary['sides'][number]
+export function rosterMatch(anchor: Summary, team: number, next: Summary) {
+  // A repeated name or a player listed for both sides is not reliable evidence.
+  const unique = (s: Summary, side: number) => {
+    const all = s.rosters.flat()
+    return s.rosters[side].filter((id) => id !== 'name:' && all.indexOf(id) === all.lastIndexOf(id))
+  }
+  const roster = new Set(unique(anchor, team))
+  const overlap = next.rosters.map((_, side) => unique(next, side).filter((id) => roster.has(id)))
+  const side = overlap[0].length > overlap[1].length ? 0 : 1
+  const shared = overlap[side]
+  if (shared.length < 3 || overlap[1 - side].length >= 3) return
+  return {
+    team: side as 0 | 1,
+    count: shared.length,
+    players: shared.map((id) => anchor.playerNames[id]),
+    names: shared.filter((id) => id.startsWith('name:')).length,
+  }
+}
 export function suggest(anchor: Summary, team: number, next: Summary) {
-  const overlap = next.rosters.map((ids) => ids.filter((id) => anchor.rosters[team].includes(id)).length)
-  if (Math.max(...overlap) >= 3 && overlap[0] !== overlap[1]) return overlap[0] > overlap[1] ? 0 : 1
+  const match = rosterMatch(anchor, team, next)
+  if (match) return match.team
   const label = anchor.teams[team].toLowerCase().trim()
   const matching = next.teams.map((t) => t.toLowerCase().trim() === label)
   return !['', 'counter-terrorists', 'terrorists', 'ct', 't'].includes(label) && matching[0] !== matching[1]
