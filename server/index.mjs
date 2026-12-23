@@ -1,4 +1,5 @@
-﻿import fs from 'node:fs'
+import { teamService } from './teams.mjs'
+import fs from 'node:fs'
 import { join, resolve, extname, basename } from 'node:path'
 import { createServer } from 'node:http'
 import { randomUUID, createHash } from 'node:crypto'
@@ -18,8 +19,43 @@ const cs = resolve(
   process.env.CS2_DIR ||
     'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo',
 )
-const managedHost = 'https://openbox-teams.openbox-sync-f19f2b.workers.dev'
-const ownerKey = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'managed-owner.key')
+const hubPort = Number(process.env.OPENBOX_TEAM_PORT || 5275)
+const hubUrl = 'http://127.0.0.1:' + hubPort
+const hubFlag = '.data/hub-enabled'
+let hub,
+  starting,
+  hubError = ''
+function startHub() {
+  if (hub?.listening) return Promise.resolve(hub)
+  if (starting) return starting
+  starting = new Promise((resolve, reject) => {
+    const service = teamService('.data/teams.sqlite', randomUUID())
+    const failed = (e) => {
+      service.close()
+      reject(
+        Error(
+          e.code === 'EADDRINUSE'
+            ? 'Hub port already in use. Connect to the running hub or change OPENBOX_TEAM_PORT.'
+            : e.message,
+        ),
+      )
+    }
+    service.once('error', failed)
+    service.listen(hubPort, '127.0.0.1', () => {
+      service.off('error', failed)
+      hub = service
+      hubError = ''
+      resolve(service)
+    })
+  }).finally(() => {
+    starting = undefined
+  })
+  return starting
+}
+if (fs.existsSync(hubFlag))
+  startHub().catch((e) => {
+    hubError = e.message
+  })
 const inbox = resolve('.data/demos')
 const comms = join(process.env.LOCALAPPDATA || homedir(), 'Openbox', 'Recordings')
 for (const d of [inbox, '.data/cache']) fs.mkdirSync(d, { recursive: true })
@@ -286,32 +322,33 @@ const server = createServer(async (req, res) => {
     )
       return send({ error: 'Invalid origin' }, 403)
     const id = url.searchParams.get('id')
-    if (path === '/api/team-config' && req.method === 'GET')
-      return send({ host: managedHost, canCreate: fs.existsSync(ownerKey) })
-    if (path === '/api/team-create') {
-      if (req.method !== 'POST' || req.headers.origin !== url.origin || !fs.existsSync(ownerKey))
-        return send({ error: 'Team creation unavailable on this device' }, 403)
+    const hubInfo = () => ({ host: hubUrl, canCreate: true, running: !!hub?.listening, error: hubError })
+    if (path === '/api/team-config' && req.method === 'GET') return send(hubInfo())
+    if (path === '/api/team-hub' || path === '/api/team-create') {
+      if (req.method !== 'POST' || req.headers.origin !== url.origin)
+        return send({ error: 'Local browser only' }, 403)
       const chunks = []
       let size = 0
       for await (const chunk of req) {
-        if ((size += chunk.length) > 2048) return send({ error: 'Name too long' }, 413)
+        if ((size += chunk.length) > 2048) return send({ error: 'Request too large' }, 413)
         chunks.push(chunk)
       }
-      const { name, project } = JSON.parse(Buffer.concat(chunks).toString())
-      try {
-        const response = await fetch(managedHost + '/join', {
-          method: 'POST',
-          redirect: 'error',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(20000),
-          body: JSON.stringify({ name, project, code: fs.readFileSync(ownerKey, 'utf8').trim() }),
-        })
-        const result = await response.json()
-        if (!response.ok) return send({ error: result.error || 'Could not create team' }, response.status)
-        return send({ ...result, url: managedHost })
-      } catch {
-        return send({ error: 'Could not reach Openbox Teams. Check your connection.' }, 502)
+      const { name, project, enabled } = JSON.parse(Buffer.concat(chunks).toString())
+      if (path === '/api/team-hub' && enabled === false) {
+        if (starting) await starting
+        fs.rmSync(hubFlag, { force: true })
+        hub?.stopHub()
+        hub = undefined
+        hubError = ''
+        return send(hubInfo())
       }
+      if (path === '/api/team-hub' && enabled !== true) return send({ error: 'Choose start or stop' }, 400)
+      if (path === '/api/team-create' && (!name?.trim() || !project?.trim()))
+        return send({ error: 'Enter your name and first project' }, 400)
+      const service = await startHub()
+      fs.writeFileSync(hubFlag, 'enabled')
+      if (path === '/api/team-hub') return send(hubInfo())
+      return send({ ...service.createTeam(name, project), url: hubUrl })
     }
     if (path === '/api/analyst') {
       if (req.method === 'GET') return send(await account())

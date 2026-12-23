@@ -1,3 +1,4 @@
+export const localWeb = import.meta.env?.MODE === 'offline'
 export const hosted = import.meta.env?.MODE === 'web'
 export const unavailable = new Set([
   'Demo library',

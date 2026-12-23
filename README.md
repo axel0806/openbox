@@ -2,6 +2,16 @@
 
 # Openbox
 
+[Open the browser viewer](https://axel0806.github.io/openbox/viewer/) · [Windows build](https://github.com/axel0806/openbox/releases/latest/download/Openbox-Monochrome-Windows-x64.zip) · [Project website](https://axel0806.github.io/openbox/)
+
+## Local browser version
+
+Use **Import demo** to choose a CS2 DEM or DEM.BZ2. A Web Worker runs the Go parser from this repository via WebAssembly. Parsed rounds and embedded voice stay in IndexedDB. Notes, settings and playbooks stay in browser storage. Keep the original demo and export notes before clearing site data. After the first complete load, the viewer caches its own files for offline use. Browser limits depend on RAM and available storage.
+
+To run from a clone, install Node 26, run **npm ci** and **npm run local**, then open the printed loopback URL. To rebuild the bundled parser after Go changes run **npm run build:parser-web** using the version in go.mod. The desktop app adds archive support, linked audio, CS2 launching and an optional hub.
+
+**Match prep → Positions** filters named location visits by player and time. Click a plant count to open only the matching rounds at first entry. **Playbook** groups recorded plants and early three-player site groupings by map, side and both buys. These are observations from imported recordings. They cannot establish intent.
+
 ## Scout a team
 
 Open **Pattern finder** and choose a team, side, player and time range. Add more matches from Multi-view for a larger sample. **Rotations** highlights possible site switches and arrivals at the planted site. **Routes** compares three-callout paths, **Holds** finds sustained positions, and **Utility pairs** finds throws on the same side close together in time and space. Choose a minimum number of rounds to hide isolated plays. Hover evidence to isolate each path, click to jump, or review the recorded windows together. Frequencies use distinct rounds. The preview draws at most 100 paths plus the highlighted example.
@@ -81,7 +91,7 @@ Right-click a point on the radar to pause and add a comment there. Saving keeps 
 
 **Overlay rounds** in Player paths stacks all matching paths on a single radar. Click a player name, drag the elapsed-time slider to compare openings, or filter by side and outcome. Hover a round to preview it, click to lock, then replay it. The route icon on a selected player opens that player's overlay directly.
 
-**[Openbox Teams](https://openbox-teams.openbox-sync-f19f2b.workers.dev/)** runs in a browser without installation. Use **Members → Copy invite link** after creating an invitation and enable **Include 2D replay** when sharing a match. Choose **Teams → Create** on the provisioned PC or **Teams → Join** with an invitation. Only published items are shared. See [Teams setup](TEAMS.md) for private access keys, replay limits, offline behavior and optional custom hosting.
+**Teams** is optional. Connect to a self-hosted hub with its URL and a private invitation, or choose **Host here** on desktop. See [Teams setup](TEAMS.md).
 
 Open **Player paths** in Analysis to compare every round in the active demo, including rounds outside the viewer filters. Hover a path or name to highlight that player across rounds. Click names to isolate one or more players across the grid. Click a selected name to remove it or **All players** to clear the selection. Filter by side or compare the first 15, 30 or 60 seconds. Hollow circles mark starts and filled dots mark the last recorded living position in that interval. Lower radar changes the background only. Click a map to replay from round start with trails enabled. A single selected player stays isolated in playback. Group selections stay in the grid. Opening an excluded round clears viewer filters and returns to the active demo.
 

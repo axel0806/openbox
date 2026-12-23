@@ -1,4 +1,4 @@
-import { hosted, browserCache } from './browser'
+import { localWeb, hosted, browserCache } from './browser'
 import { useSyncExternalStore } from 'react'
 import { api, read, save, type Pin, type Match } from './model'
 import type { Stroke } from './Stratbook'
@@ -96,7 +96,7 @@ export const teamState = () => state
 const key = (s: Session) => 'team:' + s.url + '/' + s.id
 let saving = Promise.resolve()
 const cache = (s: Session, value?: object | null) =>
-  hosted
+  hosted || localWeb
     ? browserCache<Partial<State>>(key(s), value)
     : api<Partial<State>>('team-cache', JSON.stringify({ scope: key(s), value }))
 async function restore(s: Session) {

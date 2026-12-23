@@ -1,3 +1,5 @@
+import { localWeb } from './browser'
+import { removeDemo } from './browserLibrary'
 import { useState } from 'react'
 import {
   Star,
@@ -197,8 +199,8 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
                           (/^de_(ancient|anubis|cache|cbble|dust2|inferno|mirage|nuke|overpass|train|vertigo)$/.test(
                             m.map,
                           )
-                            ? '/thumb/'
-                            : '/radars/') +
+                            ? './thumb/'
+                            : './radars/') +
                           m.map +
                           '.png'
                         }
@@ -283,6 +285,26 @@ export function Collection({ lib, current, open, compare, recovery }: Props) {
                       maxLength={240}
                       defaultValue={m.tags?.join(', ')}
                     />
+                    {localWeb && d.id !== 'example' && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={async () => {
+                          if (
+                            confirm(
+                              'Remove ' +
+                                d.name +
+                                ' from this browser? Your original file and notes will stay intact.',
+                            )
+                          ) {
+                            await removeDemo(d.id)
+                            location.reload()
+                          }
+                        }}
+                      >
+                        Remove demo
+                      </button>
+                    )}
                     <button className="btn primary">Save</button>
                   </form>
                 )}

@@ -1,4 +1,4 @@
-import { hosted } from './browser'
+import { localWeb, hosted } from './browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Play } from 'lucide-react'
 import { api, clock, ct, tt } from './model'
@@ -38,7 +38,7 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
       .catch((e) => warn(e.message))
   }
   useEffect(() => {
-    if (!hosted) status()
+    if (!hosted && !localWeb) status()
     return () => job.current?.abort()
   }, [])
   const filtered = rows.filter((r) => (!focus || r.kind === focus) && r.yes.length >= 2)
@@ -133,7 +133,7 @@ export default function Analyst({ filters, map, index, onQueue, onJump }: Props)
                   ? 'Codex needs ChatGPT sign-in'
                   : 'Local analysis')}
         </small>
-        {hosted ? null : busy ? (
+        {hosted || localWeb ? null : busy ? (
           <button className="btn" onClick={() => job.current?.abort()}>
             Cancel
           </button>

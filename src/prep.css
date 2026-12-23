@@ -288,3 +288,56 @@
   color: inherit;
   font: inherit;
 }
+
+.prep-tabs {
+  overflow-x: auto;
+}
+.prep-window,
+.prep-cuts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prep-window input[type='number'] {
+  background: var(--inset);
+  width: 55px;
+  border: 1px solid var(--input-line);
+  padding: 4px;
+}
+.prep-cuts button {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  padding: 9px;
+  color: var(--muted);
+}
+.prep-cuts strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.prep-places {
+  display: grid;
+  grid-template-columns: minmax(115px, 2fr) repeat(4, 1fr);
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  padding: 5px 0;
+}
+.prep-places b:not(:first-child) {
+  text-align: center;
+}
+.prep-places small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.prep-places button {
+  padding: 7px 2px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.prep-places button:hover,
+.prep-cuts button:hover {
+  background: var(--action-hover);
+}

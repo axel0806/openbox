@@ -363,7 +363,7 @@ function PatternRadar({
       }}
     >
       {meta && !missingImage && (
-        <img src={'/radars/' + map + '.png'} alt="" draggable={false} onError={() => setMissingImage(true)} />
+        <img src={'./radars/' + map + '.png'} alt="" draggable={false} onError={() => setMissingImage(true)} />
       )}
       {(!meta || missingImage) && <span className="pf-map-unavailable">Radar image unavailable</span>}
       <canvas

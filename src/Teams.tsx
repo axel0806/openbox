@@ -1,4 +1,4 @@
-import { hosted, takeInvite } from './browser'
+import { localWeb, hosted, takeInvite } from './browser'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Users, RefreshCw, Radio, ArrowUpRight, Copy } from 'lucide-react'
 import {
@@ -62,18 +62,53 @@ export default function Teams(props: Props) {
   const [url, host] = useState('http://127.0.0.1:5275')
   const [invitation] = useState(takeInvite)
   const [mode, setMode] = useState('Join')
-  const [config, configure] = useState<{ host: string; canCreate: boolean }>()
+  type Hub = { host: string; canCreate: boolean; running?: boolean; error?: string }
+  const [config, configure] = useState<Hub>()
+  const controlHub =
+    config?.canCreate && !hosted && !localWeb ? (
+      <div className="team-row">
+        <small>{config.running ? 'Hosting on ' + config.host : config.error || 'Local hub stopped'}</small>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              if (
+                config.running &&
+                !confirm('Stop the hub and disconnect all connected teammates? Saved work stays on this PC.')
+              )
+                return
+              configure(await api<Hub>('team-hub', JSON.stringify({ enabled: !config.running })))
+              if (!config.running) await sync()
+            })
+          }
+        >
+          {config.running ? 'Stop hub' : 'Start hub'}
+        </button>
+      </div>
+    ) : null
   useEffect(() => {
+    if (localWeb) {
+      configure({ host: 'http://127.0.0.1:5275', canCreate: false })
+      return
+    }
     if (hosted) {
       configure({ host: location.origin, canCreate: false })
       return
     }
-    void api<{ host: string; canCreate: boolean }>('team-config')
-      .then(configure)
-      .catch(() => tell('Update or restart the local viewer to use managed Teams.'))
+    void api<Hub>('team-config')
+      .then((c) => {
+        configure(c)
+        host(c.host)
+      })
+      .catch(() => tell('Update or restart the local viewer to use Teams.'))
   }, [])
   const custom = mode === 'Custom host',
-    creating = mode === 'Create'
+    creating = mode === 'Host here'
+  const supportsLinks =
+    session?.url === 'https://openbox-teams.openbox-sync-f19f2b.workers.dev' ||
+    (!localWeb && config?.canCreate === false && session?.url === config.host)
   const [kind, choose] = useState<Post['kind']>(draft?.kind ?? (hosted ? 'task' : 'match'))
   const [text, write] = useState(draft?.text || '')
   const [assignee, assign] = useState('')
@@ -139,7 +174,7 @@ export default function Teams(props: Props) {
         </p>
         {!hosted && (
           <div className="team-tabs">
-            {['Join', ...(config?.canCreate ? ['Create'] : []), 'Custom host'].map((m) => (
+            {['Join', ...(config?.canCreate ? ['Host here'] : []), 'Custom host'].map((m) => (
               <button
                 key={m}
                 disabled={busy}
@@ -154,6 +189,15 @@ export default function Teams(props: Props) {
             ))}
           </div>
         )}
+        {creating && (
+          <>
+            <p>
+              Create a new team on this PC. The hub starts with Openbox until you stop it. Remote teammates
+              need an HTTPS proxy to the hub port only.
+            </p>
+            {controlHub}
+          </>
+        )}
         <form
           key={mode}
           onSubmit={(e) => {
@@ -163,12 +207,12 @@ export default function Teams(props: Props) {
               project = String(f.get('project') || '').trim()
             void run(() =>
               creating
-                ? createTeam(name, project)
-                : join(custom ? url.trim() : config!.host, String(f.get('code')).trim(), name, project),
+                ? createTeam(name, project).then(() => configure((c) => c && { ...c, running: true }))
+                : join(!hosted ? url.trim() : config!.host, String(f.get('code')).trim(), name, project),
             )
           }}
         >
-          {custom && (
+          {!hosted && !creating && (
             <label>
               Team host
               <input type="url" required value={url} onChange={(e) => host(e.target.value)} />
@@ -206,7 +250,7 @@ export default function Teams(props: Props) {
           {custom
             ? 'Use only a host you trust.'
             : creating
-              ? 'Create a private team on Cloudflare. Invite teammates from Members and save your member key for recovery.'
+              ? 'Use Join with your private member key to return to an existing team. Each creation starts a separate team.'
               : invitation
                 ? 'This invitation works once. Save your private access key from Members after joining.'
                 : 'Ask your team owner for a single-use invitation. Returning members can paste their saved key.'}
@@ -217,6 +261,7 @@ export default function Teams(props: Props) {
     return (
       <div className="teams">
         {status}
+        {controlHub}
         <p>Connecting to project…</p>
         <button className="btn" onClick={() => void sync()}>
           Retry sync
@@ -571,7 +616,7 @@ export default function Teams(props: Props) {
           <RefreshCw size={13} />
           {queue.length ? queue.length + ' pending' : error ? 'Retry' : 'Synced'}
         </button>
-        {!hosted && current?.body.bundle && session.url === config?.host && (
+        {!hosted && current?.body.bundle && supportsLinks && (
           <button
             className="btn"
             title={'Copy browser link to R' + (round + 1) + ' at ' + clock(time)}
@@ -706,6 +751,8 @@ export default function Teams(props: Props) {
       )}
       {tab === 'Members' ? (
         <>
+          {controlHub}
+          <small>Connected to {session.url}</small>
           {members.map((m) => (
             <div key={m.id} className="team-row">
               <span>
@@ -774,7 +821,7 @@ export default function Teams(props: Props) {
                     <Copy size={14} />
                     Copy code
                   </button>
-                  {session.url === config?.host && (
+                  {supportsLinks && (
                     <button
                       className="btn primary"
                       onClick={() =>
@@ -790,9 +837,11 @@ export default function Teams(props: Props) {
                   )}
                   <small>
                     Single use · 24 hours ·{' '}
-                    {session.url === config?.host
+                    {supportsLinks
                       ? 'Opens directly in a browser'
-                      : 'Send privately with ' + session.url}
+                      : session.url.startsWith('http:')
+                        ? 'Send with the public HTTPS address of your hub. The loopback URL only works here.'
+                        : 'Send privately with ' + session.url}
                   </small>
                 </div>
               )}

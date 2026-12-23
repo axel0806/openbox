@@ -181,7 +181,7 @@ export default function PathAtlas({ game, current, onOpen, initialSlot = -1 }: P
             onMouseLeave={() => spotlight(undefined)}
           >
             <image
-              href={'/radars/' + game.Map + (lower ? '_lower' : '') + '.png'}
+              href={'./radars/' + game.Map + (lower ? '_lower' : '') + '.png'}
               width="1024"
               height="1024"
               opacity=".68"
@@ -294,7 +294,7 @@ export default function PathAtlas({ game, current, onOpen, initialSlot = -1 }: P
               </span>
               <svg viewBox="0 0 1024 1024" onMouseLeave={() => highlight('')}>
                 <image
-                  href={'/radars/' + game.Map + (lower ? '_lower' : '') + '.png'}
+                  href={'./radars/' + game.Map + (lower ? '_lower' : '') + '.png'}
                   width="1024"
                   height="1024"
                   opacity=".66"

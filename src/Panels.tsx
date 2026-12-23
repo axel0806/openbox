@@ -1,3 +1,4 @@
+import { localWeb } from './browser'
 import { Collection } from './Library'
 import { defaults, grenadeTypes, type Visibility } from './overlays'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -24,7 +25,7 @@ import {
 export function Logo({ team }: { team: string }) {
   const slug = team.toLowerCase().match(/furia|spirit|vitality|g2/)?.[0]
   return slug ? (
-    <img className={'logo ' + slug} alt={team} src={'/teams/' + slug + '.svg'} />
+    <img className={'logo ' + slug} alt={team} src={'./teams/' + slug + '.svg'} />
   ) : (
     <span className="team-code" title={team}>
       {team.slice(0, 3).toUpperCase()}
@@ -36,7 +37,7 @@ export function Gear({ name }: { name: string }) {
     <img
       alt={name}
       title={name}
-      src={'/icons/' + item(name) + '.svg'}
+      src={'./icons/' + item(name) + '.svg'}
       onError={(e) => {
         e.currentTarget.style.visibility = 'hidden'
       }}
@@ -225,13 +226,20 @@ export function LibraryPanel({
         >
           <Upload />
           <b>Drop demos here or browse</b>
-          <span>DEM, GZ, RAR, ZIP, BZ2 or ZST · 2 GB per demo</span>
+          <span>
+            {localWeb
+              ? 'DEM or DEM.BZ2 · Processed and saved in this browser only'
+              : 'DEM, GZ, RAR, ZIP, BZ2 or ZST · 2 GB per demo'}
+          </span>
           <input
             type="file"
-            accept=".dem,.gz,.rar,.zst,.zip,.bz2"
+            accept={localWeb ? '.dem,.bz2' : '.dem,.gz,.rar,.zst,.zip,.bz2'}
             multiple
             hidden
-            onChange={(e) => upload([...(e.target.files || [])])}
+            onChange={(e) => {
+              upload([...(e.target.files || [])])
+              e.target.value = ''
+            }}
           />
         </label>
       )}
@@ -239,7 +247,7 @@ export function LibraryPanel({
         <p>Add a match on the same map to compare rounds. Playback aligns at the end of freeze time.</p>
       )}
       <Collection {...{ lib, current, open, compare, recovery }} />
-      {!compare && (
+      {!localWeb && !compare && (
         <details>
           <summary>
             <CloudDownload size={17} />

@@ -5,6 +5,15 @@ import { teamApi, secret, hash, check } from './team-api.mjs'
 import { mkdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
+const browserOrigins = new Set([
+  'https://axel0806.github.io',
+  ...(process.env.OPENBOX_TEAM_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
+])
+const allowed = (origin) =>
+  /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) || browserOrigins.has(origin)
 export function teamService(file, setup, quota = 1024 ** 3) {
   const db = new DatabaseSync(file)
   db.exec('PRAGMA journal_mode=WAL')
@@ -18,7 +27,7 @@ export function teamService(file, setup, quota = 1024 ** 3) {
     try {
       const origin = req.headers.origin
       if (origin) {
-        check(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin), 'Open the local viewer first', 403)
+        check(allowed(origin), 'Viewer origin not allowed on this hub', 403)
         res.setHeader('Access-Control-Allow-Origin', origin)
         res.setHeader('Vary', 'Origin')
         res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
@@ -57,8 +66,7 @@ export function teamService(file, setup, quota = 1024 ** 3) {
     })
     socket.once('message', (raw) => {
       try {
-        if (req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(req.headers.origin))
-          return socket.close()
+        if (req.headers.origin && !allowed(req.headers.origin)) return socket.close()
         const { token, project } = JSON.parse(raw.toString())
         const person = subscribe(token, project)
         if (!person) return socket.close()
@@ -74,6 +82,12 @@ export function teamService(file, setup, quota = 1024 ** 3) {
     sockets.close()
     db.close()
   })
+  server.createTeam = (name, project) => handle('/join', { code: setup, name, project }, '', (value) => value)
+  server.stopHub = () => {
+    for (const socket of sockets.clients) socket.terminate()
+    server.close()
+    server.closeAllConnections()
+  }
   return server
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

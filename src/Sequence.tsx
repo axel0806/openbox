@@ -96,7 +96,7 @@ export default function SequenceBuilder({
             setCursor(null)
           }}
         >
-          <img src={'/radars/' + map + '.png'} alt={mapName(map)} draggable={false} />
+          <img src={'./radars/' + map + '.png'} alt={mapName(map)} draggable={false} />
           <svg viewBox="0 0 1024 1024" aria-hidden="true">
             <polyline
               points={points.map((p) => p.pt.join(',')).join(' ')}

@@ -30,6 +30,7 @@ function ephemeralPort() {
 async function startServer(port) {
   const overrides = {
     PORT: String(port),
+    OPENBOX_TEAM_PORT: String(await ephemeralPort()),
     CS2_DIR: join(workspace, 'cs2'),
     DEMO_DIR: join(workspace, 'extra-demos'),
     LOCALAPPDATA: join(workspace, 'appdata'),
@@ -462,18 +463,28 @@ test(
   },
 )
 
-test('unprovisioned viewers disclose only the managed URL and cannot create teams', async () => {
-  const config = await (await fetch(origin + '/api/team-config')).json()
-  assert.deepEqual(config, {
-    host: 'https://openbox-teams.openbox-sync-f19f2b.workers.dev',
-    canCreate: false,
-  })
-  for (const source of [origin, 'https://example.org']) {
-    const res = await fetch(origin + '/api/team-create', {
+test('embedded hub is opt-in, origin guarded and persists memberships across restarts', async () => {
+  const info = await (await fetch(origin + '/api/team-config')).json()
+  assert.equal(info.running, false)
+  const call = async (path, body, source = origin) =>
+    fetch(origin + '/api/team-' + path, {
       method: 'POST',
       headers: { ...uploadHeaders, Origin: source },
+      body: JSON.stringify(body),
+    })
+  assert.equal((await call('create', {}, 'https://example.org')).status, 403)
+  const owner = await (await call('create', { name: 'Coach', project: 'Local' })).json()
+  assert.equal(owner.url, info.host)
+  const sync = (source) =>
+    fetch(info.host + '/sync', {
+      method: 'POST',
+      headers: { Origin: source, 'Content-Type': 'application/json', Authorization: 'Bearer ' + owner.token },
       body: '{}',
     })
-    assert.equal(res.status, 403)
-  }
+  assert.equal((await sync('https://example.org')).status, 403)
+  assert.equal((await sync('https://axel0806.github.io')).status, 200)
+  assert.equal((await (await call('hub', { enabled: false })).json()).running, false)
+  assert.equal((await (await call('hub', { enabled: true })).json()).running, true)
+  assert.equal((await (await sync(origin)).json()).me.role, 'owner')
+  await call('hub', { enabled: false })
 })

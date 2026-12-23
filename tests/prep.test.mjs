@@ -2,7 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
-import { summarize, metrics, selectRows, leaders, suggest, validBoard } from '../src/prepEngine.ts'
+import {
+  locations,
+  finishes,
+  summarize,
+  metrics,
+  selectRows,
+  leaders,
+  suggest,
+  validBoard,
+} from '../src/prepEngine.ts'
 const game = JSON.parse(gunzipSync(readFileSync('server/example.json.gz')))
 game.id = 'example'
 const data = summarize(game)
@@ -47,4 +56,33 @@ test('Steam IDs match a renamed roster through a side swap and omit uncertain ro
     ['CT', 'T'],
   )
   assert.equal(leaders(index.sides.filter((r) => r.group === 0)).length, 5)
+})
+
+test('position windows deduplicate teammates and split by confirmed plant', () => {
+  const rows = data.sides.filter((r) => r.side === 'T')
+  const first = rows[0]
+  const entered = {
+    ...first,
+    players: first.players.map((p) => ({
+      ...p,
+      visits: [
+        { place: 'Mid', from: 5, until: 20 },
+        { place: 'Mid', from: 29, until: 44 },
+      ],
+    })),
+  }
+  const sample = [
+    { ...entered, site: 'A', plantTime: 12 },
+    { ...entered, site: 'B', plantTime: 60 },
+    { ...entered, site: undefined, plantTime: undefined },
+  ]
+  const group = locations(sample, 10, 40, '', true)[0]
+  assert.equal(group.items.length, 3)
+  assert.deepEqual(
+    finishes(group.items).map((set) => set.length),
+    [1, 1, 1],
+  )
+  assert.equal(group.times.get(sample[0]), 10)
+  assert.equal(locations(sample, 30, 45, first.players[0].id, true)[0].items.length, 2)
+  assert.equal(locations(sample, 21, 28).length, 0)
 })

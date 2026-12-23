@@ -93,7 +93,7 @@ export default function Builder({
       </div>
       <div className="build-grid">
         <div className="build-board" role="group" aria-label="Strategy radar">
-          <img src={'/radars/' + s.map + '.png'} alt={mapName(s.map)} draggable={false} />
+          <img src={'./radars/' + s.map + '.png'} alt={mapName(s.map)} draggable={false} />
           <svg
             viewBox="0 0 1024 1024"
             onClick={(e) => {

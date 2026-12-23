@@ -4,6 +4,8 @@ import { clock, mapName, read, save, type Library, type Match } from './model'
 import { buyTypes } from './statsEngine'
 import {
   summarize,
+  locations,
+  finishes,
   selectRows,
   metrics,
   leaders,
@@ -40,6 +42,10 @@ let session: { id: string; board: Board; tab: string } | undefined
 const winning = (items: Row[]) => pct(items.filter((r) => r.win).length, items.length)
 const ratio = (a: number, b: number) => pct(a, b) + ' (' + a + '/' + b + ')'
 export default function Prep({ game, lib, fetchGame, review }: Props) {
+  const [tracker, track] = useState('')
+  const [from, fromAt] = useState(0),
+    [until, untilAt] = useState(20)
+  const [prePlant, before] = useState(true)
   const [book, setBook] = useState<Reports>(() => read('prep', {}))
   const [id, select] = useState(() => session?.id ?? '')
   const [board, set] = useState(() => session?.board ?? empty(game))
@@ -64,6 +70,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
   const totals = metrics(rows),
     previous = metrics(past)
   const players = leaders(rows)
+  const regions = tab === 'Positions' ? locations(rows, from, until, tracker, prePlant) : []
   const comparisons = sources.some((s) => s.baseline)
   const missing = sources.filter((s) => !cache.has(s.id))
   const omitted = sources.reduce((sum, s) => {
@@ -237,6 +244,15 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
           (p.adr ?? '—'),
       ),
       '',
+      'Plant destinations by economy',
+      ...breakdown(rows, (r) => [mapName(r.map), r.side, r.buy + ' vs ' + r.enemy].join(' · ')).map(
+        (g) =>
+          g.title +
+          ' · A / B / other ' +
+          finishes(g.items)
+            .map((set) => set.length)
+            .join(' / '),
+      ),
       board.notes,
       '',
       'Round references',
@@ -267,7 +283,7 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
     ['buy', 'Team buy', buyTypes],
     ['enemy', 'Opponent buy', buyTypes],
   ] as const
-  const tabs = ['Report', 'Map pool', 'Players', 'Positions']
+  const tabs = ['Report', 'Map pool', 'Players', 'Playbook', 'Positions']
   return (
     <div className="prep">
       {busy && (
@@ -695,24 +711,169 @@ export default function Prep({ game, lib, fetchGame, review }: Props) {
                       </p>
                     </>
                   )}
-                  {tab === 'Positions' && (
+
+                  {tab === 'Playbook' && (
                     <>
                       <p>
-                        First living sample at or after 12 seconds with a named location. Missing positions
-                        are excluded. Locations indicate presence, not control.
+                        Each row counts rounds once. Fast means three living attackers were recorded together
+                        on a bombsite within 25 seconds. A and B use confirmed plants. A fast round can also
+                        have a plant.
                       </p>
-                      {players.map((p) => (
-                        <div key={p.id}>
-                          {split(
-                            p.name,
-                            breakdown(rows, (r) => {
-                              const loc = r.players.find((x) => x.id === p.id)?.position
-                              return loc ? mapName(r.map) + ' · ' + r.side + ' · ' + loc : ''
-                            }),
-                            (r) => r.players.find((x) => x.id === p.id)?.time,
+                      {breakdown(rows, (r) =>
+                        [mapName(r.map), r.side, r.buy + ' vs ' + r.enemy].join(' · '),
+                      ).map((g) => {
+                        const attacks = g.items[0].side === 'T'
+                        const quick = g.items.filter((r) => r.fast)
+                        return (
+                          <section key={g.title}>
+                            <h4>
+                              {g.title}
+                              <small>{g.items.length} rounds</small>
+                            </h4>
+                            <div className="prep-cuts">
+                              {[...finishes(g.items), ...(attacks ? [quick] : [])].map((set, i) => {
+                                const label = ['A plant', 'B plant', 'No known plant', 'Fast'][i]
+                                return (
+                                  <button
+                                    key={label}
+                                    disabled={!set.length}
+                                    onClick={() =>
+                                      inspect(g.title + ' · ' + label, set, (r) =>
+                                        i === 3 ? r.fast?.time : r.plantTime,
+                                      )
+                                    }
+                                  >
+                                    {label}
+                                    <strong>{ratio(set.length, g.items.length)}</strong>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </section>
+                        )
+                      })}
+                    </>
+                  )}
+                  {tab === 'Positions' && (
+                    <>
+                      <div className="prep-window">
+                        <select
+                          aria-label="Track player"
+                          value={tracker}
+                          onChange={(e) => track(e.target.value)}
+                        >
+                          <option value="">Entire lineup</option>
+                          {players.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                        <label>
+                          From{' '}
+                          <input
+                            type="number"
+                            min={0}
+                            max={180}
+                            value={from}
+                            onChange={(e) => fromAt(Math.max(0, Math.min(180, +e.target.value)))}
+                          />
+                          s
+                        </label>
+                        <label>
+                          To{' '}
+                          <input
+                            type="number"
+                            min={from}
+                            max={180}
+                            value={until}
+                            onChange={(e) => untilAt(Math.max(0, Math.min(180, +e.target.value)))}
+                          />
+                          s
+                        </label>
+                        <button
+                          className="btn"
+                          onClick={() => {
+                            fromAt(0)
+                            untilAt(180)
+                          }}
+                        >
+                          Full round
+                        </button>
+                        <button
+                          className="btn"
+                          onClick={() => {
+                            fromAt(30)
+                            untilAt(45)
+                          }}
+                        >
+                          1:25–1:10
+                        </button>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={prePlant}
+                            onChange={(e) => before(e.target.checked)}
+                          />
+                          Before plant
+                        </label>
+                      </div>
+                      <p>
+                        Elapsed time from freeze end. Counts living players observed in each location, once
+                        per round. Presence does not establish control. Select any count to replay its rounds
+                        at first entry.
+                      </p>
+                      {from > until ? (
+                        <p>Choose an end time after the start.</p>
+                      ) : (
+                        <>
+                          <div className="prep-places">
+                            <b>Location</b>
+                            <b>Reached</b>
+                            <b>A plant</b>
+                            <b>B plant</b>
+                            <b>Other</b>
+                          </div>
+                          {regions.map((g) => (
+                            <div key={g.key} className="prep-places">
+                              <span>
+                                {g.place}
+                                <small>
+                                  {mapName(g.map)} · {g.side}
+                                </small>
+                              </span>
+                              {[g.items, ...finishes(g.items)].map((set, i) => (
+                                <button
+                                  key={i}
+                                  disabled={!set.length}
+                                  title={
+                                    g.place +
+                                    ' · ' +
+                                    ['All visits', 'A plant', 'B plant', 'No known plant'][i]
+                                  }
+                                  onClick={() =>
+                                    inspect(
+                                      g.key +
+                                        ' · ' +
+                                        ['All visits', 'A plant', 'B plant', 'No known plant'][i],
+                                      set,
+                                      (r) => g.times.get(r),
+                                    )
+                                  }
+                                >
+                                  {set.length}
+                                  <small>{pct(set.length, i ? g.items.length : g.total)}</small>
+                                </button>
+                              ))}
+                            </div>
+                          ))}
+                          {!regions.length && (
+                            <p>
+                              No location samples in this interval. Try a wider time window or another player.
+                            </p>
                           )}
-                        </div>
-                      ))}
+                        </>
+                      )}
                     </>
                   )}
                 </>

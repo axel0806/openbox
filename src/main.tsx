@@ -1,4 +1,5 @@
-import { hosted, unavailable } from './browser'
+import { browserLibrary, browserMatch, importDemo } from './browserLibrary'
+import { localWeb, hosted, unavailable } from './browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -156,7 +157,7 @@ const initial = {
 }
 const blank: Library = { demos: [], plugin: false, recordings: [], sync: { configured: false, status: '' } }
 async function fetchMatch(id: string) {
-  const data = await api<Match>('demo?id=' + encodeURIComponent(id))
+  const data = localWeb ? await browserMatch(id) : await api<Match>('demo?id=' + encodeURIComponent(id))
   if (!Object.hasOwn(maps, data.Map) || data.Map === 'rush_001')
     throw Error('Radar unavailable for ' + data.Map)
   const game = { ...data, id }
@@ -562,7 +563,7 @@ function App() {
   }
   async function refresh() {
     if (hosted) return blank
-    const l = await api<Library>('library')
+    const l = localWeb ? await browserLibrary() : await api<Library>('library')
     setLib(l)
     return l
   }
@@ -763,8 +764,11 @@ function App() {
       } else resume(game)
     })
   }
+  const importing = useRef<AbortController | null>(null)
   function upload(files: File[]) {
-    if (!files.length) return
+    if (!files.length || importing.current) return
+    const controller = new AbortController()
+    if (localWeb) importing.current = controller
     run(async () => {
       const batch: Entry[] = []
       const failures: string[] = []
@@ -775,17 +779,21 @@ function App() {
             file.name,
         )
         try {
-          const result = await api<Entry & { entries: Entry[] }>(
-            'upload?name=' + encodeURIComponent(file.name),
-            file,
-          )
+          const result = localWeb
+            ? await importDemo(file, (msg) => wait(msg + ' · ' + file.name), controller.signal)
+            : await api<Entry & { entries: Entry[] }>('upload?name=' + encodeURIComponent(file.name), file)
           for (const item of result.entries || [result])
             if (!batch.some((d) => d.id === item.id)) batch.push(item)
         } catch (e) {
+          if (controller.signal.aborted) break
           failures.push(file.name + ' · ' + (e as Error).message)
         }
       }
       await refresh()
+      if (controller.signal.aborted) {
+        notify('Import cancelled. Completed demos remain in the library.')
+        return
+      }
       if (batch.length === 1 && !failures.length) {
         wait('Parsing ' + batch[0].name)
         resume(await fetchMatch(batch[0].id))
@@ -794,6 +802,8 @@ function App() {
         show('Imported demos')
       }
       if (failures.length) warn(failures.join(' · '))
+    }).finally(() => {
+      importing.current = null
     })
   }
   function restore(s: Snapshot) {
@@ -831,6 +841,11 @@ function App() {
         <div className="busy" role="status">
           <LoaderCircle />
           {busy}
+          {localWeb && importing.current && (
+            <button className="btn" onClick={() => importing.current?.abort()}>
+              Cancel import
+            </button>
+          )}
         </div>
       )}
       {notice && !error && (
@@ -920,7 +935,7 @@ function App() {
       <main className="web-lobby">
         <section>
           <header>
-            <img src="/mark.svg" alt="" width="24" />
+            <img src="./mark.svg" alt="" width="24" />
             Openbox <span>Teams</span>
           </header>
           {teamPanel}
@@ -930,7 +945,7 @@ function App() {
   if (!r)
     return (
       <main className="loading">
-        <img src="/mark.svg?v=2" alt="" />
+        <img src="./mark.svg?v=2" alt="" />
         {status}
         {!busy && (
           <button className="btn" onClick={() => location.reload()}>
@@ -1007,7 +1022,7 @@ function App() {
     >
       <nav className="sidebar" aria-label="Workspace">
         <header>
-          <img src="/mark.svg?v=2" alt="" />
+          <img src="./mark.svg?v=2" alt="" />
           <strong>Openbox</strong>
           <button
             title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -1142,8 +1157,8 @@ function App() {
         />
         <button className="mapSwitch" onClick={() => open('Demo library')}>
           <img
-            src={'/thumb/' + m.Map + '.png'}
-            onError={(e) => (e.currentTarget.src = '/radars/' + m.Map + '.png')}
+            src={'./thumb/' + m.Map + '.png'}
+            onError={(e) => (e.currentTarget.src = './radars/' + m.Map + '.png')}
           />
           <div>
             <b>{mapName(m.Map)}</b>
@@ -1276,7 +1291,7 @@ function App() {
             <MessageSquare size={16} />
             <span>Comments{allNotes.length ? ' · ' + allNotes.length : ''}</span>
           </button>
-          {!hosted && (
+          {!hosted && !localWeb && (
             <button
               className="btn"
               title="Open in CS2"
@@ -1535,15 +1550,17 @@ function App() {
               In-game voice is on. Turn it off to hear an attached recording during replay.
             </p>
           )}
-          <Voice
-            id={m.id}
-            demoTime={r.Start + time}
-            open={modal === 'Voice comms'}
-            recordings={lib.recordings}
-            plugin={lib.plugin}
-            playing={playing && !embedded}
-            {...{ speed, close, pause }}
-          />
+          {!localWeb && (
+            <Voice
+              id={m.id}
+              demoTime={r.Start + time}
+              open={modal === 'Voice comms'}
+              recordings={lib.recordings}
+              plugin={lib.plugin}
+              playing={playing && !embedded}
+              {...{ speed, close, pause }}
+            />
+          )}
         </Dialog>
       </div>
       {!present && (
@@ -1731,7 +1748,7 @@ function App() {
             round={n}
             slot={selected}
             lib={lib}
-            fetchGame={async (id) => ({ ...(await api<Match>('demo?id=' + encodeURIComponent(id))), id })}
+            fetchGame={fetchMatch}
             review={reviewPlaylist}
           />
         )}
@@ -1974,6 +1991,7 @@ function App() {
     )
   }
 }
+if (localWeb && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {})
 const root = createRoot(document.getElementById('root')!)
 async function start() {
   try {

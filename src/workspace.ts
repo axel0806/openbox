@@ -1,4 +1,4 @@
-import { hosted } from './browser.ts'
+import { localWeb, hosted } from './browser.ts'
 export type Workspace = Record<string, Record<string, unknown>>
 export type Revision = { rev: number; created: number; size: number }
 export type CatalogItem = {
@@ -45,7 +45,7 @@ export function legacy() {
 export async function inspect(
   revision?: number,
 ): Promise<{ data: Workspace; rev: number; history: Revision[] }> {
-  if (hosted)
+  if (localWeb || hosted)
     return { ...JSON.parse(localStorage.getItem('ob:web-workspace') || '{"rev":0,"data":{}}'), history: [] }
   const response = await fetch('/api/workspace' + (revision ? '?id=' + revision : ''), { cache: 'no-store' })
   const result = await response.json()
@@ -64,7 +64,7 @@ export async function init() {
   })
 }
 async function send(next: Workspace) {
-  if (hosted) {
+  if (localWeb || hosted) {
     const current = JSON.parse(localStorage.getItem('ob:web-workspace') || '{"rev":0}')
     if (current.rev !== rev)
       throw Error('Workspace changed in another tab. Export your edits before reloading.')

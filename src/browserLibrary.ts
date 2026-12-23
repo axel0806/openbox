@@ -1,0 +1,120 @@
+import type { Entry, Match, Library } from './model'
+import maps from './maps.json'
+
+const sample: Entry = {
+  id: 'example',
+  name: 'Mirage · Example',
+  source: 'Example',
+  cached: true,
+  size: 0,
+  mtimeMs: 0,
+}
+const dbName = 'openbox-demos-v1'
+async function transact<T>(
+  write: boolean,
+  action: (index: IDBObjectStore, files: IDBObjectStore) => IDBRequest<T>,
+) {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(dbName, 1)
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('index')
+      req.result.createObjectStore('files')
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(['index', 'files'], write ? 'readwrite' : 'readonly')
+      const req = action(tx.objectStore('index'), tx.objectStore('files'))
+      tx.oncomplete = () => resolve(req.result)
+      tx.onabort = () =>
+        reject(
+          tx.error?.name === 'QuotaExceededError'
+            ? Error('Browser storage is full. Remove an old demo and retry.')
+            : tx.error,
+        )
+    })
+  } finally {
+    db.close()
+  }
+}
+export async function browserLibrary(): Promise<Library> {
+  const demos: Entry[] = await transact(false, (index) => index.getAll())
+  return {
+    demos: [...demos.sort((a, b) => b.mtimeMs - a.mtimeMs), sample],
+    plugin: false,
+    recordings: [],
+    sync: { configured: false, status: '' },
+  }
+}
+export async function removeDemo(id: string) {
+  await transact(true, (index, files) => {
+    files.delete(id)
+    return index.delete(id)
+  })
+}
+export async function browserMatch(id: string): Promise<Match> {
+  const blob: Blob =
+    id === 'example'
+      ? await (await fetch('./parser/example.bin')).blob()
+      : await transact(false, (_, files) => files.get(id))
+  if (!blob) throw Error('Demo unavailable. Import the original file again.')
+  const game = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json()
+  return { ...game, id }
+}
+type Result = { digest: string; map: string; skipped: number; rounds: Uint8Array<ArrayBuffer>[] }
+export async function importDemo(file: File, progress: (value: string) => void, signal: AbortSignal) {
+  if (!/\.(dem|bz2)$/i.test(file.name)) throw Error('Choose a CS2 .dem or .dem.bz2 file.')
+  if (file.size > 2 ** 31) throw Error('Demo exceeds 2 GiB.')
+  const header = await file.slice(0, 8).text()
+  if (!header.startsWith(/\.bz2$/i.test(file.name) ? 'BZh' : 'PBDEMS2'))
+    throw Error('Invalid CS2 demo header.')
+  signal.throwIfAborted()
+  progress('Starting parser')
+  const worker = new Worker('./parser/read.js')
+  let result: Result
+  try {
+    result = await new Promise<Result>((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      worker.onerror = () => reject(Error('Parser unavailable. Reload the page and retry.'))
+      worker.onmessage = ({ data }) => {
+        if (data.error) reject(Error(data.error))
+        else if (data.progress != null) progress('Parsing · ' + data.progress + '%')
+        else resolve(data)
+      }
+      worker.postMessage(file)
+    })
+  } finally {
+    worker.terminate()
+  }
+  const { digest, map, skipped, rounds } = result
+  if (!Object.hasOwn(maps, map) || map === 'rush_001') throw Error('Radar unavailable for ' + map)
+  const id = digest.slice(0, 20)
+  const entry: Entry = {
+    id,
+    digest,
+    name: file.name,
+    source: 'This browser',
+    mtimeMs: file.lastModified,
+    size: file.size,
+    cached: true,
+  }
+  progress('Saving ' + rounds.length + ' rounds locally')
+  const raw = new Blob([
+    '{"Map":',
+    JSON.stringify(map),
+    ',"VoiceSkipped":',
+    String(skipped),
+    ',"Rounds":[',
+    ...rounds.flatMap((r, i) => (i ? [',', r] : [r])),
+    ']}',
+  ])
+  const compressed = await new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).blob()
+  signal.throwIfAborted()
+  await transact(true, (index, files) => {
+    files.put(compressed, id)
+    return index.put(entry, id)
+  })
+  return { entries: [entry] }
+}

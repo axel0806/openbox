@@ -233,7 +233,7 @@ function SnapshotPreview({ snapshot, replace }: { snapshot: Snapshot; replace?: 
     <section className="sb-snapshot" aria-label="Round snapshot">
       <div className="sb-radar">
         {map && !unavailable ? (
-          <img src={`/radars/${map}.png`} alt={`${map} radar`} onError={() => setUnavailable(true)} />
+          <img src={`./radars/${map}.png`} alt={`${map} radar`} onError={() => setUnavailable(true)} />
         ) : (
           <span className="sb-radar-missing">
             <MapPin size={20} /> Radar unavailable

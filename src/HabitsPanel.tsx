@@ -126,7 +126,7 @@ export default function Habits({
           </div>
           <div className="habit-preview">
             <div className="pf-radar">
-              <img alt="" src={'/radars/' + map + '.png'} />
+              <img alt="" src={'./radars/' + map + '.png'} />
               <svg viewBox="0 0 1024 1024" aria-label={group.key}>
                 {hits
                   .map((h, i) => ({ h, i }))

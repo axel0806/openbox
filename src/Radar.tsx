@@ -61,7 +61,7 @@ function Base({ map, lower }: { map: string; lower: boolean }) {
       ctx.clearRect(0, 0, 1024, 1024)
       ctx.drawImage(img, 0, 0, 1024, 1024)
     }
-    img.src = '/radars/' + map + (lower ? '_lower' : '') + '.png'
+    img.src = './radars/' + map + (lower ? '_lower' : '') + '.png'
     return () => {
       img.onload = null
     }
@@ -555,7 +555,7 @@ export function Radar({
         {focus?.Path && <div className="origin" style={style(xy(focus.Path[0]))} />}
         {!f.Carrier && f.Bomb.some(Boolean) && (
           <div className="ground" style={style(xy(f.Bomb))}>
-            <img src="/icons/bomb.svg" />
+            <img src="./icons/bomb.svg" />
           </div>
         )}
         {f.P.map((p, i) => {
@@ -583,7 +583,7 @@ export function Radar({
               )}
               {layers.names && alive && (
                 <span>
-                  {f.Carrier === r.Players[i] && <img src="/icons/bomb.svg" />}
+                  {f.Carrier === r.Players[i] && <img src="./icons/bomb.svg" />}
                   {r.Players[i]}
                 </span>
               )}

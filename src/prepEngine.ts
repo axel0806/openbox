@@ -1,4 +1,4 @@
-import type { Match } from './model.ts'
+import type { Match, Round } from './model.ts'
 import { analyzeClips, scopeRounds, playerTotals } from './statsEngine.ts'
 import { matchKey } from './playlist.ts'
 import { placeName } from './callouts.ts'
@@ -33,6 +33,35 @@ export function validBoard(b: unknown): b is Board {
   )
 }
 const identity = (id: string | undefined, name: string) => (id && id !== '0' ? id : 'name:' + name)
+
+type Visit = { place: string; from: number; until: number }
+function visits(round: Round, slot: number, map: string) {
+  const result: Visit[] = []
+  let last: Visit | undefined
+  for (const f of round.Frames) {
+    const p = f.P[slot]
+    if (!p?.HP || !p.Place) {
+      last = undefined
+      continue
+    }
+    const place = placeName(p.Place, map)
+    if (last?.place === place) last.until = f.Time
+    else {
+      last = { place, from: f.Time, until: f.Time }
+      result.push(last)
+    }
+  }
+  return result
+}
+function fastGroup(round: Round) {
+  for (const f of round.Frames) {
+    if (f.Time > 25) break
+    for (const site of ['A', 'B']) {
+      if (f.P.slice(round.CT).filter((p) => p.HP > 0 && p.Place === 'Bombsite' + site).length >= 3)
+        return { site, time: f.Time }
+    }
+  }
+}
 export function summarize(game: Match) {
   const first = game.Rounds[0]
   const ids = first.Players.map((name, i) => identity(first.IDs?.[i], name))
@@ -66,6 +95,7 @@ export function summarize(game: Match) {
           opener,
           openingTime: opening?.event.Time,
           traded,
+          fast: teams[team].side === 'T' ? fastGroup(round) : undefined,
           site: plant?.site,
           plantTime: plant?.event.Time,
           players: players.map((p, i) => {
@@ -73,6 +103,7 @@ export function summarize(game: Match) {
             return {
               ...p,
               id: roster[i],
+              visits: visits(round, p.slot, game.Map),
               position: state?.HP ? placeName(state.Place, game.Map) : '',
               time: at?.Time,
               firstKill: moments.find((m) => m.enemyKill && m.actor === p.slot)?.event.Time,
@@ -204,4 +235,37 @@ export function breakdown(rows: Row[], key: (row: Row) => string) {
     items,
     wins: items.filter((i) => i.win).length,
   })).sort((a, b) => b.items.length - a.items.length)
+}
+
+export function locations(rows: Row[], start: number, end: number, player = '', beforePlant = false) {
+  const result = new Map<string, Map<Row, number>>()
+  for (const row of rows) {
+    const stop = beforePlant ? Math.min(end, row.plantTime ?? Infinity) : end
+    for (const p of row.players) {
+      if (player && p.id !== player) continue
+      for (const v of p.visits) {
+        if (v.until < start || v.from > stop || start > stop) continue
+        const key = row.map + ' / ' + row.side + ' / ' + v.place
+        if (!result.has(key)) result.set(key, new Map())
+        const times = result.get(key)!
+        times.set(row, Math.min(times.get(row) ?? Infinity, Math.max(start, v.from)))
+      }
+    }
+  }
+  return [...result]
+    .map(([key, times]) => {
+      const [map, side, place] = key.split(' / ')
+      const total = rows.filter(
+        (r) => r.map === map && r.side === side && (!player || r.players.some((p) => p.id === player)),
+      ).length
+      return { key, map, side, place, total, times, items: [...times.keys()] }
+    })
+    .sort((a, b) => b.items.length - a.items.length || a.place.localeCompare(b.place))
+}
+export function finishes(rows: Row[]) {
+  return [
+    rows.filter((r) => r.site === 'A'),
+    rows.filter((r) => r.site === 'B'),
+    rows.filter((r) => r.site !== 'A' && r.site !== 'B'),
+  ]
 }

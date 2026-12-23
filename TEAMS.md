@@ -1,37 +1,24 @@
-﻿# Openbox Teams
+# Openbox Teams
 
-Openbox Teams is hosted on Cloudflare. Teammates can open the browser viewer without installing anything. Published records and optional compressed 2D replay rounds stay available when the owner's computer is off.
+Openbox works locally without sign-in. Teams is optional. Only data you explicitly publish goes to a connected hub. A hub administrator can read shared content. Access removal cannot recall downloaded copies.
 
-## Managed Teams
+## Host inside desktop Openbox
 
-1. On the provisioned Windows account, open **Teams → Create**, enter your display name and first project, then choose **Create team**. Each use creates a separate team.
-2. In **Members**, choose **Copy my private access key** and save it in a password manager. Use **Join** with this key to recover your membership on another device or after clearing site data.
-3. Choose **Create invitation** for each teammate. Send each code privately. Use **Copy invite link** to send a browser invitation. Teammates enter a display name and choose **Join team**. They can also paste the code at [Openbox Teams](https://openbox-teams.openbox-sync-f19f2b.workers.dev/). A code works once and expires in 24 hours.
-4. Use **Members** to manage roles. All members can read all projects. Editors publish and revise shared material. Viewers can optionally reply and resolve assigned tasks. Removal blocks future requests. It cannot recall downloaded copies.
+Choose **Teams → Host here**, enter your display name and first project, then **Create team**. Save your private member key from Members. Use **Join** to reconnect to that team. Creating again creates a different team. The hub uses a separate listener at http://127.0.0.1:5275 by default. It starts again with this Openbox installation until you choose **Stop hub**. Closing Openbox stops its embedded hub. The hub stores projects and replay rounds in the local .data/teams.sqlite database.
 
-The creation credential lives outside the repository and ZIP at `%LOCALAPPDATA%\Openbox\managed-owner.key`. Keep it private. The viewer sends it directly to the configured HTTPS service only when creating a team. Cloudflare holds the verifier. The creation credential cannot recover a membership. Your browser remembers one membership per viewer origin.
+## Join a hub
 
-The managed service uses one SQLite-backed Durable Object with WebSocket notifications. The app allows 512 MiB of compressed replay storage per managed project and 2,000,000 bytes per compressed round, subject to shared [platform limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [usage quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/). Shared content is readable by the service administrator. Only publish material your team has permission to share. Private offline review remains available if the service is unreachable.
+On desktop or in the [browser viewer](https://axel0806.github.io/openbox/viewer/), choose **Teams → Join**. Supply the trusted hub address, your name and single-use invitation. Save **Members → Copy my private access key** to reconnect on another device. Each browser origin has separate storage. Existing Cloudflare memberships can still use their original service address and saved member key. There is no automatic migration.
 
-## Browser review
+Generate a separate invitation for each teammate. Give remote members the public HTTPS address of the hub and their code. Codes expire in 24 hours. Never share your member or owner key. Share a demo using **Teams → Share → Current match → Include 2D replay**.
 
-In the desktop viewer, open a match and choose **Teams → Share → Current match**. Check **Include 2D replay for browser access**, preview the shared fields and publish. You can repeat this for an existing reference to add its replay. The original demo and voice stay local.
+## Standalone hub
 
-Teammates open **Activity** or **Matches** and choose **Open replay**. **Follow** tracks a live presenter. For asynchronous review, pause at a specific time and use **Copy browser link** in the desktop Teams panel. That link requires membership and can be reused. Invitation links contain a private single-use code in the URL fragment. Keep those links private.
+Use **Team host.cmd** from the Windows ZIP or run **npm ci** followed by **npm run teams** with Node 26. Use **Teams → Custom host** with the printed setup key to create a team. Keep the process running. Use the same data directory when switching between embedded and standalone modes. Stop the other process first.
 
-Browser users can review shared replays, analyze rounds and collaborate according to their role. Private browser notes and saved access stay in that browser profile. Save your member key before clearing site data. Demo ingestion, voice, launching CS2 and Codex sign-in require the desktop viewer. Custom hosts need their own browser deployment.
+The hub accepts local viewer origins and https://axel0806.github.io. For another trusted static site set OPENBOX_TEAM_ORIGINS to a comma-separated list of exact origins without paths or trailing slashes. The same allowlist covers WebSocket subscriptions. Only expose the hub through HTTPS, never the desktop viewer. Browser builds cannot start a server.
 
-## Optional custom host
-
-Choose **Custom host** to use an independent service. Existing custom memberships stay on their original host.
-
-1. On the host, run **Team host.cmd** from the extracted Windows build. From source, run `npm ci` and `npm run teams` with the same Node version as the viewer. Keep this process running. It listens on 127.0.0.1 port 5275 by default.
-2. Open the viewer normally. In **Teams**, enter the host address, display name, private owner setup key printed by the host and first project name. Use the setup key once per new team. Each use creates a separate team.
-3. In **Members**, copy your private access key and store it privately. Use it in the invitation field to sign in again on another device or after clearing browser storage. The member key grants that member's access. Never share your owner or member key with teammates.
-4. Choose **Create invitation** for each teammate. Give them the host URL and the single-use invitation privately. Invitations expire after 24 hours. An owner can change a role, grant a viewer permission to reply and resolve assigned tasks, or remove a member. Editors publish, revise and remove shared material. All members can read all projects within that team.
-5. The same browser profile reconnects to its last membership on this viewer origin. Use separate browser profiles for different memberships. Switching between localhost and 127.0.0.1 also changes browser storage.
-
-### Custom remote hosting
+## Remote hosting
 
 Place the team service behind a reverse proxy with an HTTPS address and WebSocket support on the same host. Only proxy the Teams port. Keep the viewer on port 5274 private. A sample Caddy configuration follows. Replace the example hostname with your domain and point its DNS to your server.
 

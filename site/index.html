@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Openbox — CS2 demo review</title>
+    <meta
+      name="description"
+      content="Watch CS2 demos, compare rounds and build a stratbook in your browser. Keep recordings on your device or connect to a private team hub."
+    />
+    <meta name="theme-color" content="#0b0b0c" />
+    <link rel="icon" href="viewer/mark.svg" />
+    <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"><img src="viewer/mark.svg" width="27" height="27" alt="" />Openbox</a>
+      <nav>
+        <a href="#review">Features</a><a href="#hub">Team hubs</a
+        ><a href="https://github.com/axel0806/openbox">GitHub ↗</a
+        ><a class="launch" href="viewer/">Open viewer ↗</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="signal"><i></i> CS2 demo review <span>/</span> Open source</div>
+        <h1>Read the round.<br /><em>Plan the next one.</em></h1>
+        <p>Replay a match, spot the same opening across ten rounds, and turn it into a plan for your team.</p>
+        <div class="actions">
+          <a class="primary" href="viewer/"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 4 20 12 7 20Z" fill="currentColor" /></svg
+            >Open in browser</a
+          >
+          <a
+            href="https://github.com/axel0806/openbox/releases/latest/download/Openbox-Monochrome-Windows-x64.zip"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"
+                stroke="currentColor"
+                stroke-width="1.7"
+                fill="none"
+              /></svg
+            >Download for Windows</a
+          >
+        </div>
+        <small>No account needed. Demos stay on your device.</small>
+      </section>
+      <figure>
+        <a href="viewer/" aria-label="Explore the sample Mirage match in Openbox"
+          ><img
+            src="review.png"
+            alt="Openbox showing both teams on Mirage with grenade paths, player equipment and a round timeline"
+            width="1440"
+            height="900"
+        /></a>
+        <figcaption>
+          <span>Mirage &nbsp; / &nbsp; Round 06</span
+          ><a href="viewer/#demo=example&round=6&t=15">Watch this round ↗</a>
+        </figcaption>
+      </figure>
+      <section id="review" class="rows">
+        <h2>From a single peek to a full match plan.</h2>
+        <article>
+          <span>01</span>
+          <h3>Review the round</h3>
+          <p>
+            Scrub through the timeline, isolate a player, or right-click the radar to pin a comment to an
+            exact place and time.
+          </p>
+        </article>
+        <article>
+          <span>02</span>
+          <h3>Find a tell</h3>
+          <p>
+            Overlay routes and compare grenade timings. Check where a player goes between 1:25 and 1:10, then
+            replay just the rounds that ended in a B plant.
+          </p>
+        </article>
+        <article>
+          <span>03</span>
+          <h3>Prepare a response</h3>
+          <p>
+            Compare your opponent’s buys against yours. Save the evidence in a playlist, draw the counter, and
+            assign each role in your stratbook.
+          </p>
+        </article>
+      </section>
+      <section id="hub" class="rows">
+        <h2>Keep it local. Bring in your team when you’re ready.</h2>
+        <article>
+          <span>01</span>
+          <h3>In your browser</h3>
+          <p>
+            Open the example or import a DEM or BZ2 recording. After the viewer finishes caching, you can
+            reopen it offline. Browser storage can be cleared, so keep your original files.
+          </p>
+        </article>
+        <article>
+          <span>02</span>
+          <h3>On Windows</h3>
+          <p>
+            Extract the ZIP and run <code>Openbox.cmd</code>. Use the desktop version for archive imports,
+            attached comms, launching CS2 and hosting your own hub.
+          </p>
+        </article>
+        <article>
+          <span>03</span>
+          <h3>On a private hub</h3>
+          <p>
+            Start a hub inside desktop Openbox or run it independently. Connect with its address and an
+            invitation to share selected replays and follow a teammate live.
+            <a href="https://github.com/axel0806/openbox/blob/master/TEAMS.md">Hub setup ↗</a>
+          </p>
+        </article>
+      </section>
+    </main>
+    <footer>
+      <span>Openbox &nbsp; / &nbsp; Independent CS2 toolkit</span
+      ><a href="https://github.com/axel0806/openbox/issues">Report an issue ↗</a>
+    </footer>
+  </body>
+</html>

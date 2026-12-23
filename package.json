@@ -5,7 +5,10 @@
   "scripts": {
     "teams": "node server/teams.mjs",
     "dev": "node server/index.mjs --dev",
-    "build:web": "vite build --mode web --outDir .work/web",
+    "build:parser-web": "node server/build-parser-web.mjs",
+    "build:local": "vite build --mode offline --base ./ --outDir .work/pages/viewer && node server/site.mjs",
+    "local": "npm run build:local && vite preview --outDir .work/pages --host 127.0.0.1",
+    "build:web": "vite build --mode web --outDir .work/web && node -e \"require('fs').cpSync('web-assets','.work/web/parser',{recursive:true})\"",
     "build": "vite build && node server/build.mjs",
     "package:windows": "npm run build && node server/package-windows.mjs",
     "start": "node server/index.mjs",

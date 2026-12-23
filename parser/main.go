@@ -7,6 +7,7 @@ import (
 	c "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/common"
 	e "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/events"
 	"github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/msg"
+	"io"
 	"math"
 	"os"
 	"sort"
@@ -106,7 +107,14 @@ func state(p *c.Player) State {
 	sort.Strings(s.Items)
 	return s
 }
+
+var browserRun func()
+
 func main() {
+	if browserRun != nil {
+		browserRun()
+		return
+	}
 	if len(os.Args) == 5 && os.Args[1] == "--extract" {
 		if err := extract(os.Args[2], os.Args[3], os.Args[4]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -119,6 +127,26 @@ func main() {
 		panic(err)
 	}
 	defer f.Close()
+	m, err := parseDemo(f)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if len(m.Rounds) == 0 {
+		fmt.Fprintln(os.Stderr, "No complete rounds in this recording")
+		os.Exit(1)
+	}
+	out, err := os.Create(os.Args[2])
+	if err != nil {
+		panic(err)
+	}
+	defer out.Close()
+	if err = json.NewEncoder(out).Encode(m); err != nil {
+		panic(err)
+	}
+}
+
+func parseDemo(f io.Reader) (*Match, error) {
 	p := demo.NewParser(f)
 	defer p.Close()
 	var m Match
@@ -280,20 +308,8 @@ func main() {
 		m.Rounds = append(m.Rounds, r)
 		r = nil
 	})
-	if err = p.ParseToEnd(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if err := p.ParseToEnd(); err != nil {
+		return nil, err
 	}
-	if len(m.Rounds) == 0 {
-		fmt.Fprintln(os.Stderr, "No complete rounds in this recording")
-		os.Exit(1)
-	}
-	out, err := os.Create(os.Args[2])
-	if err != nil {
-		panic(err)
-	}
-	defer out.Close()
-	if err = json.NewEncoder(out).Encode(m); err != nil {
-		panic(err)
-	}
+	return &m, nil
 }
