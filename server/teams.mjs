@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 const browserOrigins = new Set([
   'https://axel0806.github.io',
+  'https://openbox-cs2.vercel.app',
   ...(process.env.OPENBOX_TEAM_ORIGINS || '')
     .split(',')
     .map((o) => o.trim())

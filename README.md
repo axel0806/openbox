@@ -2,11 +2,11 @@
 
 # Openbox
 
-[Open the browser viewer](https://axel0806.github.io/openbox/viewer/) · [Windows build](https://github.com/axel0806/openbox/releases/latest/download/Openbox-Monochrome-Windows-x64.zip) · [Project website](https://axel0806.github.io/openbox/)
+[Open the browser viewer](https://openbox-cs2.vercel.app/viewer/) · [Windows build](https://github.com/axel0806/openbox/releases/latest/download/Openbox-Monochrome-Windows-x64.zip) · [Project website](https://openbox-cs2.vercel.app/) · [GitHub Pages mirror](https://axel0806.github.io/openbox/)
 
 ## Local browser version
 
-Use **Import demo** to choose a CS2 DEM or DEM.BZ2. A Web Worker runs the Go parser from this repository via WebAssembly. Parsed rounds and embedded voice stay in IndexedDB. Notes, settings and playbooks stay in browser storage. Keep the original demo and export notes before clearing site data. After the first complete load, the viewer caches its own files for offline use. Browser limits depend on RAM and available storage.
+Use **Import demo** to choose a CS2 DEM or DEM.BZ2. A Web Worker runs the Go parser from this repository via WebAssembly. Parsed rounds and embedded voice stay in IndexedDB. Notes, settings and playbooks stay in browser storage. Keep the original demo and export notes before clearing site data. Each site address has separate browser storage, so keep using the same address for your library. After the first complete load, the viewer caches its own files for offline use. Browser limits depend on RAM and available storage.
 
 To run from a clone, install Node 26, run **npm ci** and **npm run local**, then open the printed loopback URL. To rebuild the bundled parser after Go changes run **npm run build:parser-web** using the version in go.mod. The desktop app adds archive support, linked audio, CS2 launching and an optional hub.
 

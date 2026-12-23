@@ -483,6 +483,8 @@ test('embedded hub is opt-in, origin guarded and persists memberships across res
     })
   assert.equal((await sync('https://example.org')).status, 403)
   assert.equal((await sync('https://axel0806.github.io')).status, 200)
+  assert.equal((await sync('https://openbox-cs2.vercel.app')).status, 200)
+  assert.equal((await sync('https://another-project.vercel.app')).status, 403)
   assert.equal((await (await call('hub', { enabled: false })).json()).running, false)
   assert.equal((await (await call('hub', { enabled: true })).json()).running, true)
   assert.equal((await (await sync(origin)).json()).me.role, 'owner')

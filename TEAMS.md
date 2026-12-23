@@ -16,7 +16,7 @@ Generate a separate invitation for each teammate. Give remote members the public
 
 Use **Team host.cmd** from the Windows ZIP or run **npm ci** followed by **npm run teams** with Node 26. Use **Teams → Custom host** with the printed setup key to create a team. Keep the process running. Use the same data directory when switching between embedded and standalone modes. Stop the other process first.
 
-The hub accepts local viewer origins and https://axel0806.github.io. For another trusted static site set OPENBOX_TEAM_ORIGINS to a comma-separated list of exact origins without paths or trailing slashes. The same allowlist covers WebSocket subscriptions. Only expose the hub through HTTPS, never the desktop viewer. Browser builds cannot start a server.
+The hub accepts local viewer origins, https://openbox-cs2.vercel.app and https://axel0806.github.io. For another trusted static site set OPENBOX_TEAM_ORIGINS to a comma-separated list of exact origins without paths or trailing slashes. The same allowlist covers WebSocket subscriptions. Only expose the hub through HTTPS, never the desktop viewer. Browser builds cannot start a server.
 
 ## Remote hosting
 
