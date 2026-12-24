@@ -10,6 +10,7 @@ export type GrenadeFilters = Filters & {
   weapon: string
   origin: Area | null
   landing: Area | null
+  through?: Area | null
   tolerance: number
 }
 
@@ -47,6 +48,18 @@ const SIDES = ['CT', 'T'] as const
 const SHAPE_POINTS = 9
 export const RADAR_SIZE = 1024
 export const HEAT_SIZE = 80
+
+// Regulation clock counts down from 1:55. Elapsed seconds also cover post-plant play.
+export function patternSeconds(value: string, fallback: number) {
+  const raw = value.trim()
+  if (!raw) return fallback
+  const clock = /^0?([01]):([0-5]\d(?:\.\d+)?)$/.exec(raw)
+  if (clock) {
+    const elapsed = 115 - Number(clock[1]) * 60 - Number(clock[2])
+    return elapsed >= 0 ? Math.round(elapsed * 1000) / 1000 : null
+  }
+  return /^(?:\d+\.?\d*|\.\d+)$/.test(raw) && Number.isFinite(Number(raw)) ? Number(raw) : null
+}
 
 const distanceSquared = (a: Vec, b: Vec) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
 const validPoint = (p: Vec) => Number.isFinite(p[0]) && Number.isFinite(p[1])
@@ -170,6 +183,38 @@ export function inArea(point: Vec, area: Area | null) {
   )
 }
 
+// Test entire segments so a narrow selection between two demo samples still matches.
+export function crossesArea(path: Vec[], area?: Area | null) {
+  if (!area) return true
+  return path.some((b, i) => {
+    if (inArea(b, area)) return true
+    if (!i) return false
+    const a = path[i - 1]
+    if (area.kind === 'circle') {
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1]
+      const t = ((area.center[0] - a[0]) * dx + (area.center[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)
+      return t > 0 && t < 1 && inArea([a[0] + t * dx, a[1] + t * dy], area)
+    }
+    let enter = 0,
+      leave = 1
+    for (const axis of [0, 1]) {
+      const d = b[axis] - a[axis]
+      const lo = Math.min(area.a[axis], area.b[axis]),
+        hi = Math.max(area.a[axis], area.b[axis])
+      if (!d) {
+        if (a[axis] < lo || a[axis] > hi) return false
+      } else {
+        const x = (lo - a[axis]) / d,
+          y = (hi - a[axis]) / d
+        enter = Math.max(enter, Math.min(x, y))
+        leave = Math.min(leave, Math.max(x, y))
+      }
+    }
+    return enter <= leave
+  })
+}
+
 function shapeDistance(a: Vec[], b: Vec[], tolerance: number) {
   const bound = tolerance ** 2
   let deviation = 0
@@ -206,6 +251,9 @@ export function findPatterns(index: PatternIndex, filters: GrenadeFilters) {
     const { clip, event, actor, path, shape } = row
     if (
       !eligible.has(clip) ||
+      !Number.isFinite(event.Time) ||
+      event.Time < 0 ||
+      event.Time > clip.round.Duration ||
       event.Time < filters.from ||
       event.Time > filters.to ||
       (filters.weapon && event.Weapon !== filters.weapon) ||
@@ -219,7 +267,12 @@ export function findPatterns(index: PatternIndex, filters: GrenadeFilters) {
     }
     const start = path[0]
     const end = path.at(-1)!
-    if (!inArea(start, filters.origin) || !inArea(end, filters.landing)) continue
+    if (
+      !inArea(start, filters.origin) ||
+      !inArea(end, filters.landing) ||
+      !crossesArea(path, filters.through)
+    )
+      continue
     total++
     matchingRounds.add(clip.index)
     const grenade = { ...row, path, shape }
@@ -278,6 +331,55 @@ export function findPatterns(index: PatternIndex, filters: GrenadeFilters) {
   }
   groups.sort((a, b) => b.rounds - a.rounds || b.throws.length - a.throws.length)
   return { groups, total, eligibleRounds: eligible.size, matchingRounds: matchingRounds.size, missingPaths }
+}
+
+// Keep the full round visible even when the analyst found the reference in a narrow window.
+export function throwTiming(
+  index: PatternIndex,
+  filters: GrenadeFilters,
+  reference: GrenadeThrow,
+  cutoff: number,
+) {
+  const rounds = eligibleRounds(index, { ...filters, from: 0, to: index.duration })
+  const first = new Map<number, number>()
+  const uncertain = new Map<number, number>()
+  for (const { clip, event, actor, path, shape } of index.throws) {
+    if (event.Weapon !== reference.event.Weapon || (filters.player && event.Player !== filters.player))
+      continue
+    if (actor && !actorMatches(actor, filters)) continue
+    // Discard known spatial mismatches even if a thrower or timestamp is missing.
+    if (
+      path &&
+      (!inArea(path[0], filters.origin) ||
+        !inArea(path.at(-1)!, filters.landing) ||
+        !crossesArea(path, filters.through))
+    )
+      continue
+    if (shape && shapeDistance(shape, reference.shape, Math.max(1, filters.tolerance)) === Infinity) continue
+    const validTime = Number.isFinite(event.Time) && event.Time >= 0 && event.Time <= clip.round.Duration
+    if (!path || !shape || !validTime || !actorMatches(actor, filters)) {
+      uncertain.set(
+        clip.index,
+        Math.min(uncertain.get(clip.index) ?? Infinity, validTime ? event.Time : -Infinity),
+      )
+      continue
+    }
+    first.set(clip.index, Math.min(first.get(clip.index) ?? Infinity, event.Time))
+  }
+  const early: { index: number; time: number }[] = [],
+    late: typeof early = [],
+    absent: typeof early = []
+  let unknown = 0,
+    ended = 0
+  for (const { index: id, round } of rounds) {
+    const time = first.get(id)
+    if (time === undefined && round.Duration <= cutoff) ended++
+    else if ((uncertain.get(id) ?? Infinity) < (time ?? Infinity)) unknown++
+    else if (time !== undefined && time <= cutoff) early.push({ index: id, time })
+    else if (time !== undefined) late.push({ index: id, time })
+    else absent.push({ index: id, time: cutoff })
+  }
+  return { early, late, absent, unknown, ended }
 }
 
 function frameAt(frames: Frame[], time: number) {

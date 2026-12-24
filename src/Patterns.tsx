@@ -30,6 +30,8 @@ import { clock, mapName, type Moment, type Vec } from './model'
 import {
   buildHeatmap,
   findPatterns,
+  throwTiming,
+  patternSeconds,
   fromRadar,
   grenadePath,
   HEAT_SIZE,
@@ -60,12 +62,12 @@ export type PatternsProps = {
   focus: Moment | null
 }
 
-type Endpoint = 'origin' | 'landing'
+type Endpoint = 'origin' | 'landing' | 'through'
 type Areas = Record<Endpoint, Area | null>
 type PointPair = [Vec, Vec]
 type Heatmap = ReturnType<typeof buildHeatmap>
 
-const EMPTY_AREAS: Areas = { origin: null, landing: null }
+const EMPTY_AREAS: Areas = { origin: null, landing: null, through: null }
 const MODES: [HeatMode, string][] = [
   ['positions', 'Positions'],
   ['kills', 'Kills'],
@@ -75,7 +77,7 @@ const GROUPS_PER_PAGE = 4
 const THROWS_PER_PAGE = 6
 const OVERLAY_LIMIT = 8
 const AREA_RADIUS = 34
-const AREA_COLORS = { origin: '#eeeeef', landing: '#ffb254' }
+const AREA_COLORS = { origin: '#eeeeef', landing: '#ffb254', through: '#89cafa' }
 const TOLERANCES = [
   [65, 'Tight'],
   [110, 'Standard'],
@@ -109,6 +111,7 @@ function seedAreas(focus: Moment | null, meta: RadarMeta | undefined): Areas {
   if (!path || !meta) return EMPTY_AREAS
   const radius = 145 / meta.scale
   return {
+    through: null,
     origin: { kind: 'circle', center: toRadar(path[0], meta), radius },
     landing: { kind: 'circle', center: toRadar(path.at(-1)!, meta), radius },
   }
@@ -217,6 +220,7 @@ function AreaMark({ area, endpoint, draft }: { area: Area; endpoint: Endpoint; d
 }
 
 function PatternRadar({
+  allPaths,
   map,
   meta,
   areas,
@@ -227,6 +231,7 @@ function PatternRadar({
   selected,
   heat,
 }: {
+  allPaths: boolean
   map: string
   meta: RadarMeta | undefined
   areas: Areas
@@ -256,15 +261,17 @@ function PatternRadar({
     ctx.scale(ctx.canvas.width / RADAR_SIZE, ctx.canvas.height / RADAR_SIZE)
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
-    for (const item of groups.slice(0, 20)) {
-      if (item !== group) drawThrow(ctx, item.representative, meta, 'background')
+    for (const item of allPaths ? groups : groups.slice(0, 20)) {
+      if (item === group) continue
+      if (allPaths) for (const row of item.throws) drawThrow(ctx, row, meta, 'background')
+      else drawThrow(ctx, item.representative, meta, 'background')
     }
-    for (const row of group?.throws.slice(0, 24) ?? []) {
+    for (const row of (allPaths ? group?.throws : group?.throws.slice(0, 24)) ?? []) {
       if (row !== selected) drawThrow(ctx, row, meta, 'group')
     }
     if (selected) drawThrow(ctx, selected, meta, 'selected')
     ctx.globalAlpha = 1
-  }, [meta, heat, groups, group, selected])
+  }, [meta, heat, groups, group, selected, allPaths])
 
   function point(e: PointerEvent<HTMLDivElement>): Vec {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -363,7 +370,12 @@ function PatternRadar({
       }}
     >
       {meta && !missingImage && (
-        <img src={'./radars/' + map + '.png'} alt="" draggable={false} onError={() => setMissingImage(true)} />
+        <img
+          src={'./radars/' + map + '.png'}
+          alt=""
+          draggable={false}
+          onError={() => setMissingImage(true)}
+        />
       )}
       {(!meta || missingImage) && <span className="pf-map-unavailable">Radar image unavailable</span>}
       <canvas
@@ -428,6 +440,9 @@ function Pager({
 
 function ThrowDetails({
   group,
+  timing,
+  cutoff,
+  setCutoff,
   selected,
   current,
   onSelect,
@@ -436,6 +451,9 @@ function ThrowDetails({
   onOverlay,
 }: {
   group: PatternGroup
+  timing: ReturnType<typeof throwTiming>
+  cutoff: number
+  setCutoff: (seconds: number) => void
   selected: GrenadeThrow | undefined
   current: number
   onSelect: (row: GrenadeThrow) => void
@@ -447,6 +465,13 @@ function ThrowDetails({
   const visiblePage = Math.min(page, pages - 1)
   const pageRows = group.throws.slice(visiblePage * THROWS_PER_PAGE, (visiblePage + 1) * THROWS_PER_PAGE)
   const decisions = group.wins + group.losses
+  const remaining = timing.late.length + timing.absent.length
+  const intervals = [0, 5, 10, 15, 20, 30, 45, 60, 90]
+  const hits = [...timing.early, ...timing.late]
+  const bins = intervals.map((start, i) =>
+    hits.filter((h) => h.time >= start && h.time < (intervals[i + 1] ?? Infinity)),
+  )
+  const peak = Math.max(1, ...bins.map((bin) => bin.length))
 
   return (
     <section className="pf-details" aria-label="Selected pattern">
@@ -489,6 +514,78 @@ function ThrowDetails({
           <Layers size={15} /> Overlay {overlays.length || ''}
         </button>
       </div>
+      <details className="pf-timing">
+        <summary>
+          First throw timing · {timing.late.length} late after {clock(115 - cutoff)}
+        </summary>
+        <div className="pf-bins" aria-label="First matching throw by elapsed seconds">
+          {bins.map((bin, i) => {
+            const label = intervals[i] + 's' + (i === bins.length - 1 ? '+' : '')
+            const range = intervals[i + 1] ? label + ' to under ' + intervals[i + 1] + 's' : label
+            return (
+              <button
+                type="button"
+                key={label}
+                disabled={!bin.length}
+                title={range + ' · ' + bin.length + ' rounds'}
+                onClick={() => onQueue(bin)}
+              >
+                <span>{bin.length}</span>
+                <i style={{ height: Math.round((30 * bin.length) / peak) }} />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+        </div>
+        <label>
+          Cutoff{' '}
+          <input
+            type="range"
+            min="1"
+            max="114"
+            value={cutoff}
+            onChange={(e) => setCutoff(+e.target.value)}
+            aria-label="Throw cutoff in seconds"
+          />
+          <strong>
+            {clock(115 - cutoff)} · +{cutoff}s
+          </strong>
+        </label>
+        <p>
+          {remaining
+            ? timing.late.length +
+              ' of ' +
+              remaining +
+              ' eligible rounds still live without a match at the cutoff had one later (' +
+              Math.round((100 * timing.late.length) / remaining) +
+              '%).'
+            : 'No eligible rounds remained without this throw at the cutoff.'}
+        </p>
+        <div className="pf-timing-actions">
+          {(
+            [
+              ['By cutoff', timing.early],
+              ['Late', timing.late],
+              ['No match', timing.absent],
+            ] as const
+          ).map(([label, hits]) => (
+            <button
+              type="button"
+              key={label}
+              disabled={!hits.length}
+              onClick={() => onQueue(hits)}
+              title={'Review rounds · ' + label}
+            >
+              {label} · {hits.length}
+            </button>
+          ))}
+        </div>
+        <small>
+          Full rounds, ignoring the search time window. First throw similar to the highlighted path per round.
+          Select a team to isolate its throws. No match opens at the cutoff. Excluded from the rate:{' '}
+          {timing.ended} ended early · {timing.unknown} uncertain.
+        </small>
+      </details>
       <div className="pf-throws" aria-label="Matching throws">
         {pageRows.map((row) => {
           const { clip, event, actor } = row
@@ -610,6 +707,8 @@ function MapPatterns({
   const [areas, setAreas] = useState<Areas>(() => seedAreas(reference, meta))
   const [endpoint, setEndpoint] = useState<Endpoint | null>(null)
   const [tolerance, setTolerance] = useState(110)
+  const [cutoff, setCutoff] = useState(15)
+  const [allPaths, setAllPaths] = useState(false)
   const [team, setTeam] = useState('')
   const [side, setSide] = useState<Side | ''>('')
   const [player, setPlayer] = useState('')
@@ -633,22 +732,27 @@ function MapPatterns({
     setGroupPage(0)
   }, [reference, meta])
 
-  const from = Math.max(0, Number(start) || 0)
-  const to = end === '' ? index.duration : Math.max(0, Number(end) || 0)
+  const parsedStart = patternSeconds(start, 0)
+  const parsedEnd = patternSeconds(end, index.duration)
+  const invalidTime = parsedStart === null || parsedEnd === null
+  const from = invalidTime ? 1 : parsedStart
+  const to = invalidTime ? 0 : parsedEnd
   const query = useMemo(() => ({ from, to, team, side, player }), [from, to, team, side, player])
   const heatQuery = useDeferredValue(query)
+  const grenadeQuery = useMemo(
+    () => ({
+      ...query,
+      weapon,
+      origin: worldArea(areas.origin, meta),
+      landing: worldArea(areas.landing, meta),
+      through: worldArea(areas.through, meta),
+      tolerance,
+    }),
+    [query, weapon, areas, meta, tolerance],
+  )
   const grenades = useMemo(
-    () =>
-      tab === 'grenades'
-        ? findPatterns(index, {
-            ...query,
-            weapon,
-            origin: worldArea(areas.origin, meta),
-            landing: worldArea(areas.landing, meta),
-            tolerance,
-          })
-        : null,
-    [tab, index, query, weapon, areas, meta, tolerance],
+    () => (tab === 'grenades' ? findPatterns(index, grenadeQuery) : null),
+    [tab, index, grenadeQuery],
   )
   const heat = useMemo(
     () => (tab === 'heat' && meta ? buildHeatmap(index, heatQuery, heatMode, meta) : null),
@@ -667,6 +771,10 @@ function MapPatterns({
     group?.throws.find(({ key }) => key === throwId) ??
     group?.throws.find(({ event }) => event === reference) ??
     group?.representative
+  const timing = useMemo(
+    () => (selected ? throwTiming(index, grenadeQuery, selected, cutoff) : null),
+    [selected, index, grenadeQuery, cutoff],
+  )
   const pages = Math.max(1, Math.ceil(groups.length / GROUPS_PER_PAGE))
   const page = Math.min(groupPage, pages - 1)
   const visibleGroups = groups.slice(page * GROUPS_PER_PAGE, (page + 1) * GROUPS_PER_PAGE)
@@ -688,6 +796,8 @@ function MapPatterns({
     if (tab === 'grenades') {
       setWeapon('')
       setAreas(EMPTY_AREAS)
+      setCutoff(15)
+      setAllPaths(false)
       setEndpoint(null)
       setTolerance(110)
       setGroupId(null)
@@ -774,23 +884,19 @@ function MapPatterns({
           </label>
         )}
         <div className="pf-time">
-          <span>Seconds after freeze time</span>
+          <span>Elapsed seconds or 1:55 clock</span>
           <div>
             <input
-              aria-label="Start time in seconds"
-              type="number"
-              min="0"
-              step="any"
+              aria-label="Start time in seconds or round clock"
+              aria-invalid={parsedStart === null}
               placeholder="0"
               value={start}
               onChange={(e) => setStart(e.target.value)}
             />
             <span>–</span>
             <input
-              aria-label="End time in seconds"
-              type="number"
-              min="0"
-              step="any"
+              aria-label="End time in seconds or round clock"
+              aria-invalid={parsedEnd === null}
               placeholder={String(Math.ceil(index.duration))}
               value={end}
               onChange={(e) => setEnd(e.target.value)}
@@ -813,7 +919,9 @@ function MapPatterns({
       </div>
       {from > to && (
         <p className="pf-note" role="status">
-          Start time must be before or equal to end time.
+          {invalidTime
+            ? 'Use seconds after freeze or a countdown from 1:55 to 0:00.'
+            : 'Start must precede end. For example, 1:43 to 1:41 equals 12 to 14 seconds.'}
         </p>
       )}
 
@@ -837,7 +945,7 @@ function MapPatterns({
               {tab === 'grenades' ? (
                 <>
                   <div className="pf-area-controls" aria-label="Area filters" role="group">
-                    {(['origin', 'landing'] as const).map((key) => (
+                    {(['origin', 'through', 'landing'] as const).map((key) => (
                       <div
                         key={key}
                         className={
@@ -850,8 +958,14 @@ function MapPatterns({
                           disabled={!meta}
                           onClick={() => setEndpoint(endpoint === key ? null : key)}
                         >
-                          {key === 'origin' ? <Crosshair size={14} /> : <MapPin size={14} />}
-                          {key === 'origin' ? 'Origin' : 'Landing'}
+                          {key === 'origin' ? (
+                            <Crosshair size={14} />
+                          ) : key === 'through' ? (
+                            <Route size={14} />
+                          ) : (
+                            <MapPin size={14} />
+                          )}
+                          {key === 'origin' ? 'Origin' : key === 'through' ? 'Passes through' : 'Landing'}
                           {areas[key] && <i />}
                         </button>
                         {areas[key] && (
@@ -903,6 +1017,7 @@ function MapPatterns({
               )}
             </div>
             <PatternRadar
+              allPaths={allPaths}
               key={tab === 'grenades' ? (endpoint ?? 'grenades') : 'heat'}
               map={map}
               meta={meta}
@@ -916,8 +1031,16 @@ function MapPatterns({
             />
             {tab === 'grenades' && (
               <div className="pf-radar-foot">
+                <label>
+                  <input type="checkbox" checked={allPaths} onChange={(e) => setAllPaths(e.target.checked)} />{' '}
+                  All paths ({grenades?.total ?? 0})
+                </label>
                 {endpoint ? (
-                  <span>Click for a circle or drag to mark the {endpoint} area.</span>
+                  <span>
+                    {endpoint === 'through'
+                      ? 'Click or drag to find any flight path crossing this area in 2D.'
+                      : 'Click for a circle or drag to mark the ' + endpoint + ' area.'}
+                  </span>
                 ) : (
                   <>
                     <span>
@@ -982,8 +1105,11 @@ function MapPatterns({
                       )
                     })}
                   </div>
-                  {group && (
+                  {group && timing && (
                     <ThrowDetails
+                      timing={timing}
+                      cutoff={cutoff}
+                      setCutoff={setCutoff}
                       key={group.id}
                       group={group}
                       selected={selected}

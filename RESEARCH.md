@@ -80,6 +80,10 @@ The second review used captions across the full 66 minutes and sampled video fra
 
 Used yt-dlp to read the English captions of [the Skybox Edge session](https://www.youtube.com/watch?v=G5zvoET9Rsk). Openbox now groups site arrivals and plants by both buys ([33:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1980s)), supports player location windows ([34:30](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2070s)), and splits rounds after a location visit by confirmed A or B plant ([42:35](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=2555s)). The sample comes from the user's recordings. An unplanted round has no verified destination. Veto history and global comparisons need external data.
 
+### Grenade timing
+
+The [trajectory selection at 24:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1440s) and [late Molotov check at 27:00](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=1620s) inspired the flight-path crossing filter, countdown search and first-throw chart. A short search window can identify a lineup. Testing whether that lineup ever occurs later requires checking the rest of each round, including rounds without the throw.
+
 ### Opening setups and vetoes
 
 - [50:00–52:59](https://www.youtube.com/watch?v=G5zvoET9Rsk&t=3000s) reviews Vitality's Inferno pistols, lineup changes, repeated B stacks and the speed of attacking openings. The Pistols tab ranks observed five-player formations, supports a required player, and separates early damage, kills and team utility. These observations cannot predict whether the next round will repeat a stack.

@@ -92,6 +92,71 @@
 }
 .pf-map-bar {
   margin-bottom: 5px;
+  flex-wrap: wrap;
+}
+.pf-area-controls {
+  flex-wrap: wrap;
+}
+.pf-area-control.pf-area-through {
+  --area: #89cafa;
+}
+.pf-bins {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(30px, 1fr));
+  gap: 3px;
+  margin-top: 9px;
+  overflow: auto;
+}
+.pf .pf-bins button {
+  display: grid;
+  grid-template-rows: 15px 32px 15px;
+  height: auto;
+  padding: 3px;
+  color: var(--dim);
+  font-size: 11px;
+  background: var(--inset);
+}
+.pf-bins button i {
+  align-self: end;
+  width: 100%;
+  background: #89cafa;
+}
+.pf-bins button:hover:enabled {
+  color: var(--accent);
+}
+.pf-timing {
+  margin: 8px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
+  font-size: 12px;
+}
+.pf-timing summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.pf-timing label,
+.pf-timing-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0;
+}
+.pf-timing input {
+  flex: 1;
+  min-width: 40px;
+  accent-color: var(--accent);
+}
+.pf-timing-actions {
+  flex-wrap: wrap;
+}
+.pf-timing-actions button {
+  background: var(--action);
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+.pf-timing small {
+  color: var(--dim);
+  line-height: 1.5;
 }
 .pf-area-control {
   background: var(--raised);
