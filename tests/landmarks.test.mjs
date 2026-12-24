@@ -3,7 +3,34 @@ import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import maps from '../src/maps.json' with { type: 'json' }
 import { landmarks, radarPoint, radarReference, landmark } from '../src/landmarks.ts'
-import { detailedPosition, lane } from '../src/pistols.ts'
+import { detailedPosition, lane, opposition, pistolReport } from '../src/pistols.ts'
+test('pistol rankings and opponent matches distinguish floors without splitting adjacent grid cells', () => {
+  for (const map of ['de_nuke', 'de_train', 'de_vertigo', 'ar_baggage']) {
+    const split = Number(maps[map].verticalsections.lower.AltitudeMax)
+    const row = (x, z) => {
+      const coords = Array.from({ length: 5 }, (_, i) => world(map, i ? 111 : x, 111, i ? split + 10 : z))
+      return {
+        map,
+        win: true,
+        players: coords.map((_, i) => ({ name: String(i), visits: [{ place: 'Hall', from: 0, until: 20 }] })),
+        snapshots: {
+          12: { time: 12, alive: 5, coords, opposition: coords.map((p) => ({ ...p, place: 'Hall' })) },
+        },
+      }
+    }
+    const rows = [row(99, split), row(101, split), row(99, split - 1)]
+    const custom = rows.map((r) => ({ ...r.snapshots[12].coords[0], map, name: 'Hold' }))
+    for (const exact of [true, false]) {
+      const report = pistolReport(rows, 12, exact, custom)
+      assert.deepEqual(
+        report.groups.map((g) => g.items.length),
+        [2, 1],
+      )
+      assert.match(report.names.get(rows[2]), /\(lower\)/)
+      for (const r of rows) assert.equal(report.names.get(r), opposition(r, 12, exact, custom))
+    }
+  }
+})
 test('recorded callouts retain direction and side when nearby areas disagree', () => {
   for (const [map, place, x, y, expected] of [
     ['de_dust2', 'Upper Tunnel', 58, 112, 'Upper tunnels exit'],

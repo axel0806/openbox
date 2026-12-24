@@ -93,11 +93,18 @@ export function detailedPosition(map: string, place: string, point?: Spot, custo
   }
   return point.Boosted ? 'Boosted ' + name : name
 }
+// A shared callout or custom name can occur on both levels. Keep the floor
+// in the grouping key, but never split one hold by its radar grid square.
+function formationLabel(map: string, label: string, point?: Spot) {
+  const floor = point && radarPoint(map, point)?.floor
+  return floor ? label + ' (' + floor + ')' : label
+}
 export function opposition(row: Row, second: number, exact: boolean, custom: SpotName[] = []) {
   return counts(
-    row.snapshots[second]?.opposition?.map((p) =>
-      exact ? detailedPosition(row.map, p.place, p, custom) : lane(row.map, p.place),
-    ) ?? [],
+    row.snapshots[second]?.opposition?.map((p) => {
+      const label = exact ? detailedPosition(row.map, p.place, p, custom) : lane(row.map, p.place)
+      return formationLabel(row.map, label, p)
+    }) ?? [],
   )
 }
 export function failureGroups(rows: Row[]) {
@@ -134,7 +141,7 @@ export function pistolReport(rows: Row[], second: number, exact: boolean, custom
     const areas = players.map((p, i) => {
       const area = exact ? labels[i] : lane(row.map, p.place)
       if (!exact && area !== p.place) mapped.set(p.place, area)
-      return area
+      return formationLabel(row.map, area, row.snapshots[second].coords?.[i])
     })
     names.set(row, counts(areas))
     spots.set(

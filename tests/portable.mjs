@@ -11,7 +11,8 @@ const dir = await mkdtemp(join(tmpdir(), 'openbox-portable-'))
 const root = join(dir, 'Openbox')
 let browser, server
 try {
-  execFileSync('tar.exe', ['-xf', resolve('release/Openbox-Monochrome-Windows-x64.zip'), '-C', dir], {
+  const archive = resolve(process.env.OPENBOX_TEST_ZIP || 'release/Openbox-Monochrome-Windows-x64.zip')
+  execFileSync('tar.exe', ['-xf', archive, '-C', dir], {
     windowsHide: true,
   })
   assert.ok(!(await readdir(root)).includes('.data'))
@@ -157,6 +158,10 @@ try {
     }
   }
   console.log('Portable build passed clean-profile recovery and audio checks')
+  if (process.env.OPENBOX_TEST_TEAMS) {
+    process.env.OPENBOX_URL = address
+    await import('./teams-browser.mjs')
+  }
   if (process.env.OPENBOX_TEST_VIEWER) {
     process.env.OPENBOX_URL = address
     await import('./viewer.mjs')

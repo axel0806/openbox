@@ -144,7 +144,7 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
         </div>
         <p>
           Rounds 1 and 13 by score. Formations require five living teammates with known positions before the
-          plant. Add demos of the same team to find repeats.
+          plant. Upper and lower floors count separately. Add demos of the same team to find repeats.
         </p>
         {exact && (
           <p>

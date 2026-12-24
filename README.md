@@ -20,7 +20,7 @@ Each time uses the first complete frame within half a second after the selected 
 
 Expand **vs** beneath a setup for win rates against each opponent and each complete opposing formation at the same time. Unnamed teams use their player names. Loss situations show losses divided by all matching rounds for that setup, including wins. Select a situation to replay its losses. Opening deaths, trades, first damage and bomb plants can overlap and do not establish why a round was lost.
 
-Detailed positions combine recorded callouts with approximate landmarks on all 17 supported maps, including the night variants. Inspect a player during playback or open **Round history** for a numbered radar. The grid runs A–T from left to right and 1–20 from top to bottom. Nuke, Train, Vertigo and Baggage use separate floors. The grid is a visual reference and does not split a formation into smaller groups.
+Detailed positions combine recorded callouts with approximate landmarks on all 17 supported maps, including the night variants. Inspect a player during playback or open **Round history** for a numbered radar. The grid runs A–T from left to right and 1–20 from top to bottom. On Nuke, Train, Vertigo and Baggage, both teams' formations distinguish upper and lower floors even when the callouts or custom names match. Crossing a grid line alone does not split a formation.
 
 Landmarks are estimated from the bundled radar images. A boundary, a wall or a map revision can affect the label. When no compatible landmark matches, the recorded callout remains. In **Round history**, save a more specific name beside a player to apply it to nearby spots on the same map and floor, within 96 horizontal and 42 vertical game units. Names stay in this browser profile and can be removed under **Saved position names**. A **Boosted** label requires a teammate as the player's recorded ground entity at that frame. It does not identify a player who has already stepped onto a ledge. Reimport older browser demos for boost detection.
 
@@ -223,6 +223,8 @@ Scrub the recording, nudge by 100 ms and use **Listen** to audition up to four s
 ## Tests
 
 On Windows x64, `npm run package:windows` builds `release/Openbox-Monochrome-Windows-x64.zip` from an explicit list of application files. With Playwright Chromium installed, `node tests/portable.mjs` verifies the extracted package in a temporary directory, including browser migration and voice recovery. Set `OPENBOX_TEST_DEMO` to a complete demo to exercise the packaged parser.
+
+Set `OPENBOX_TEST_ZIP` to the verified GitHub release ZIP to run the same checks against a downloaded build. Set `OPENBOX_TEST_TEAMS=1` to include a two-browser collaboration test against a temporary in-memory hub and `OPENBOX_TEST_VIEWER=1` to run the viewer smoke test.
 
 Run `npm test` for the local API integration suite. To include an upload and parse of a complete CS2 demo, set `OPENBOX_TEST_DEMO` to the path of a local `.dem`, `.dem.gz`, or `.dem.zst` before running the suite. Tests import a copy into a temporary library and read the supplied file in place.
 
