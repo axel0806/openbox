@@ -1,5 +1,5 @@
 import { positions } from './setupEngine.ts'
-import { landmark, radarPoint, radarReference } from './landmarks.ts'
+import { landmark, radarFloor, radarReference } from './landmarks.ts'
 import { breakdown, type Row } from './prepEngine.ts'
 
 // Approximate lanes, not final destinations. Unmapped callouts keep their original names.
@@ -82,7 +82,7 @@ export function detailedPosition(map: string, place: string, point?: Spot, custo
     if (
       spot.map !== map ||
       Math.abs(spot.Z - z) > 42 ||
-      radarPoint(map, spot)?.floor !== radarPoint(map, point)?.floor
+      radarFloor(map, spot) !== radarFloor(map, point)
     )
       continue
     const dist = Math.hypot(spot.X - x, spot.Y - y)
@@ -96,7 +96,7 @@ export function detailedPosition(map: string, place: string, point?: Spot, custo
 // A shared callout or custom name can occur on both levels. Keep the floor
 // in the grouping key, but never split one hold by its radar grid square.
 function formationLabel(map: string, label: string, point?: Spot) {
-  const floor = point && radarPoint(map, point)?.floor
+  const floor = point && radarFloor(map, point)
   return floor ? label + ' (' + floor + ')' : label
 }
 export function opposition(row: Row, second: number, exact: boolean, custom: SpotName[] = []) {

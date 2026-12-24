@@ -56,6 +56,7 @@ try {
   await btn('Save name').first().click()
   await p.getByRole('button', { name: /▶ .*Test hold/ }).waitFor()
   await p.getByText('Saved position names · 1').click()
+  await p.getByText(/Mirage · Test hold .*Z -?\d+/).waitFor()
   await btn('Remove name').click()
   await p.getByLabel('Pistol grouping').selectOption('area')
   await btn('▶ 1 A · 2 B · 1 CT Spawn · 1 Mid').click()

@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { radarPoint } from './landmarks'
+import { radarFloor, radarPoint } from './landmarks'
 import { mapName, clock, read, save, type Library } from './model'
 import { breakdown, pct, type Row } from './prepEngine'
 import { pistolReport, pace, loadout, failureGroups, opposition, type SpotName } from './pistols'
@@ -10,11 +10,13 @@ export function savedSpots() {
 }
 function PositionMap({ row, second }: { row: Row; second: number }) {
   const points = row.snapshots[second]?.coords?.map((p) => radarPoint(row.map, p)) ?? []
-  if (row.map === 'rush_001' || points.some((p) => !p)) return null
+  if (row.map === 'rush_001') return null
+  const missing = points.flatMap((p, i) => (p ? [] : [row.players[i].name]))
   const axis = Array.from({ length: 20 }, (_, i) => i)
   return (
     <div className="scout-row">
-      {[...new Set(points.map((p) => p!.floor))].map((floor) => (
+      {missing.length > 0 && <small>Outside radar bounds · {missing.join(', ')}</small>}
+      {[...new Set(points.flatMap((p) => (p ? [p.floor] : [])))].map((floor) => (
         <svg
           key={floor}
           role="img"
@@ -159,7 +161,7 @@ export function PistolReport({ rows, rosterRows, past, lib, query, update, inspe
             {custom.map((s, i) => (
               <div className="scout-row" key={i}>
                 <span>
-                  {mapName(s.map)} · {s.name} ({s.X}, {s.Y})
+                  {[mapName(s.map), radarFloor(s.map, s), s.name].filter(Boolean).join(' · ')} ({s.X}, {s.Y}, Z {s.Z})
                 </span>
                 <button onClick={() => store(custom.filter((x) => x !== s))}>Remove name</button>
               </div>

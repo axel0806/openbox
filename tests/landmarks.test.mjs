@@ -31,6 +31,28 @@ test('pistol rankings and opponent matches distinguish floors without splitting 
     }
   }
 })
+test('off-radar Nuke Ramp and Secret holds retain floors for both teams', () => {
+  const map = 'de_nuke'
+  const row = (z) => {
+    const coords = Array.from({ length: 5 }, (_, i) => world(map, i ? 110 : -2, 100, i ? -490 : z))
+    const opposition = coords.map((p, i) => ({ ...p, place: i ? 'Secret' : 'Ramp' }))
+    return {
+      map,
+      win: true,
+      players: opposition.map(({ place }) => ({ visits: [{ place, from: 0, until: 20 }] })),
+      snapshots: { 12: { time: 12, alive: 5, coords, opposition } },
+    }
+  }
+  const rows = [row(-495), row(-496)]
+  for (const exact of [true, false]) {
+    const report = pistolReport(rows, 12, exact)
+    assert.equal(report.groups.length, 2)
+    assert.match(report.names.get(rows[1]), exact ? /Ramp \(lower\)/ : /B \(lower\)/)
+    for (const r of rows) assert.equal(report.names.get(r), opposition(r, 12, exact))
+  }
+  const upper = rows[0].snapshots[12].coords[0]
+  assert.equal(detailedPosition(map, 'Ramp', upper, [{ map, ...upper, Z: -496, name: 'Downstairs' }]), 'Ramp')
+})
 test('recorded callouts retain direction and side when nearby areas disagree', () => {
   for (const [map, place, x, y, expected] of [
     ['de_dust2', 'Upper Tunnel', 58, 112, 'Upper tunnels exit'],

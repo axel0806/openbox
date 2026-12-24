@@ -201,14 +201,19 @@ export const landmarks: Record<string, Anchor[]> = {
     ['South cover', 218, 220, 11],
   ],
 }
+export function radarFloor(map: string, p: Point) {
+  const meta = Object.hasOwn(maps, map) ? maps[map as keyof typeof maps] : undefined
+  if (!meta || !Number.isFinite(p.Z)) return ''
+  const split = (meta as { verticalsections?: { lower: { AltitudeMax: string } } }).verticalsections
+  return split ? (p.Z < Number(split.lower.AltitudeMax) ? 'lower' : 'upper') : ''
+}
 export function radarPoint(map: string, p: Point) {
   const meta = Object.hasOwn(maps, map) ? maps[map as keyof typeof maps] : undefined
   if (!meta || ![p.X, p.Y, p.Z].every(Number.isFinite)) return
   const x = (((p.X - meta.pos_x) / meta.scale) * 400) / 1024,
     y = (((meta.pos_y - p.Y) / meta.scale) * 400) / 1024
   if (x < 0 || y < 0 || x >= 400 || y >= 400) return
-  const split = (meta as { verticalsections?: { lower: { AltitudeMax: string } } }).verticalsections
-  const floor = split ? (p.Z < Number(split.lower.AltitudeMax) ? 'lower' : 'upper') : ''
+  const floor = radarFloor(map, p)
   const key = map.replace(/_night$/, '') + (floor === 'lower' ? '_lower' : '')
   return { x, y, key, floor }
 }
@@ -250,7 +255,7 @@ export function landmark(map: string, place: string, p: Point) {
 }
 export function radarReference(map: string, p: Point) {
   const pt = radarPoint(map, p)
-  if (!pt) return ''
+  if (!pt) return radarFloor(map, p)
   return [pt.floor, String.fromCharCode(65 + Math.floor(pt.x / 20)) + (Math.floor(pt.y / 20) + 1)]
     .filter(Boolean)
     .join(' ')
