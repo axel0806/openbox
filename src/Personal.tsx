@@ -530,7 +530,13 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
               set={setRanking}
               select={selectPlayer}
               review={(items) =>
-                show({ title: 'Leaderboard rounds', items: items.map((row) => ({ row, time: 0 })) })
+                show({
+                  title: 'Leaderboard rounds',
+                  items: items.map((row) => ({
+                    row,
+                    time: ranking.position ? Math.min(12, row.duration) : 0,
+                  })),
+                })
               }
             />
           ) : !rows.length ? (
@@ -651,7 +657,7 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
                   </button>
                   <div className="personal-rounds">
                     {items.map((row) => {
-                      const outcome = row.won ? 'Win' : 'Loss'
+                      const outcome = !row.decided ? 'Unknown' : row.won ? 'Win' : 'Loss'
                       const label =
                         'Round ' +
                         (row.n + 1) +
@@ -673,7 +679,7 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
                           onClick={() => watch([start(row)])}
                         >
                           <small>R{row.n + 1}</small>
-                          <strong>{row.won ? 'W' : 'L'}</strong>
+                          <strong>{!row.decided ? '-' : row.won ? 'W' : 'L'}</strong>
                           <span>{row.kills}K</span>
                         </button>
                       )

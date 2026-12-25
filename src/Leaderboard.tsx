@@ -1,4 +1,5 @@
-﻿import { mapName } from './model'
+import { useEffect } from 'react'
+import { mapName } from './model'
 import { partition, type PersonalRow } from './personalEngine'
 import { leaderboard, line, positionKey, type Metric } from './rankEngine'
 
@@ -40,14 +41,14 @@ function cells({ values, t, swingCount, decided }: Line, against?: Line) {
             ? '∞'
             : ['KAST', 'Openings', 'Win %'].includes(k)
               ? Math.round(v * 100) + '%'
-              : v.toFixed(['Rounds', 'ADR', 'Trades'].includes(k) ? 0 : 2)}
+              : v.toFixed(['Rounds', 'ADR'].includes(k) ? 0 : 2)}
         {count !== undefined && count > 0 && count < values.Rounds && k !== 'Openings' ? '*' : ''}
       </td>
     )
   })
 }
 function leads(k: Metric, a: number | null, b: number | null) {
-  if (a === null || b === null || k === 'Rounds' || k === 'Trades') return false
+  if (a === null || b === null || k === 'Rounds') return false
   const scale = k === 'ADR' ? 1 : 100
   const diff = Math.round(a * scale) - Math.round(b * scale)
   return k === 'DPR' ? diff < 0 : diff > 0
@@ -73,6 +74,14 @@ export function Leaderboard({
   const ranked = leaderboard(sample, position, Math.max(1, Number(minimum) || 1), metric, ascending)
   const me = ranked.find((r) => r.id === id)
   const other = ranked.find((r) => r.id === compare && r.id !== id)
+  const missingPosition = !!position && !positions.some(([key]) => key === position)
+  const selected = sample.filter((r) => r.id === id)
+  const qualifying = position ? selected.filter((r) => positionKey(r) === position) : selected
+  const missingComparison = !!compare && !other
+  useEffect(() => {
+    if (missingPosition) set({ ...options, position: '' })
+    else if (missingComparison) set({ ...options, compare: '' })
+  }, [missingPosition, missingComparison, options, set])
   const peers = ranked.filter((r) => r.id !== id).flatMap((r) => r.items)
   const reference = other ?? (peers.length ? line(peers) : null)
   return (
@@ -89,7 +98,7 @@ export function Leaderboard({
           )}
           {positions.map(([key, rows]) => (
             <option key={key} value={key}>
-              {mapName(rows[0].map)} · {rows[0].side} · {rows[0].position} ({rows.length})
+              {mapName(rows[0].map)} · {rows[0].side} · {rows[0].position} ({rows.length} player-rounds)
             </option>
           ))}
         </select>
@@ -124,7 +133,14 @@ export function Leaderboard({
         name to open a report.
       </p>
       {!me && ranked.length > 0 && (
-        <p>Selected player outside this sample. Choose a ranked player for comparison.</p>
+        <p>
+          {!selected.length
+            ? 'No rounds for this player in the current sample.'
+            : !qualifying.length
+              ? 'Player not observed here at 12s.'
+              : qualifying.length + ' qualifying rounds, below the minimum.'}{' '}
+          Choose a ranked player for comparison.
+        </p>
       )}
       {!ranked.length ? (
         <button className="btn" onClick={() => set(defaults)}>
@@ -187,8 +203,9 @@ export function Leaderboard({
         </div>
       )}
       <p>
-        Local field pools qualifying rounds from other players. Openings shows duel win rate. Swing is mean
-        OpenRating swing in percentage points. * Partial coverage. — No data.
+        Local field pools qualifying rounds from other players. Trades/R counts trade kills per round.
+        Openings shows duel win rate. Swing is mean OpenRating swing in percentage points. * Partial coverage.
+        — No data.
       </p>
     </>
   )

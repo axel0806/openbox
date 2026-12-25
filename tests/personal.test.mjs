@@ -58,6 +58,13 @@ test('position ranking applies map and side before the sample minimum', () => {
   const ranked = leaderboard(sample, positionKey(b), 2, 'KPR', false)
   assert.equal(ranked.length, 1)
   assert.equal(ranked[0].items.length, 2)
+  assert.equal(
+    line([
+      { ...b, tradeKills: 1 },
+      { ...b, tradeKills: 0 },
+    ]).values['Trades/R'],
+    0.5,
+  )
   assert.equal(line([{ ...b, decided: false, won: false }]).values['Win %'], null)
 })
 test('unknown swing ranks last either way and partial data uses only covered rounds', () => {

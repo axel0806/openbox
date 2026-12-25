@@ -1,4 +1,4 @@
-﻿import { partition, record, type PersonalRow } from './personalEngine.ts'
+import { partition, record, type PersonalRow } from './personalEngine.ts'
 
 export function positionKey(row: PersonalRow) {
   return row.position ? JSON.stringify([row.map, row.side, row.position]) : ''
@@ -21,7 +21,7 @@ export function line(items: PersonalRow[]) {
       ADR: t.damageRounds ? t.damage / t.damageRounds : null,
       KAST: t.kastRounds ? t.kast / t.kastRounds : null,
       Openings: t.openWins + t.openLosses ? t.openWins / (t.openWins + t.openLosses) : null,
-      Trades: t.tradeKills,
+      'Trades/R': t.tradeKills / items.length,
       'Win %': decided ? t.wins / decided : null,
       Swing: swings.length ? swings.reduce((a, b) => a + b, 0) / swings.length : null,
     },
