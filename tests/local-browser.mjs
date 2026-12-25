@@ -191,6 +191,13 @@ try {
     assert.equal(await p.evaluate(() => localStorage.getItem('ob:last')), id)
     if (process.env.OPENBOX_TEST_RATING) {
       await btn('Player report').click()
+      await btn('Leaderboard').click()
+      const ranked = p.locator('.rank-table tbody:not(.rank-summary) tr')
+      assert.equal(await ranked.count(), 10)
+      await p.getByLabel('Compare player with').selectOption({ index: 1 })
+      assert.equal(await p.locator('.rank-summary tr').count(), 2)
+      await p.getByLabel('Profile player').selectOption({ index: 2 })
+      assert.equal(await ranked.count(), 10)
       await btn('OpenRating').click()
       const table = p.locator('.rating-view tbody tr')
       await table.first().waitFor()

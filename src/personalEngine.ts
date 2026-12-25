@@ -59,6 +59,8 @@ export function personalIndex(game: Match) {
           buy: teams[side].buy,
           enemy: teams[1 - side].buy,
           won: r.Winner === side,
+          decided: r.Winner === 0 || r.Winner === 1,
+          swing: Number.isFinite(r.Impact?.[i]?.Swing) ? r.Impact?.[i]?.Swing : undefined,
           duels,
           utility,
           clutch: clutch && clutch.time > 0 ? clutch : undefined,

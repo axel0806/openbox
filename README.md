@@ -4,6 +4,12 @@
 
 [Open the browser viewer](https://openbox-cs2.vercel.app/viewer/) · [Windows build](https://github.com/axel0806/openbox/releases/latest/download/Openbox-Monochrome-Windows-x64.zip) · [Project website](https://openbox-cs2.vercel.app/) · [GitHub Pages mirror](https://axel0806.github.io/openbox/)
 
+## Find players to study
+
+Open **Statistics → Player report → Leaderboard** and use **Analyze library** to include other demos. Pick a side and opening position, then raise **Min rounds** to exclude small samples. Sort by clicking a stat, select a second player for comparison, or use **Review** to watch the matching rounds by map. The local field pools player-rounds from all other qualifying players. The position filter only affects the leaderboard and its replay list.
+
+Positions use recorded callouts for players alive around 12 seconds. This excludes early deaths and can bias results. A player seen at B might be rotating through it. The ranking reflects the demos you analyzed and has no external pro or opponent rankings.
+
 ## Local browser version
 
 Use **Import demo** to choose a CS2 DEM or a single recording compressed with BZ2, GZ or ZST (2 GiB maximum after extraction). Use desktop for ZIP, RAR or TAR archives. A Web Worker runs the Go parser from this repository via WebAssembly. Parsed rounds and embedded voice stay in IndexedDB. Notes, settings and playbooks stay in browser storage. Keep the original demo and export notes before clearing site data. Each site address has separate browser storage, so keep using the same address for your library. After the first complete load, the viewer caches its own files for offline use. Browser limits depend on RAM and available storage.

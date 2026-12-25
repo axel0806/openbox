@@ -106,3 +106,12 @@
   color: #bebec4;
   font-size: 11px;
 }
+.personal .rank-controls label {display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--muted);font-size:12px}
+.personal .rank-controls input {width:62px;padding:5px;border:1px solid var(--input-line);border-radius:4px;background:var(--inset);color:var(--fg)}
+.personal .rank-table {overflow-x:auto}
+.personal .rank-table th {white-space:nowrap}
+.personal .rank-table th button {color:inherit;font:inherit}
+.personal .rank-table th button:hover,.personal .rank-table th[aria-sort=ascending],.personal .rank-table th[aria-sort=descending] {color:var(--accent)}
+.personal .rank-summary {background:var(--raised);font-weight:600;overflow-wrap:anywhere}
+.personal .rank-table tbody tr:hover,.personal .rank-picked {background:var(--inset)}
+.personal .rank-lead {color:var(--info-fg);text-decoration:underline;text-underline-offset:4px}

@@ -1,3 +1,4 @@
+import { Leaderboard, defaults } from './Leaderboard'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Play, Star, Download } from 'lucide-react'
 import { clock, mapName, read, save, type Library, type Match } from './model'
@@ -150,10 +151,9 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
   const dates = new Map(entries.map((d) => [d.id, d.mtimeMs]))
   const matches = partition(rows, (r) => r.demo).sort(([a], [b]) => (dates.get(b) ?? 0) - (dates.get(a) ?? 0))
   const duels = rows.flatMap((row) => row.duels.map((d) => ({ ...d, row })))
-  const rank = partition(sample, (r) => r.id)
-    .map(([key, items]) => ({ key, items, t: record(items) }))
-    .sort((a, b) => b.t.kpr - a.t.kpr || b.items.length - a.items.length)
+  const [ranking, setRanking] = useState(defaults)
   function reset() {
+    setRanking(defaults)
     filterEquipment({ buy: '', enemy: '', gun: '' })
     show(undefined)
     setMap('')
@@ -208,7 +208,7 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
             teams: row.teams,
             time,
             until,
-            note: player + ' · ' + (detail?.title ?? 'Round ' + (row.n + 1)),
+            note: row.name + ' · ' + (detail?.title ?? 'Round ' + (row.n + 1)),
           })),
         },
         signal,
@@ -318,7 +318,15 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
         {tab !== 'OpenRating' && (
           <>
             <div className="prep-top">
-              <select aria-label="Profile player" value={id} onChange={(e) => selectPlayer(e.target.value)}>
+              <select
+                aria-label="Profile player"
+                value={id}
+                onChange={(e) => {
+                  if (tab !== 'Leaderboard') return selectPlayer(e.target.value)
+                  select(e.target.value)
+                  show(undefined)
+                }}
+              >
                 {!profile && <option value={id}>Pick a player</option>}
                 {roster.map(([key, items]) => (
                   <option key={key} value={key}>
@@ -421,27 +429,32 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
                 Reset sample
               </button>
             </div>
-            <p>
-              {matches.length} {matches.length === 1 ? 'demo' : 'demos'} · {rows.length}{' '}
-              {rows.length === 1 ? 'round' : 'rounds'} · {totals.wins} {totals.wins === 1 ? 'win' : 'wins'} ·{' '}
-              {pct(totals.wins, rows.length)} win rate {rows.length < 10 ? ' · Small sample' : ''}{' '}
-              {id.startsWith('name:') ? ' · Matched by name' : ' · Matched by Steam ID'}
-            </p>
-            <div className="personal-kpis">
-              {[
-                ['Kills / deaths', totals.kills + ' / ' + totals.deaths],
-                ['Kills per round', totals.kpr.toFixed(2)],
-                ['ADR', totals.adr ?? '—'],
-                ['KAST', pct(totals.kast, totals.kastRounds)],
-                ['Headshots', pct(totals.headshots, totals.recordedHeadshots)],
-                ['Opening duels', totals.openWins + ' / ' + (totals.openWins + totals.openLosses)],
-              ].map(([label, v]) => (
-                <div key={label}>
-                  <small>{label}</small>
-                  <strong>{v}</strong>
+            {tab !== 'Leaderboard' && (
+              <>
+                <p>
+                  {matches.length} {matches.length === 1 ? 'demo' : 'demos'} · {rows.length}{' '}
+                  {rows.length === 1 ? 'round' : 'rounds'} · {totals.wins}{' '}
+                  {totals.wins === 1 ? 'win' : 'wins'} · {pct(totals.wins, rows.length)} win rate{' '}
+                  {rows.length < 10 ? ' · Small sample' : ''}{' '}
+                  {id.startsWith('name:') ? ' · Matched by name' : ' · Matched by Steam ID'}
+                </p>
+                <div className="personal-kpis">
+                  {[
+                    ['Kills / deaths', totals.kills + ' / ' + totals.deaths],
+                    ['Kills per round', totals.kpr.toFixed(2)],
+                    ['ADR', totals.adr ?? '—'],
+                    ['KAST', pct(totals.kast, totals.kastRounds)],
+                    ['Headshots', pct(totals.headshots, totals.recordedHeadshots)],
+                    ['Opening duels', totals.openWins + ' / ' + (totals.openWins + totals.openLosses)],
+                  ].map(([label, v]) => (
+                    <div key={label}>
+                      <small>{label}</small>
+                      <strong>{v}</strong>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
           </>
         )}
         <div className="prep-tabs">
@@ -484,6 +497,7 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
                   <ArrowLeft size={14} />
                   Back
                 </button>
+                {tab === 'Leaderboard' ? detail.items[0].row.name + ' · ' : ''}
                 {detail.title}
                 <small>{detail.items.length} moments</small>
               </h4>
@@ -500,7 +514,7 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
                       <b>R{row.n + 1}</b>
                       <span>{names.get(row.demo)}</span>
                       {row.side} · {row.buy} vs {row.enemy}
-                      <b>{row.won ? 'Won' : 'Lost'}</b>
+                      <b>{!row.decided ? 'Unknown' : row.won ? 'Won' : 'Lost'}</b>
                       {clock(time)}
                       <Play size={11} />
                     </button>
@@ -509,38 +523,16 @@ export default function Personal({ game, round, slot, lib, fetchGame, review }: 
               ))}
             </>
           ) : tab === 'Leaderboard' ? (
-            <>
-              <p>Local players ranked by kills per round. Select a name to open their report.</p>
-              <table>
-                <thead>
-                  <tr>
-                    {['Player', 'Rounds', 'K / D', 'KPR', 'ADR', 'KAST', 'Openings', 'Trades'].map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rank.map(({ key, items, t }) => (
-                    <tr key={key}>
-                      <td>
-                        <button onClick={() => selectPlayer(key)}>{items[0].name}</button>
-                      </td>
-                      <td>{items.length}</td>
-                      <td>
-                        {t.kills} / {t.deaths}
-                      </td>
-                      <td>{t.kpr.toFixed(2)}</td>
-                      <td>{t.adr ?? '—'}</td>
-                      <td>{pct(t.kast, t.kastRounds)}</td>
-                      <td>
-                        {t.openWins} / {t.openWins + t.openLosses}
-                      </td>
-                      <td>{t.tradeKills}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
+            <Leaderboard
+              sample={sample}
+              id={id}
+              options={ranking}
+              set={setRanking}
+              select={selectPlayer}
+              review={(items) =>
+                show({ title: 'Leaderboard rounds', items: items.map((row) => ({ row, time: 0 })) })
+              }
+            />
           ) : !rows.length ? (
             <>
               <p>Player missing from this sample. Choose another player or analyze more demos.</p>

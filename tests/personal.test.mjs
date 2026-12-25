@@ -51,3 +51,34 @@ test('profile matches Steam IDs even after a rename, excludes ambiguous names', 
   sample.Rounds[0].Players[1] = 'Renamed'
   assert.ok(!personalIndex(sample).some((p) => p.name === 'Renamed'))
 })
+import { leaderboard, positionKey, line } from '../src/rankEngine.ts'
+test('position ranking applies map and side before the sample minimum', () => {
+  const b = { ...rows[0], position: 'B Site', side: 'CT' }
+  const sample = [b, b, { ...b, map: 'de_other' }, { ...b, side: 'T' }, { ...b, id: 'new' }]
+  const ranked = leaderboard(sample, positionKey(b), 2, 'KPR', false)
+  assert.equal(ranked.length, 1)
+  assert.equal(ranked[0].items.length, 2)
+  assert.equal(line([{ ...b, decided: false, won: false }]).values['Win %'], null)
+})
+test('unknown swing ranks last either way and partial data uses only covered rounds', () => {
+  const base = { ...rows[0], swing: undefined, id: 'a' }
+  const sample = [
+    base,
+    { ...base, id: 'b', swing: 0 },
+    { ...base, id: 'b' },
+    { ...base, id: 'c', swing: -1 },
+    { ...base, id: 'c' },
+  ]
+  for (const asc of [false, true]) {
+    const board = leaderboard(sample, '', 1, 'Swing', asc)
+    assert.deepEqual(
+      board.map((r) => r.values.Swing),
+      asc ? [-1, 0, null] : [0, -1, null],
+    )
+    assert.equal(board[0].swingCount, 1)
+  }
+  assert.deepEqual(
+    leaderboard(sample, '', 1, 'KPR', false).map((r) => r.id),
+    ['b', 'c', 'a'],
+  )
+})
